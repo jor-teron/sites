@@ -22,7 +22,8 @@ function live(src) { return src.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s
 
 /* ----- folder and files ----- */
 var W = 'apps/office/writer/';
-['writer.html', 'writer_icon.png', 'writer_readme.md', 'index.html', 'vendor/jspdf.umd.min.js',
+/* (before HO17) 'vendor/jspdf.umd.min.js' was in this exists list (kept for Invoice Maker). */
+['writer.html', 'writer_icon.png', 'writer_readme.md', 'index.html',
   'vendor/html2canvas.min.js', 'vendor/html-docx.js', 'ui/theme.css', 'modules/writer-config.js', 'modules/writer-app.js'
 ].forEach(function (f) { ok('exists ' + W + f, exists(W + f)); });
 var mods = fs.readdirSync(path.join(ROOT, W, 'modules'));
@@ -214,9 +215,11 @@ ok('profile keeps office/draftly for older profile files', prof.indexOf("['offic
 var inv = live(read('apps/tools/invoice-maker/invoice-maker.js'));
 var m = inv.match(/var JSPDF_SRC = '([^']+)'/);
 /* (before MV1) ok('Invoice Maker loads jsPDF from ../writer/vendor/', m && m[1] === '../writer/vendor/jspdf.umd.min.js'); */
-ok('Invoice Maker loads jsPDF from ../../office/writer/vendor/', m && m[1] === '../../office/writer/vendor/jspdf.umd.min.js');
+/* (before HO17) ok('Invoice Maker loads jsPDF from ../../office/writer/vendor/', m && m[1] === '../../office/writer/vendor/jspdf.umd.min.js'); */
+ok('Invoice Maker loads jsPDF from ../../office/shared/vendor/', m && m[1] === '../../office/shared/vendor/jspdf.umd.min.js');
 /* (before MV1) ok('Invoice Maker jsPDF file exists', m && exists(path.posix.join('apps/office/invoice-maker/', m[1]))); */
-ok('Invoice Maker jsPDF file exists', m && exists(path.posix.join('apps/tools/invoice-maker/', m[1])));
+/* (before HO17) ok('Invoice Maker jsPDF file exists', m && exists(path.posix.join('apps/tools/invoice-maker/', m[1]))); */
+ok('Invoice Maker jsPDF file exists', exists(path.posix.join('apps/tools/invoice-maker/', '../../office/shared/vendor/jspdf.umd.min.js')));
 
 if (fails.length) {
   console.error('FAILED:\n' + fails.join('\n'));
