@@ -19,6 +19,10 @@
  * Glass = Glass + Light, XP = XP + Light.
  * H132b: XP has Light and Dark: it keeps its pick in every Mode. Only Glass is Light only (H132c).
  * H132c: Glass has Light and Dark too: Mode and Theme are fully separate (no pick changes the other).
+ * H180 Mouse cursor (#look/cursor): set picker Hub (default) / Black + Green / Outline / Classic (contrast) /
+ * Neon Glow / System default (key 'cursor', '' = 'hub') with small previews drawn by the Hub's
+ * hub/core/hub_cursor.js (parent.HubCursor; no previews when Settings runs outside the Hub), and a Size
+ * slider 16 .. 64 px (key 'cursorSize', '' = 24). Applied live by hub_prefs.js apply() → HubCursor.apply().
  */
 (function () {
   'use strict';
@@ -328,6 +332,72 @@
       const stTimer = setInterval(() => { if (!st.isConnected) clearInterval(stTimer); else status(); }, 30000);
       const eyeTitle = ui.title('Eye comfort');
       eyeTitle.id = 'look-eye';
+      /* H180: Mouse cursor — set picker with previews + size slider */
+      const curApi = () => { try { const h = S.hub && S.hub(); return (h && h.HubCursor) || window.HubCursor || null; } catch (_) { return null; } };
+      const CUR_SETS = ['hub', 'blackgreen', 'outline', 'classic', 'neon', 'system'];
+      const CUR_NAMES = { hub: 'Hub', blackgreen: 'Black + Green', outline: 'Outline', classic: 'Classic', neon: 'Neon Glow', system: 'System' };
+      const CUR_HINTS = { hub: 'Follows the accent', blackgreen: 'Black, green edge', outline: 'Accent line only', classic: 'High contrast', neon: 'Accent with glow', system: 'Browser default' };
+      const curSet = () => { const v = S.get('cursor'); return CUR_SETS.indexOf(v) >= 0 ? v : 'hub'; };
+      const curSize = () => { const C = curApi(); const v = S.get('cursorSize'); if (C) return C.clampSize(v); const n = Math.round(+v); return v === '' || !isFinite(n) ? 24 : Math.max(16, Math.min(64, n)); };
+      const curAccent = () => { const C = curApi(); return C ? C.accentNow() : (S.get('accent') || '#6ea8fe'); };
+      const curImg = (set, kind, px) => {
+        const C = curApi(), im = document.createElement('img');
+        im.alt = ''; im.width = px; im.height = px; im.draggable = false;
+        if (C) im.src = 'data:image/svg+xml,' + encodeURIComponent(C.svg(set, kind, px, curAccent()));
+        return im;
+      };
+      const cGrid = ui.el('div', 'cursor-sets');
+      cGrid.id = 'look-cursor';
+      cGrid.setAttribute('role', 'radiogroup');
+      cGrid.setAttribute('aria-label', 'Mouse cursor');
+      function cursorPaint() {
+        cGrid.textContent = '';
+        CUR_SETS.forEach((set) => {
+          const b = ui.el('button', 'cursor-set');
+          b.type = 'button';
+          b.dataset.set = set;
+          b.setAttribute('role', 'radio');
+          b.setAttribute('aria-checked', String(curSet() === set));
+          b.classList.toggle('on', curSet() === set);
+          const pv = ui.el('span', 'cursor-pv');
+          if (set === 'system' || !curApi()) pv.append(ui.el('span', 'cursor-pv-sys', '\u2196'));   // ↖ = browser default
+          else ['default', 'pointer', 'text', 'wait'].forEach((k) => pv.appendChild(curImg(set, k, 24)));
+          b.append(pv, ui.el('b', '', CUR_NAMES[set]), ui.el('small', '', CUR_HINTS[set]));
+          b.addEventListener('click', () => { S.set('cursor', set === 'hub' ? '' : set); cursorPaint(); cSizeSync(); });
+          cGrid.appendChild(b);
+        });
+      }
+      const cRow = ui.el('label', 'slider-row');
+      cRow.id = 'look-cursor-size-row';
+      const cTxt = ui.el('span', 'switch-text');
+      cTxt.append(ui.el('b', '', 'Size'), ui.el('small', '', '16 \u2026 64 px (default 24)'));
+      const cRange = ui.el('input', 'slider');
+      Object.assign(cRange, { type: 'range', min: 16, max: 64, step: 4, value: curSize() });
+      cRange.id = 'look-cursor-size';
+      cRange.setAttribute('aria-label', 'Mouse cursor size');
+      const cVal = ui.el('output', 'slider-val', curSize() + ' px');
+      cVal.id = 'look-cursor-size-val';
+      const cSample = ui.el('span', 'cursor-sample');
+      function cSizeSync() {
+        const sys = curSet() === 'system';
+        cRange.disabled = sys;
+        cRow.classList.toggle('off', sys);
+        cSample.textContent = '';
+        if (!sys && curApi()) cSample.appendChild(curImg(curSet(), 'default', curSize()));
+      }
+      cRange.addEventListener('input', () => {
+        const v = +cRange.value;
+        cVal.textContent = v + ' px';
+        S.set('cursorSize', v === 24 ? '' : String(v));
+        cSizeSync();
+      });
+      cRow.append(cTxt, cRange, cVal, cSample);
+      cursorPaint();
+      cSizeSync();
+      // a new accent / theme recolours the previews (Hub, Outline and Neon follow the accent)
+      S.onChange((k) => { if (cGrid.isConnected && (!k || k === 'accent' || k === 'theme' || k === 'xp' || k === 'glass')) { cursorPaint(); cSizeSync(); } });
+      const curTitle = ui.title('Mouse cursor');
+      curTitle.id = 'look-cursor-title';
       // pane.append(ui.title('Accent colour'), row, ui.title('Theme'), theme, solid, ui.title('Animations'), motion,
       //   ui.note('Theme and accent colour the Hub menu, taskbar and windows. Apps keep their own look (with Glass, apps that follow the Hub are Light).'));   (before H63)
       /* (before H64)
@@ -344,6 +414,9 @@
         // ui.note('Mode makes the Hub Light or Dark. Auto is Light by day and Dark at night, from the Sunrise and Sunset times above (no location used). Theme sets the look of the Hub menu, taskbar and windows. Glass and XP are Light only for now, so picking Dark or Auto goes back to the Hub theme. Apps that follow the Hub switch with it (System apps follow Glass and XP too). XP brings its own Green hills wallpaper until you pick another one.'),   (before H132b)
         // ui.note('Mode makes the Hub Light or Dark. Auto is Light by day and Dark at night, from the Sunrise and Sunset times above (no location used). Theme sets the look of the Hub menu, taskbar and windows. Hub and XP work in Light and Dark. Glass is Light only for now, so picking Dark or Auto goes back to the Hub theme. Apps that follow the Hub switch with it (System apps follow Glass and XP too). XP brings its own Green hills wallpaper until you pick another one (dimmed in Dark).'),   (before H132c)
         ui.note('Mode makes the Hub Light or Dark. Auto is Light by day and Dark at night, from the Sunrise and Sunset times above (no location used). Theme sets the look of the Hub menu, taskbar and windows. Every theme (Hub, XP and Glass) works in Light and Dark. Apps that follow the Hub switch with it (System apps follow Glass and XP too). XP brings its own Green hills wallpaper until you pick another one (dimmed in Dark).'),
+        // ui.title('Animations'), motion,   (before H180: Mouse cursor sits between Theme and Animations)
+        curTitle, cGrid, cRow,
+        ui.note('The cursor changes on the Hub desktop, taskbar, Start menu and window edges. Inside an app window the app shows its own cursor. Very large sizes may fall back to the normal cursor near the screen edges in some browsers.'),
         ui.title('Animations'), motion,
         ui.note('Live wallpapers still animate'),   // H158a: Hub Motion Off / Reduced does not freeze live wallpapers
         ui.title('Boot splash'),
@@ -356,6 +429,7 @@
         eyeTitle, wRow, when, times, st,
         ui.note('A warm, orange tint over the whole Hub and its apps, easier on the eyes at night (like Night Light). It fades in and out over a few seconds. The \uD83C\uDF19 button (Settings \u203A Hub bar) turns it on or off until the next scheduled change. A web page cannot change the real screen colour, so the phone status bar and other apps stay as they are.'));
       if (sub === 'eye') setTimeout(() => eyeTitle.scrollIntoView({ block: 'start' }), 50);   // H63: #look/eye
+      if (sub === 'cursor') setTimeout(() => curTitle.scrollIntoView({ block: 'start' }), 50);   // H180: #look/cursor
     }
   });
 })();

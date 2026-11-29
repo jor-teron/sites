@@ -8,6 +8,7 @@
  *   H52: bar* (Hub bar switches, hub_prefs.js; sec_hubbar.js) and updEvery (Auto update every N days, hub_update.js; sec_about.js),
  *   H144: askClose + showFsBtn (default on, '0' = off; sec_desktop.js; wm_taskbar.js HubCloseGuard / #wm-fs).
  *   H160: deskClock ('1' = on, default off), deskClockSize, deskClockPos (sec_desktop.js; hub_clock.js).
+ *   H180: cursor ('' = 'hub' | 'blackgreen' | 'outline' | 'classic' | 'neon' | 'system') + cursorSize (16 .. 64 px, '' = 24) (sec_look.js; hub/core/hub_cursor.js).
  * Also paints this app's own accent / theme so Settings matches the Hub.
  */
 window.SettingsStore = (function () {

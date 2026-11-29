@@ -193,6 +193,23 @@ html.motion-off *, html.motion-off *::before { animation: none !important; trans
 .slider::-moz-range-thumb { width: 28px; height: 28px; border-radius: 50%; background: var(--accent, #6ea8fe); border: 3px solid #fff; }
 .slider:focus-visible { outline: 2px solid var(--accent, #6ea8fe); outline-offset: 4px; border-radius: 8px; }
 .slider-val { min-width: 56px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+
+/* H180: Look › Mouse cursor — set cards with small previews (sec_look.js) + live size sample */
+.cursor-sets { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; }
+.cursor-set { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 92px; padding: 10px 12px;
+  border-radius: 14px; border: 2px solid var(--line); background: var(--card); cursor: pointer; text-align: left; }
+.cursor-set small { color: var(--muted); font-size: .8rem; }
+.cursor-set.on { border-color: var(--accent); background: var(--hi); }
+.cursor-set:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
+.cursor-set:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cursor-pv { display: flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 8px; margin-bottom: 4px;
+  border-radius: 9px; background: linear-gradient(135deg, #26307a, #0b1033); }   /* desktop-like backdrop so every set reads */
+.cursor-pv img { width: 24px; height: 24px; display: block; }
+.cursor-pv-sys { color: #fff; font-size: 22px; line-height: 24px; }
+.cursor-sample { display: inline-flex; align-items: center; justify-content: center; width: 72px; height: 72px; border-radius: 12px;
+  background: linear-gradient(135deg, #26307a, #0b1033); flex: none; }
+.cursor-sample:empty { display: none; }
+.slider-row.off { opacity: .5; }
 .saver-preview{margin-top:8px}
 /* R49b: screen saver minutes (number input) */
 .saver-min{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
