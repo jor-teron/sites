@@ -23,6 +23,7 @@
  * Neon Glow / System default (key 'cursor', '' = 'hub') with small previews drawn by the Hub's
  * hub/core/hub_cursor.js (parent.HubCursor; no previews when Settings runs outside the Hub), and a Size
  * slider 16 .. 64 px (key 'cursorSize', '' = 24). Applied live by hub_prefs.js apply() → HubCursor.apply().
+ * H181: 'Use in apps' switch (key 'cursorApps', '0' = off, default on): the cursor also shows inside app windows.
  */
 (function () {
   'use strict';
@@ -378,10 +379,15 @@
       const cVal = ui.el('output', 'slider-val', curSize() + ' px');
       cVal.id = 'look-cursor-size-val';
       const cSample = ui.el('span', 'cursor-sample');
+      // H181: Use in apps (inside same-origin app windows too; default on)
+      const cApps = ui.switch('Use in apps', 'Also show this cursor inside app windows. Apps that draw their own cursor (crosshair, pen, none) keep it.',
+        S.get('cursorApps') !== '0', (on) => S.set('cursorApps', on ? '' : '0'));
+      cApps.id = 'look-cursor-apps';
       function cSizeSync() {
         const sys = curSet() === 'system';
         cRange.disabled = sys;
         cRow.classList.toggle('off', sys);
+        cApps.disabled = sys;   // H181: nothing to show in apps with the System cursor
         cSample.textContent = '';
         if (!sys && curApi()) cSample.appendChild(curImg(curSet(), 'default', curSize()));
       }
@@ -415,8 +421,10 @@
         // ui.note('Mode makes the Hub Light or Dark. Auto is Light by day and Dark at night, from the Sunrise and Sunset times above (no location used). Theme sets the look of the Hub menu, taskbar and windows. Hub and XP work in Light and Dark. Glass is Light only for now, so picking Dark or Auto goes back to the Hub theme. Apps that follow the Hub switch with it (System apps follow Glass and XP too). XP brings its own Green hills wallpaper until you pick another one (dimmed in Dark).'),   (before H132c)
         ui.note('Mode makes the Hub Light or Dark. Auto is Light by day and Dark at night, from the Sunrise and Sunset times above (no location used). Theme sets the look of the Hub menu, taskbar and windows. Every theme (Hub, XP and Glass) works in Light and Dark. Apps that follow the Hub switch with it (System apps follow Glass and XP too). XP brings its own Green hills wallpaper until you pick another one (dimmed in Dark).'),
         // ui.title('Animations'), motion,   (before H180: Mouse cursor sits between Theme and Animations)
-        curTitle, cGrid, cRow,
-        ui.note('The cursor changes on the Hub desktop, taskbar, Start menu and window edges. Inside an app window the app shows its own cursor. Very large sizes may fall back to the normal cursor near the screen edges in some browsers.'),
+        // curTitle, cGrid, cRow,   (before H181)
+        // ui.note('The cursor changes on the Hub desktop, taskbar, Start menu and window edges. Inside an app window the app shows its own cursor. Very large sizes may fall back to the normal cursor near the screen edges in some browsers.'),   (before H181)
+        curTitle, cGrid, cRow, cApps,
+        ui.note('The cursor changes on the Hub desktop, taskbar, Start menu, title bars and window edges, and inside app windows when Use in apps is on. Right at the screen edge the cursor is trimmed so it still fits; in the last few pixels the normal cursor shows.'),
         ui.title('Animations'), motion,
         ui.note('Live wallpapers still animate'),   // H158a: Hub Motion Off / Reduced does not freeze live wallpapers
         ui.title('Boot splash'),

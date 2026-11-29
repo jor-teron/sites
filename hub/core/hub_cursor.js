@@ -3,14 +3,23 @@
  * Loaded in stage 1 right after hub_prefs.js (desktop/desktop.html, a real tag). It is tiny and draws
  * everything in code: no image files, no downloads. Shapes come from the H180 mockups (options 1, 3, 4, 5, 6).
  *
- * Scope: the Hub page itself (desktop, taskbar, Start menu, window frames and resize edges). Apps run in
- * their own <iframe> documents, so inside an app the browser / the app's own cursor is used.
+ * (before H181) Scope: the Hub page itself (desktop, taskbar, Start menu, window frames and resize edges). Apps run in
+ * (before H181) their own <iframe> documents, so inside an app the browser / the app's own cursor is used.
+ * Scope (H181): the Hub page (desktop, taskbar, Start menu, title bars, window frames and resize edges) AND every
+ * same-origin app window (desktop/wm/wm_windows.js calls HubCursor.frame(iframe) on each load). Cross-origin
+ * frames cannot be styled and keep the browser cursor. Settings › Look › 'Use in apps' (sites-hub.cursorApps,
+ * '0' = off, default on) turns the app part off.
  *
  * localStorage keys (documented in hub/core/hub_prefs.js too):
  *   sites-hub.cursor      '' / missing = 'hub' (default) | 'blackgreen' | 'outline' | 'classic' | 'neon' | 'system'
  *                         'system' = no custom cursor (browser default). Unknown values read as 'hub'.
  *   sites-hub.cursorSize  pixels 16 .. 64 ('' = 24). Browsers ignore cursor images over 128 px, and some
- *                         (Chrome on Windows) fall back near the screen edges above 32 px, so we cap at 64.
+ *                         (before H181) (Chrome on Windows) fall back near the screen edges above 32 px, so we cap at 64.
+ *                         H181 correction: Chromium (event_handler.cc) drops ANY custom cursor, at every size, whose
+ *                         image would stick out of the visible page, and shows the fallback keyword instead. That is
+ *                         why the bottom ~23 px of the 40 px taskbar showed the system cursor at 24 px. The edge
+ *                         guard below crops the image near an edge so it always fits. We still cap at 64.
+ *   sites-hub.cursorApps  H181: '0' = custom cursor on the Hub only; '' / missing = also inside same-origin apps.
  *
  * Sets:
  *   hub        accent fill, dark #0b0f17 outline — recolours with the accent / theme (default)
@@ -20,11 +29,21 @@
  *   neon       accent fill, light edge and a soft glow (SVG filter)
  *
  * How: one <style id="hub-cursor"> with CSS cursor rules: url("data:image/svg+xml,…") hotX hotY, <keyword>.
+ * H181: the images now live once each in CSS variables --hc-<kind> on html.hub-cursor; every rule says
+ *   cursor: var(--hc-<kind>) !important. The edge guard (pointermove near a screen edge) puts cropped images
+ *   into the same variables as an inline style on <html>, so the cursor still fits inside the page.
+ * H181 apps: two <style>s in each same-origin app document:
+ *   #hub-cursor-base   first in <head>: the variables + :where() rules (zero specificity, so every app rule wins)
+ *   #hub-cursor-mirror last in <head>: every app CSS rule whose cursor is a plain keyword, copied in the same order
+ *                      with the same selector (and !important if it had it). Keywords we draw → var(--hc-<kind>);
+ *                      others (crosshair, none, not-allowed …) are copied unchanged so the app's order still wins.
+ *                      url() cursors are left alone (relative URLs would break). Inline style.cursor still wins.
+ *   Rescanned once ~2 s after load (late stylesheets); rebuilt on every frame load.
  * The keyword is the fallback if the browser refuses the image. Each SVG is drawn in a 32×32 viewBox and
  * sized by its width / height attributes; the hotspot is scaled the same way.
  * Live: hub_prefs.js apply() calls HubCursor.apply() (Settings change, storage event, hub-prefs message),
  * so a new accent / theme / set / size repaints at once. apply() rewrites the style only when it changed.
- * Node: module.exports = the same pure helpers (hub/tests/hub_cursor.test.cjs).
+ * Node: module.exports = the same pure helpers (hub/tests/hub_cursor.test.cjs, H181: hub_cursor_cover.test.cjs).
  */
 (function (root) {
   'use strict';
@@ -142,6 +161,56 @@
     return 'url("data:image/svg+xml,' + encodeURIComponent(svg(set, kind, size, accent)) + '") ' + h[0] + ' ' + h[1] + ', ' + k.kw;
   }
 
+  /* ---- H181 edge guard: crop the image so it never sticks out of the visible page ----
+     Chromium drops a custom cursor whose image rect (pointer − hotspot, image size) is not fully inside the
+     page and shows the keyword. Near an edge we cut the image on that side (same drawing, smaller viewBox). */
+  const EDGE_STEP = 4;      // rooms are rounded DOWN to 4 px steps (fewer images; always on the safe side)
+  const EDGE_PAD = 2;       // extra px of safety (rounding, zoom)
+  const EDGE_MIN = 6;       // less than 6 px of image left → just the keyword (the system cursor stays visible)
+  const r3 = (n) => Math.round(n * 1000) / 1000;
+  /** Crop for one kind: px to cut from each side, from the room (px) the pointer has on each side. */
+  function crop(kind, size, room) {
+    const s = clampSize(size), h = hotspot(kind, size);
+    const l = Math.max(0, h[0] - room.l), t = Math.max(0, h[1] - room.t);
+    // room.r / room.b = whole px right of / below the pointer's own pixel, so the image may reach room + 1 past the hotspot
+    const r = Math.max(0, s - h[0] - room.r - 1), b = Math.max(0, s - h[1] - room.b - 1);
+    return { l, t, r, b, w: s - l - r, h: s - t - b };
+  }
+  /** SVG cut to a crop (viewBox in the 32 box, width / height in px). No crop = svg(). */
+  function svgCrop(set, kind, size, accent, c) {
+    const full = svg(set, kind, size, accent);
+    if (!c || (!c.l && !c.t && !c.r && !c.b)) return full;
+    const s = clampSize(size), f = 32 / s;
+    return full.replace('viewBox="0 0 32 32" width="' + s + '" height="' + s + '"',
+      'viewBox="' + r3(c.l * f) + ' ' + r3(c.t * f) + ' ' + r3(c.w * f) + ' ' + r3(c.h * f) + '" width="' + c.w + '" height="' + c.h + '"');
+  }
+  /** Cursor value for a kind with the pointer's room on each side (undefined room = no crop). */
+  function edgeValue(set, kind, size, accent, room) {
+    const k = KINDS[kind] || KINDS.default;
+    if (!room) return cursorValue(set, kind, size, accent);
+    const c = crop(kind, size, room);
+    if (c.w < EDGE_MIN || c.h < EDGE_MIN) return k.kw;
+    const h = hotspot(kind, size);
+    return 'url("data:image/svg+xml,' + encodeURIComponent(svgCrop(set, kind, size, accent, c)) + '") ' + (h[0] - c.l) + ' ' + (h[1] - c.t) + ', ' + k.kw;
+  }
+  /** Room on each side (rounded down to EDGE_STEP, capped at the size) for a pointer at x, y in a w × h page.
+      Returns null when no side is closer than the size (= no crop needed for any kind). */
+  function edgeRoom(x, y, w, h, size) {
+    const s = clampSize(size);
+    const q = (v) => Math.min(s, Math.max(0, Math.floor((v - EDGE_PAD) / EDGE_STEP) * EDGE_STEP));
+    const room = { l: q(Math.floor(x)), t: q(Math.floor(y)), r: q(w - 1 - Math.floor(x)), b: q(h - 1 - Math.floor(y)) };
+    return room.l >= s && room.t >= s && room.r >= s && room.b >= s ? null : room;
+  }
+  /** CSS variable name for a kind. */
+  const varName = (kind) => '--hc-' + kind;
+  /** { '--hc-default': value, … } for every kind (room → cropped). */
+  function vars(set, size, accent, room) {
+    const o = {};
+    Object.keys(KINDS).forEach((k) => { o[varName(k)] = edgeValue(set, k, size, accent, room); });
+    return o;
+  }
+  const varsText = (o) => Object.keys(o).map((k) => k + ': ' + o[k] + ';').join(' ');
+
   /* Where each kind applies on the Hub page (scoped under html.hub-cursor so 'system' = no rules at all).
      Existing shell cursors: wm.css resize edges (.wm-rz-*), body.wm-dragging (grabbing → move), osk grip (grab → move). */
   const S = 'html.hub-cursor ';
@@ -163,13 +232,138 @@
     ['nwse-resize', [S + '.wm-rz-nw', S + '.wm-rz-se']],
     ['nesw-resize', [S + '.wm-rz-ne', S + '.wm-rz-sw']]
   ];
+  /* H181: every Hub shell CSS rule that sets its own cursor, in file order. A cursor declared on an element beats
+     the one it would inherit from html / body (even an !important one), so e.g. .wm-bar { cursor: default } kept
+     the system arrow on every title bar. Same selector under html.hub-cursor + !important wins again. Kept in
+     step with the CSS by hub/tests/hub_cursor_cover.test.cjs ([selector, kind]; grab / grabbing → move). */
+  const SHELL = [
+    // hub/core/hub_main.css
+    ['.cat-btn', 'pointer'], ['.menu .menu-cat', 'pointer'], ['.menu button.app', 'pointer'], ['.tile-app', 'pointer'],
+    ['#hub-app-missing .hub-missing-btn', 'pointer'],
+    // desktop/wm/wm.css
+    ['.wm-bar', 'default'], ['.gb-tab', 'pointer'], ['.gb-qbtn', 'pointer'], ['.gb-qbtn:disabled', 'default'], ['.gb-qbtn.gb-qbtn-off', 'default'],
+    ['.gb-qtext', 'default'], ['.gb-tabmenu-it', 'pointer'], ['.wm-btn', 'pointer'], ['body.wm-dragging', 'move'],
+    ['.wm-rz-n', 'ns-resize'], ['.wm-rz-s', 'ns-resize'], ['.wm-rz-e', 'ew-resize'], ['.wm-rz-w', 'ew-resize'],
+    ['.wm-rz-ne', 'nesw-resize'], ['.wm-rz-sw', 'nesw-resize'], ['.wm-rz-nw', 'nwse-resize'], ['.wm-rz-se', 'nwse-resize'],
+    ['#wm-start', 'pointer'], ['.wm-task', 'pointer'], ['#wm-showdesk', 'pointer'], ['#wm-search', 'pointer'], ['#wm-fs', 'pointer'],
+    ['.wm-meter', 'pointer'], ['.wm-ws button', 'pointer'],
+    // desktop/menu/hub_flyout.css, shared/ctxmenu/ctxmenu.css, shared/dialog/dialog.css
+    ['.menu-fly .fly-app', 'pointer'], ['.menu-fly .fly-row', 'pointer'], ['.ctx-item', 'pointer'], ['.ctx-item:disabled', 'default'],
+    ['.uid-all', 'pointer'], ['.uid-btn', 'pointer'],
+    // desktop/controller/hub_controller.css
+    ['.gb-btn', 'pointer'], ['.ctrl-btn', 'pointer'], ['#ctrl-close', 'pointer'], ['.ctrl-disconnect', 'pointer'], ['.ctrl-newcode', 'pointer'], ['.ls-btn', 'pointer'],
+    // desktop/notify/hub_notification.css
+    ['.hn-card', 'pointer'], ['.hn-card.receiving', 'default'], ['.hn-close', 'pointer'], ['.hv-close', 'pointer'], ['.hv-print', 'pointer'],
+    ['.hv-nav', 'pointer'], ['#hub-notify .hn-notice.static', 'default'],
+    // shared/link/link.css, desktop/panels/hub_chat.css, desktop/panels/hub_panels.css
+    ['.sl-openin button', 'pointer'], ['#chat-panel .cp-send', 'pointer'], ['#ctrl-popover #ctrl-close', 'pointer'], ['#chat-panel .hp-x', 'pointer'],
+    ['#chat-panel .cp-full', 'pointer'], ['#ctrl-popover .hp-btn', 'pointer'], ['.hp-join .hp-go', 'pointer'], ['.hp-name', 'pointer'],
+    ['.hp-cam .hp-cam-cancel', 'pointer'],
+    // desktop/notify/hub_notifcenter.css
+    ['#notif-panel .hp-x', 'pointer'], ['.np-dnd', 'pointer'], ['#notif-panel .np-btn', 'pointer'], ['.np-item', 'pointer'], ['.np-del', 'pointer'],
+    // shared/google/google.css, hub/drives/hub_drives.css
+    ['.gdc-btn', 'pointer'], ['.gdc-btn:disabled', 'default'], ['.drv', 'pointer'],
+    // hub/osk/osk.css
+    ['#hub-osk .osk-grip', 'move'], ['body.osk-dragging #hub-osk .osk-grip', 'move'], ['#hub-osk .osk-close', 'pointer'], ['#hub-osk .kk', 'pointer'],
+    ['.wm-osk-btn', 'pointer'],
+    // hub/update/hub_update.css, hub/core/hub_lock.css, hub/core/hub_break.css, hub/core/hub_splash.css
+    ['#hub-upd-note button', 'pointer'], ['#hub-lock', 'default'], ['#hub-lock .hub-lock-key', 'pointer'], ['#hub-lock .hub-lock-recover', 'pointer'],
+    ['#hub-break', 'default'], ['#hub-break button', 'pointer'], ['#hub-break-grace button', 'pointer'], ['#hub-splash', 'default']
+  ];
+
   /** The full stylesheet text for a set / size / accent ('' for 'system'). */
+  // (before H181)
+  // function css(set, size, accent) {
+  //   set = normSet(set);
+  //   if (set === 'system') return '';
+  //   return '/* H180 Hub cursors: ' + set + ' ' + clampSize(size) + 'px */\n' + RULES.map((r) =>
+  //     r[1].join(',\n') + ' { cursor: ' + cursorValue(set, r[0], size, accent) + ' !important; }').join('\n') + '\n';
+  // }
+  // H181: images once, in --hc-<kind> variables on html.hub-cursor (the edge guard overrides them inline);
+  // generic RULES first, then the SHELL rules in their CSS file order (so the files' own order still decides ties).
   function css(set, size, accent) {
     set = normSet(set);
     if (set === 'system') return '';
-    return '/* H180 Hub cursors: ' + set + ' ' + clampSize(size) + 'px */\n' + RULES.map((r) =>
-      r[1].join(',\n') + ' { cursor: ' + cursorValue(set, r[0], size, accent) + ' !important; }').join('\n') + '\n';
+    const rule = (sels, kind) => sels.join(',\n') + ' { cursor: var(' + varName(kind) + ') !important; }';
+    return '/* H181 Hub cursors: ' + set + ' ' + clampSize(size) + 'px */\n' +
+      S.trim() + ' { ' + varsText(vars(set, size, accent)) + ' }\n' +
+      RULES.map((r) => rule(r[1], r[0])).join('\n') + '\n' +
+      SHELL.map((r) => rule([S + r[0]], r[1])).join('\n') + '\n';
   }
+
+  /* ---- H181: app windows (same-origin iframes) ---- */
+  /* CSS keyword → the kind we draw for it (the fallback keyword in the value is the kind's own). */
+  const ALIAS = {
+    default: 'default', pointer: 'pointer', text: 'text', wait: 'wait', progress: 'progress',
+    move: 'move', grab: 'move', grabbing: 'move', 'all-scroll': 'move',
+    'ew-resize': 'ew-resize', 'e-resize': 'ew-resize', 'w-resize': 'ew-resize',
+    'ns-resize': 'ns-resize', 'n-resize': 'ns-resize', 's-resize': 'ns-resize',
+    'nwse-resize': 'nwse-resize', 'nw-resize': 'nwse-resize', 'se-resize': 'nwse-resize',
+    'nesw-resize': 'nesw-resize', 'ne-resize': 'nesw-resize', 'sw-resize': 'nesw-resize'
+  };
+  /** Base sheet for an app document: variables + zero-specificity rules, so any rule of the app wins. */
+  function frameCss(set, size, accent) {
+    set = normSet(set);
+    if (set === 'system') return '';
+    const w = (list) => list.map((x) => ':where(' + x + ')').join(', ');
+    return '/* H181 Hub cursors in this app (from the Hub, hub/core/hub_cursor.js) */\n' +
+      ':where(html) { ' + varsText(vars(set, size, accent)) + ' }\n' +
+      ':where(html) { cursor: var(--hc-default); }\n' +
+      w(['a[href]', 'button:not(:disabled)', '[role="button"]', '[role="menuitem"]', '[role="tab"]', 'summary', 'select', 'label[for]',
+        'input[type="checkbox"]', 'input[type="radio"]', 'input[type="range"]', 'input[type="color"]', 'input[type="button"]',
+        'input[type="submit"]', 'input[type="reset"]', 'input[type="file"]']) + ' { cursor: var(--hc-pointer); }\n' +
+      w(['input:not([type])', 'input[type="text"]', 'input[type="search"]', 'input[type="email"]', 'input[type="url"]', 'input[type="password"]',
+        'input[type="number"]', 'input[type="tel"]', 'textarea', '[contenteditable=""]', '[contenteditable="true"]']) + ' { cursor: var(--hc-text); }\n' +
+      w(['button:disabled', '[aria-disabled="true"]']) + ' { cursor: var(--hc-default); }\n' +
+      w(['[aria-busy="true"]']) + ' { cursor: var(--hc-progress); }\n';
+  }
+  /** One mirrored declaration for an app cursor value, or '' to leave the rule alone (url(), var(), lists …). */
+  function mirrorDecl(value, important) {
+    const v = String(value || '').trim().toLowerCase();
+    if (!/^[a-z-]+$/.test(v)) return '';
+    const imp = important ? ' !important' : '';
+    return ALIAS[v] ? 'cursor: var(' + varName(ALIAS[v]) + ')' + imp + ';' : 'cursor: ' + v + imp + ';';
+  }
+  /** Mirror text from a CSSOM-like rule list (also used by the tests with plain objects):
+      style rules {selectorText, style:{getPropertyValue, getPropertyPriority}}, @media / @supports
+      {conditionText, cssRules}, @import {styleSheet}. Other rules (layers, keyframes, nested …) are skipped. */
+  function mirrorRules(list, depth) {
+    let out = '';
+    depth = depth || 0;
+    if (!list || depth > 4) return out;
+    for (let i = 0; i < list.length; i++) {
+      const r = list[i];
+      if (!r) continue;
+      try {
+        if (r.selectorText && r.style && typeof r.style.getPropertyValue === 'function') {
+          const d = mirrorDecl(r.style.getPropertyValue('cursor'), r.style.getPropertyPriority && r.style.getPropertyPriority('cursor') === 'important');
+          if (d) out += r.selectorText + ' { ' + d + ' }\n';
+        } else if (r.styleSheet) {
+          out += mirrorRules(r.styleSheet.cssRules, depth + 1);
+        } else if (r.cssRules && r.conditionText != null) {
+          const inner = mirrorRules(r.cssRules, depth + 1);
+          if (inner) out += (r.type === 12 || (r.constructor && r.constructor.name === 'CSSSupportsRule') ? '@supports ' : '@media ') + r.conditionText + ' {\n' + inner + '}\n';
+        }
+      } catch (_) { /* odd rule: skip */ }
+    }
+    return out;
+  }
+  /** Mirror text for every same-origin stylesheet of a document (cross-origin sheets throw → skipped). */
+  function mirrorDoc(doc) {
+    let out = '';
+    const sheets = doc.styleSheets || [];
+    for (let i = 0; i < sheets.length; i++) {
+      const sh = sheets[i];
+      try {
+        const own = sh.ownerNode && sh.ownerNode.id;
+        if (own === 'hub-cursor-base' || own === 'hub-cursor-mirror' || own === 'hub-noscrollbar') continue;
+        out += mirrorRules(sh.cssRules);
+      } catch (_) { /* cross-origin sheet */ }
+    }
+    return out ? '/* H181 Hub cursors: this app\'s own cursor rules, same order, Hub images */\n' + out : '';
+  }
+  /** Apps on? (not for 'system', and not when Settings › Look › Use in apps is off). */
+  const appsOn = (set, flag) => normSet(set) !== 'system' && String(flag || '') !== '0';
 
   /* ---- browser side ---- */
   const get = (k) => { try { return localStorage.getItem(P + k) || ''; } catch (_) { return ''; } };
@@ -181,23 +375,138 @@
     return DEF_ACCENT;
   }
   let last = null;
+  let now = { set: DEF_SET, size: DEF_SIZE, acc: DEF_ACCENT, apps: true };   // H181: read by the edge guard and frames
   function apply() {
     if (typeof document === 'undefined') return;
     const set = normSet(get('cursor')), size = clampSize(get('cursorSize')), acc = accentNow();
     const key = set + '|' + size + '|' + acc;
     const de = document.documentElement;
     de.classList.toggle('hub-cursor', set !== 'system');
-    if (key === last) return;
-    last = key;
-    let el = document.getElementById('hub-cursor');
-    if (!el) { el = document.createElement('style'); el.id = 'hub-cursor'; (document.head || de).appendChild(el); }
-    el.textContent = css(set, size, acc);
+    now = { set, size, acc, apps: appsOn(set, get('cursorApps')) };
+    // if (key === last) return;   (before H181: apps must also follow the cursorApps switch)
+    if (key !== last) {
+      last = key;
+      let el = document.getElementById('hub-cursor');
+      if (!el) { el = document.createElement('style'); el.id = 'hub-cursor'; (document.head || de).appendChild(el); }
+      el.textContent = css(set, size, acc);
+      edgeClear(de);   // H181: old cropped images are for the old set / size / accent
+    }
+    frames();   // H181: every open app window follows (cheap when nothing changed)
   }
 
-  const api = { SETS, LABELS, KINDS, MIN, MAX, DEF_SIZE, DEF_SET, normSet, clampSize, hotspot, svg, cursorValue, css, apply, accentNow };
+  /* ---- H181 edge guard (browser) ---- */
+  const VAR_KEYS = Object.keys(KINDS).map(varName);
+  const edgeCache = new Map();   // set|size|acc|room → vars
+  function edgeVars(room) {
+    const k = now.set + '|' + now.size + '|' + now.acc + '|' + room.l + ',' + room.t + ',' + room.r + ',' + room.b;
+    let v = edgeCache.get(k);
+    if (!v) {
+      if (edgeCache.size > 150) edgeCache.clear();
+      v = vars(now.set, now.size, now.acc, room);
+      edgeCache.set(k, v);
+    }
+    return v;
+  }
+  function edgeClear(de) {
+    if (!de || !de.__hubEdge) return;
+    de.__hubEdge = '';
+    VAR_KEYS.forEach((n) => de.style.removeProperty(n));
+  }
+  /** Pointer at (x, y) in the TOP page → set / clear cropped variables on docEl (the Hub's or an app's <html>). */
+  function edgeAt(de, x, y) {
+    if (now.set === 'system') { edgeClear(de); return; }
+    const top = document.documentElement;
+    const room = edgeRoom(x, y, top.clientWidth || window.innerWidth, top.clientHeight || window.innerHeight, now.size);
+    if (!room) { edgeClear(de); return; }
+    const k = now.set + '|' + now.size + '|' + now.acc + '|' + room.l + ',' + room.t + ',' + room.r + ',' + room.b;
+    if (de.__hubEdge === k) return;
+    de.__hubEdge = k;
+    const v = edgeVars(room);
+    VAR_KEYS.forEach((n) => de.style.setProperty(n, v[n]));
+  }
+  function guard(doc, offset) {
+    if (!doc || doc.__hubCurGuard) return;
+    doc.__hubCurGuard = true;
+    doc.addEventListener('pointermove', (e) => {
+      if (e.pointerType && e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+      const o = offset ? offset() : null;
+      if (offset && !o) return;
+      edgeAt(doc.documentElement, e.clientX + (o ? o.x : 0), e.clientY + (o ? o.y : 0));
+    }, { passive: true, capture: true });
+  }
+
+  /* ---- H181 app windows ---- */
+  const RESCAN_MS = 2000;
+  /** Style element by id in an app document; first = put it first in <head> (the base sheet). */
+  function styleIn(doc, id, first) {
+    let el = doc.getElementById(id);
+    if (!el) {
+      el = doc.createElement('style'); el.id = id;
+      const h = doc.head || doc.documentElement;
+      if (first && h.firstChild) h.insertBefore(el, h.firstChild); else h.appendChild(el);
+    }
+    return el;
+  }
+  function frameDoc(f) {
+    let doc = null;
+    try { doc = f.contentDocument; } catch (_) { return null; }   // cross-origin: cannot style it
+    if (!doc || !doc.documentElement) return null;
+    try { if (doc.location.href === 'about:blank') return null; } catch (_) { return null; }
+    return doc;
+  }
+  /** Inject / refresh / remove the cursor styles in one app iframe. load = a (re)load: rebuild the mirror. */
+  function frame(f, load) {
+    if (!f || typeof document === 'undefined') return;
+    const doc = frameDoc(f);
+    if (!doc) return;
+    if (!now.apps) {
+      ['hub-cursor-base', 'hub-cursor-mirror'].forEach((id) => { const el = doc.getElementById(id); if (el) el.remove(); });
+      edgeClear(doc.documentElement);
+      doc.__hubCurKey = '';
+      return;
+    }
+    const key = now.set + '|' + now.size + '|' + now.acc;
+    if (doc.__hubCurKey !== key || !doc.getElementById('hub-cursor-base')) {
+      doc.__hubCurKey = key;
+      styleIn(doc, 'hub-cursor-base', true).textContent = frameCss(now.set, now.size, now.acc);
+      edgeClear(doc.documentElement);
+    }
+    if (load || !doc.getElementById('hub-cursor-mirror')) {
+      styleIn(doc, 'hub-cursor-mirror', false).textContent = mirrorDoc(doc);
+      if (!doc.__hubCurRescan) {
+        doc.__hubCurRescan = true;
+        // late stylesheets (apps that add CSS after load): one more pass; keep the mirror last in <head>
+        setTimeout(() => {
+          try {
+            if (!now.apps || f.contentDocument !== doc) return;
+            const el = styleIn(doc, 'hub-cursor-mirror', false);
+            el.textContent = mirrorDoc(doc);
+            (doc.head || doc.documentElement).appendChild(el);
+          } catch (_) { /* window gone */ }
+        }, RESCAN_MS);
+      }
+    }
+    guard(doc, () => {
+      try { const r = f.getBoundingClientRect(); return { x: r.left + f.clientLeft, y: r.top + f.clientTop }; } catch (_) { return null; }
+    });
+  }
+  /** Every app window frame on the Hub page (parked ones too). */
+  function frames() {
+    if (typeof document === 'undefined' || !document.querySelectorAll) return;
+    document.querySelectorAll('.wm-body iframe').forEach((f) => frame(f, false));
+  }
+
+  // const api = { SETS, LABELS, KINDS, MIN, MAX, DEF_SIZE, DEF_SET, normSet, clampSize, hotspot, svg, cursorValue, css, apply, accentNow };   (before H181)
+  const api = {
+    SETS, LABELS, KINDS, MIN, MAX, DEF_SIZE, DEF_SET, normSet, clampSize, hotspot, svg, cursorValue, css, apply, accentNow,
+    // H181
+    RULES, SHELL, ALIAS, EDGE_MIN, crop, svgCrop, edgeValue, edgeRoom, vars, frameCss, mirrorDecl, mirrorRules, mirrorDoc, appsOn,
+    frame: (f) => frame(f, true), frames
+  };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root && typeof root.document !== 'undefined') {
     root.HubCursor = api;
     apply();   // hub_prefs.js already ran: paint now, then every HubPrefs.apply() repaints
+    guard(root.document, null);   // H181: the Hub page's own edge guard (taskbar, right edge, top edge)
   }
 })(typeof window !== 'undefined' ? window : null);
