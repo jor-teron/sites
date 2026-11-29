@@ -84,7 +84,11 @@ test('H180: hotspot scales with size and stays inside the image', () => {
 test('H180: CSS has every cursor kind, scoped to html.hub-cursor; system = none', () => {
   for (const s of C.SETS) {
     const css = C.css(s, 32, '#6ea8fe');
-    for (const k of KINDS) assert.ok(css.includes(', ' + k + ' !important;'), s + ' has ' + k);
+    // for (const k of KINDS) assert.ok(css.includes(', ' + k + ' !important;'), s + ' has ' + k);   (before H181: values inline per rule)
+    for (const k of KINDS) {   // H181: one variable per kind (value ends in its keyword), rules use var(--hc-<kind>) !important
+      assert.match(css, new RegExp('--hc-' + k + ': url\\("data:[^"]+"\\) \\d+ \\d+, ' + k + ';'), s + ' defines ' + k);
+      assert.ok(css.includes('{ cursor: var(--hc-' + k + ') !important; }'), s + ' uses ' + k);
+    }
     assert.ok(css.split('\n').filter((l) => l.trim() && !l.startsWith('/*')).every((l) => /^html\.hub-cursor/.test(l)), 'every selector is scoped');
     assert.match(css, /\.wm-rz-se/);
     assert.match(css, /body\.wm-dragging/);
@@ -111,4 +115,114 @@ test('H180: wired into the Hub (stage-1 tag, prefs hook, SW shell, Settings Look
   assert.match(look, /min: 16, max: 64/);
   assert.match(read('apps/system/settings/settings.css'), /\.cursor-sets/);
   assert.match(read('hub/core/hub_cursor.js'), /id = 'hub-cursor'/);
+});
+
+// ---------------- H181: edge guard, title bars, apps ----------------
+
+test('H181: edge room and crop keep the image inside the page; far from edges = no crop', () => {
+  assert.equal(C.edgeRoom(800, 500, 1600, 1000, 24), null, 'middle of the screen');
+  const r = C.edgeRoom(800, 980, 1600, 1000, 24);   // taskbar, 19 px above the bottom
+  assert.ok(r && r.b < 24 && r.l === 24 && r.t === 24 && r.r === 24);
+  assert.equal(r.b % 4, 0, '4 px steps');
+  for (const k of KINDS) for (const s of [16, 24, 40, 64]) for (let y = 960; y < 1000; y++) for (const x of [0, 3, 800, 1590, 1599]) {
+    const room = C.edgeRoom(x, y, 1600, 1000, s);
+    if (!room) continue;
+    const c = C.crop(k, s, room), h = C.hotspot(k, s);
+    // the cropped rect [x - hot', x - hot' + w) × [y - hot', …) stays inside 0 .. 1600 / 0 .. 1000
+    const hx = h[0] - c.l, hy = h[1] - c.t;
+    assert.ok(hx >= 0 && hy >= 0, 'hotspot kept ' + k);
+    if (c.w >= C.EDGE_MIN && c.h >= C.EDGE_MIN) {
+      assert.ok(hx < c.w && hy < c.h, 'hotspot inside ' + k);
+      assert.ok(x - hx >= 0 && x - hx + c.w <= 1600, 'x fits ' + k + ' ' + s + ' ' + x);
+      assert.ok(y - hy >= 0 && y - hy + c.h <= 1000, 'y fits ' + k + ' ' + s + ' ' + y);
+    }
+  }
+});
+
+test('H181: cropped SVG and value; too little room = plain keyword', () => {
+  const room = { l: 24, t: 24, r: 24, b: 8 };
+  const c = C.crop('default', 24, room);
+  assert.deepEqual([c.l, c.t, c.r, c.w, c.h], [0, 0, 0, 24, 10]);   // hotspot y 1 + 8 px room + its own pixel
+  const t = C.svgCrop('hub', 'default', 24, '#6ea8fe', c);
+  assert.match(t, /viewBox="0 0 32 13\.333" width="24" height="10"/);
+  assert.match(C.edgeValue('hub', 'default', 24, '#6ea8fe', room), /^url\("data:image\/svg\+xml,[^"]+"\) 2 1, default$/);
+  assert.equal(C.edgeValue('hub', 'pointer', 24, '#6ea8fe', { l: 24, t: 24, r: 24, b: 0 }), 'pointer');
+  assert.equal(C.edgeValue('hub', 'text', 24, '#6ea8fe', undefined), C.cursorValue('hub', 'text', 24, '#6ea8fe'));
+  // left / top edge: cut on that side, hotspot moves with it
+  const lt = C.crop('text', 24, { l: 4, t: 24, r: 24, b: 24 });
+  assert.equal(lt.l, 8);
+  assert.match(C.edgeValue('hub', 'text', 24, '#6ea8fe', { l: 4, t: 24, r: 24, b: 24 }), /"\) 4 12, text$/);
+  const v = C.vars('neon', 32, '#123456', null);
+  assert.deepEqual(Object.keys(v), KINDS.map((k) => '--hc-' + k));
+});
+
+test('H181: title bars and other shell items with their own cursor are covered', () => {
+  const css = C.css('hub', 24, '#6ea8fe');
+  for (const sel of ['.wm-bar', '.np-item', '.np-dnd', '.hn-card.receiving', '#hub-notify .hn-notice.static', '#hub-lock', '#hub-break', '#hub-splash']) {
+    assert.ok(css.includes('html.hub-cursor ' + sel + ' { cursor: var(--hc-'), sel);
+  }
+  assert.ok(css.includes('html.hub-cursor .wm-bar { cursor: var(--hc-default) !important; }'));
+  for (const r of C.SHELL) assert.ok(C.KINDS[r[1]], r[0] + ' → ' + r[1]);
+});
+
+test('H181: app base sheet has zero specificity; system / off = nothing', () => {
+  const b = C.frameCss('hub', 24, '#6ea8fe');
+  assert.match(b, /^\/\*/);
+  assert.match(b, /:where\(html\) \{ --hc-default: url\(/);
+  assert.match(b, /:where\(html\) \{ cursor: var\(--hc-default\); \}/);
+  assert.equal(/!important/.test(b), false, 'never !important in apps');
+  b.split('\n').filter((l) => l && !l.startsWith('/*')).forEach((l) => assert.match(l, /^:where\(/, 'zero specificity: ' + l.slice(0, 40)));
+  assert.equal(C.frameCss('system', 24, '#6ea8fe'), '');
+  assert.equal(C.appsOn('hub', ''), true);
+  assert.equal(C.appsOn('neon', '0'), false);
+  assert.equal(C.appsOn('system', ''), false);
+});
+
+test('H181: mirror pass keeps order, maps drawn keywords, copies the rest, skips url()', () => {
+  const st = (v, imp) => ({ getPropertyValue: (p) => (p === 'cursor' ? v : ''), getPropertyPriority: () => (imp ? 'important' : '') });
+  const rules = [
+    { selectorText: '.btn', style: st('pointer') },
+    { selectorText: '.canvas', style: st('crosshair') },
+    { selectorText: '.plain', style: st('') },
+    { selectorText: '.drag', style: st('grab', true) },
+    { selectorText: '.pic', style: st('url(x.png) 2 2, auto') },
+    { conditionText: '(max-width: 600px)', cssRules: [{ selectorText: '.m', style: st('ns-resize') }] },
+    { styleSheet: { cssRules: [{ selectorText: '.imp', style: st('none') }] } },
+    { selectorText: '.r', style: st('nw-resize') }
+  ];
+  const out = C.mirrorRules(rules);
+  const lines = out.trim().split('\n');
+  assert.deepEqual(lines, [
+    '.btn { cursor: var(--hc-pointer); }',
+    '.canvas { cursor: crosshair; }',
+    '.drag { cursor: var(--hc-move) !important; }',
+    '@media (max-width: 600px) {',
+    '.m { cursor: var(--hc-ns-resize); }',
+    '}',
+    '.imp { cursor: none; }',
+    '.r { cursor: var(--hc-nwse-resize); }'
+  ]);
+  assert.equal(C.mirrorDecl('var(--x)'), '');
+  assert.equal(C.mirrorDecl('Not-Allowed'), 'cursor: not-allowed;');
+  // a fake document: our own sheets and cross-origin (throwing) sheets are skipped
+  const doc = { styleSheets: [
+    { ownerNode: { id: 'hub-cursor-base' }, cssRules: [{ selectorText: 'x', style: st('pointer') }] },
+    { get cssRules() { throw new Error('cross-origin'); } },
+    { ownerNode: null, cssRules: [{ selectorText: '.a', style: st('text') }] }
+  ] };
+  assert.match(C.mirrorDoc(doc), /\n\.a \{ cursor: var\(--hc-text\); \}\n$/);
+  assert.equal(C.mirrorDoc({ styleSheets: [] }), '');
+});
+
+test('H181: wired (wm_windows load hook, prefs doc, Settings switch, edge note fixed)', () => {
+  assert.match(read('desktop/wm/wm_windows.js'), /window\.HubCursor\.frame\(frame\)/);
+  assert.match(read('hub/core/hub_prefs.js'), /sites-hub\.cursorApps/);
+  const look = read('apps/system/settings/sec_look.js');
+  assert.match(look, /S\.set\('cursorApps'/);
+  assert.match(look, /'Use in apps'/);
+  assert.match(read('apps/system/settings/settings.css'), /#look-cursor-apps/);
+  const src = read('hub/core/hub_cursor.js');
+  assert.match(src, /\(before H181\) \(Chrome on Windows\) fall back near the screen edges above 32 px/);
+  assert.match(src, /drops ANY custom cursor, at every size/);
+  assert.match(src, /guard\(root\.document, null\)/);
 });

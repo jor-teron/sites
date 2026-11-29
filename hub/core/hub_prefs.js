@@ -74,6 +74,8 @@
  *                        'classic' (white + black, the contrast set) | 'neon' | 'system' (browser default)  → html.hub-cursor
  *         sites-hub.cursorSize  cursor size in px 16 .. 64 ('' = 24). Drawn by hub/core/hub_cursor.js (loaded after this
  *                        file); apply() calls HubCursor.apply(), so a set / size / accent / theme change repaints at once.
+ *   H181: sites-hub.cursorApps '0' = custom cursor on the Hub only; '' / missing (default) = also inside same-origin app
+ *                        windows (HubCursor.apply() refreshes every open app; wm_windows.js injects on each app load).
  * Live: the 'storage' event (Settings runs in another document) and a
  * {type:'hub-prefs'} postMessage from a same-origin frame both re-apply everything.
  * API: window.HubPrefs.get(key), .apply(), .BAR (H52: [{ key, item, def }] the Hub bar switches), .barOn(key)

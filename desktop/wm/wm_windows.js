@@ -585,6 +585,7 @@
     // (before H166) frame.addEventListener('load', () => { el.classList.remove('has-settings', 'hover-tabs'); hookFrame(w); if (window.__hubInjectCtx) window.__hubInjectCtx(frame); try { window.dispatchEvent(new CustomEvent('hub-wm-frame-load', { detail: { id: w.id } })); } catch (_) { /* H159 splash */ } });
     frame.addEventListener('load', () => {
       el.classList.remove('has-settings', 'hover-tabs'); hookFrame(w); if (window.__hubInjectCtx) window.__hubInjectCtx(frame);
+      if (window.HubCursor && window.HubCursor.frame) { try { window.HubCursor.frame(frame); } catch (_) { /* H181: Hub cursor in the app (same-origin only) */ } }
       try { performance.mark('hub-app-open-end-' + w.id); performance.measure('hub-app-open', 'hub-app-open-start-' + w.id, 'hub-app-open-end-' + w.id); } catch (_) { /* H166: marks are optional */ }
       try { window.dispatchEvent(new CustomEvent('hub-wm-frame-load', { detail: { id: w.id } })); } catch (_) { /* H159 splash */ }
     });

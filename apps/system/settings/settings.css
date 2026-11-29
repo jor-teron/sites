@@ -209,6 +209,8 @@ html.motion-off *, html.motion-off *::before { animation: none !important; trans
 .cursor-sample { display: inline-flex; align-items: center; justify-content: center; width: 72px; height: 72px; border-radius: 12px;
   background: linear-gradient(135deg, #26307a, #0b1033); flex: none; }
 .cursor-sample:empty { display: none; }
+/* H181: Look › Mouse cursor › Use in apps (sec_look.js), a little space under the size slider */
+#look-cursor-apps { margin-top: 8px; }
 .slider-row.off { opacity: .5; }
 .saver-preview{margin-top:8px}
 /* R49b: screen saver minutes (number input) */

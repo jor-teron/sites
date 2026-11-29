@@ -1,7 +1,7 @@
-20261129a
-hub-shell-v198
-H180
-2026-11-29 IST
+20261130a
+hub-shell-v199
+H181
+2026-11-30 IST
 
 # hub/build.txt: the current Hub build, one place.
 # Line 1 build tag (?v= in desktop/desktop.html (H129d; before: hub.html), sw.js, hub_sw.js V, hub_ctx.js V, hub_loader.js V),
