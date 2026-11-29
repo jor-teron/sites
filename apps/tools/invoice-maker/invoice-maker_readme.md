@@ -14,7 +14,8 @@ Tools app at `apps/tools/invoice-maker/` (Tools → Money). Make GST tax invoice
 - Tax is CGST+SGST when the place of supply is the same state as the business, otherwise IGST. The total is rounded to the nearest rupee (optional) and written in Indian words (lakh / crore).
 - Notes, terms and a due date.
 - Live A4 preview with Classic, Modern and Minimal templates and an accent colour.
-- Print, and Save as PDF (lazy-loads the jsPDF already vendored in Writer, `../../office/writer/vendor/jspdf.umd.min.js` since MV1; if that fails, use Print and choose Save as PDF).
+- Print, and Save as PDF (lazy-loads this app's own jsPDF 2.5.1 in `vendor/jspdf.umd.min.js`; if that fails, use Print and choose Save as PDF).
+<!-- (before IM1) lazy-loads the jsPDF already vendored in Writer, `../../office/writer/vendor/jspdf.umd.min.js` since MV1 -->
 <!-- (before MV1) `../writer/vendor/jspdf.umd.min.js` since DF25 -->
 - Optional UPI QR when a UPI ID is saved (lazy-loads `shared/vendor/qrcode.js`).
 - History with search, Paid/Unpaid, duplicate, edit and delete (in-app confirm).
