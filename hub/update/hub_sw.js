@@ -37,8 +37,8 @@
  *   ones; a file that then loads is cleared from the list. Activate keeps 'hub-meta'.
  * Release: bump V + CACHE here AND the ?v= in the root sw.js (so the browser sees a new worker).
  */
-const V = '20261123e';
-const CACHE = 'hub-shell-v197';  // 2026-11-23e: H178
+const V = '20261129a';
+const CACHE = 'hub-shell-v198';  // 2026-11-29a: H180
 const RUNTIME = 'hub-rt-1';     // app pages / images opened at least once (kept across releases)
 const DICT = 'hub-dict-1';      // H173: dictionary letter data; a data rebuild bumps only this number
 // R16c / R58: tiny bookkeeping cache, kept across releases (activate never deletes it):
@@ -134,6 +134,7 @@ const SHELL = [
   'hub/core/hub_role.js', 'hub/core/hub_config.js', 'hub/core/hub_appindex.js', 'hub/core/hub_catalog.js', 'hub/core/hub_apps.js',
   'desktop/menu/hub_tiles.js', 'hub/core/hub.js', 'desktop/menu/hub_flyout.js', 'hub/core/hub_prefs.js', 'hub/core/hub_daynight.js',
   'hub/core/hub_autotheme.js', 'hub/core/hub_eye.js', 'hub/drives/hub_wallpapers.js', 'hub/drives/hub_live_wallpaper.js',
+  'hub/core/hub_cursor.js',   // H180: custom cursors (stage 1, after hub_prefs.js)
   'desktop/menu/hub_settings.js', 'desktop/wm/wm_mode.js', 'desktop/wm/wm_windows.js', 'desktop/wm/wm_taskbar.js', 'desktop/wm/wm_snap.js',
   'desktop/wm/wm_workspaces.js', 'desktop/wm/wm_warm.js', 'desktop/menu/hub_ctx.js', 'desktop/menu/hub_ctx_menus.js',
   'hub/drives/hub_traymeter.js', 'desktop/controller/hub_controller_config.js', 'desktop/notify/hub_notify.js', 'hub/viewer/hub_viewer.js',

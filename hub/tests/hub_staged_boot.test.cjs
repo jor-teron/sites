@@ -59,6 +59,8 @@ test('H174: stage-1 scripts in desktop.html are real tags (not document.write); 
     'hub/core/hub_daynight.js',
     'hub/core/hub_autotheme.js',
     'hub/core/hub_prefs.js',
+    // 'desktop/wm/wm_mode.js',   (before H180: right after hub_prefs.js)
+    'hub/core/hub_cursor.js',   // H180: custom cursors, stage 1
     'desktop/wm/wm_mode.js',
     'desktop/wm/wm_windows.js',
     'desktop/wm/wm_taskbar.js',

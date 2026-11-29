@@ -70,6 +70,10 @@
  *   (the busy meter keeps its own key sites-hub.trayMeter, hub_traymeter.js; Settings shows it in Hub bar)
  *   H144: sites-hub.askClose '0' = do not ask before closing (default on; desktop/wm/wm_taskbar.js HubCloseGuard, Desktop only)
  *         sites-hub.showFsBtn '0' = hide the taskbar fullscreen button (default on) → html.hub-fsbtn-off + __hubSyncFsBtn
+ *   H180: sites-hub.cursor  Hub cursor set '' = 'hub' (default: accent fill, dark outline) | 'blackgreen' | 'outline' |
+ *                        'classic' (white + black, the contrast set) | 'neon' | 'system' (browser default)  → html.hub-cursor
+ *         sites-hub.cursorSize  cursor size in px 16 .. 64 ('' = 24). Drawn by hub/core/hub_cursor.js (loaded after this
+ *                        file); apply() calls HubCursor.apply(), so a set / size / accent / theme change repaints at once.
  * Live: the 'storage' event (Settings runs in another document) and a
  * {type:'hub-prefs'} postMessage from a same-origin frame both re-apply everything.
  * API: window.HubPrefs.get(key), .apply(), .BAR (H52: [{ key, item, def }] the Hub bar switches), .barOn(key)
@@ -193,6 +197,8 @@
     if (window.__hubSyncFsBtn) window.__hubSyncFsBtn();
     // H160: desktop analog clock (hub_clock.js, loaded after this file on the desktop shell)
     if (window.HubClock) window.HubClock.apply();
+    // H180: custom cursors (hub_cursor.js, loaded right after this file; it also paints once on load)
+    if (window.HubCursor) window.HubCursor.apply();
   }
 
   // H174: built-in night gradient (hub_wallpapers.js 'night') — no image download in stage 1

@@ -43,7 +43,7 @@
  */
 (function () {
   'use strict';
-  const V = '20261123e';
+  const V = '20261129a';
   const DELAY = 1500;
   const BATCHES = {
     // H174: Start menu first, then Connect, wallpaper last among the visible stages
