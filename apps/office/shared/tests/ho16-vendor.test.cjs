@@ -97,8 +97,8 @@ test('Office vendor folders keep at most the allowed copies', () => {
   found['jsQR.js'].sort();
   found['qrcode.js'].sort();
   assert.deepEqual(found['jspdf.umd.min.js'], [
-    'apps/office/shared/vendor/jspdf.umd.min.js',
-    'apps/office/writer/vendor/jspdf.umd.min.js'
+    'apps/office/shared/vendor/jspdf.umd.min.js'
+    /* (before HO17) , 'apps/office/writer/vendor/jspdf.umd.min.js' */
   ]);
   assert.deepEqual(found['jsQR.js'], [
     'apps/office/shared/vendor/jsQR.js'
@@ -106,7 +106,7 @@ test('Office vendor folders keep at most the allowed copies', () => {
   assert.deepEqual(found['qrcode.js'], [
     'apps/office/shared/vendor/qrcode.js'
   ]);
-  assert.equal(sha256('apps/office/writer/vendor/jspdf.umd.min.js'), HASHES['jspdf.umd.min.js']);
+  /* (before HO17) assert.equal(sha256('apps/office/writer/vendor/jspdf.umd.min.js'), HASHES['jspdf.umd.min.js']); */
 });
 
 test('live script and loader paths resolve to a real file', () => {
