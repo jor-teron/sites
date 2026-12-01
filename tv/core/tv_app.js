@@ -2,6 +2,9 @@
  * TV: app (tv/core/tv_app.js)
  * Activating a tile (play / open category / follow link), the saved last
  * channel (localStorage) and start-up. Loaded last; starts the player.
+ * TV R2: silent auto-skip after an unrecoverable stream failure; no toasts.
+ * 15 s no-'playing' timeout applies on startup/auto-resume (and that skip
+ * chain) only, not on a user-picked channel.
  */
 (function () {
   'use strict';
@@ -53,6 +56,32 @@
     }
   }
 
+  // ---------- silent auto-skip (TV R2) ----------
+  // After an unrecoverable stream error, try the next playable channel
+  // in this list. Already-failed URLs in this pass are skipped so a
+  // dead list cannot loop. If none work, stay on the no-signal poster.
+  // No toasts (not "No signal, skipping" / "No working channels").
+  var skipTried = {};
+  var autoStartPass = false; // TV R2: 15 s timeout only in this pass
+
+  function skipFailed(ch) {
+    var items = state.items;
+    var idx = state.currentIndex;
+    var key = (ch && ch.url) || (items[idx] && items[idx].url);
+    if (key) skipTried[key] = true;
+    var n = items.length;
+    for (var i = 1; i <= n; i++) {
+      var j = (idx + i) % n;
+      var it = items[j];
+      if (!TV.playlist.isPlayable(it)) continue;
+      if (it.url && skipTried[it.url]) continue;
+      activate(j, { fromSkip: true, autoStart: autoStartPass });
+      return;
+    }
+    skipTried = {};
+    autoStartPass = false;
+  }
+
   // ---------- activate a tile ----------
   // file:// shows a folder listing for "../", so open its index.html (TV5).
   function linkHref(href) {
@@ -60,9 +89,14 @@
     return href;
   }
 
-  function activate(index) {
+  function activate(index, opts) {
     var items = state.items;
     if (index < 0 || index >= items.length) return;
+    opts = opts || {};
+    if (!opts.fromSkip) {
+      skipTried = {};
+      autoStartPass = !!opts.autoStart;
+    }
 
     state.currentIndex = index;
     TV.ui.highlight();
@@ -94,12 +128,12 @@
 
     if (item.httpOnly) {
       // TV5: https page, http:// stream: the browser would block it.
-      TV.ui.toast(item.name + ': http:// stream, needs an http:// or file:// page');
+      // (before TV R2) TV.ui.toast(item.name + ': http:// stream, needs an http:// or file:// page');
       TV.ui.startHideTimer();
       return;
     }
 
-    TV.player.play(item);
+    TV.player.play(item, { autoStart: autoStartPass });
     saveLast(state.currentCategory, index, item);
     TV.ui.startHideTimer();
   }
@@ -141,6 +175,7 @@
     readLast: readLast,
     saveLast: saveLast,
     migrateStorage: migrateStorage,
+    skipFailed: skipFailed,
     start: start
   };
 

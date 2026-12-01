@@ -2,6 +2,7 @@
  * TV: config (tv/core/tv_config.js)
  * Edit playlists, tiles and timings here. Loaded first; creates the one
  * global namespace window.TV that every other tv/core module hangs off.
+ * TV R2: no toasts (TOAST_DELAY retired).
  */
 (function () {
   'use strict';
@@ -25,7 +26,8 @@
     NUMBER_DELAY: 1500, // ms after the last digit before a number zap
     HIDE_DELAY: 5000, // ms of no input before the grid hides
     AUTOPLAY_DELAY: 200, // ms after a playlist loads before its first channel plays
-    TOAST_DELAY: 3000, // ms an error toast stays on screen (TV5)
+    PLAYING_TIMEOUT: 15000, // TV R2: ms with no 'playing' event on startup/auto-resume only; then silent skip
+    // (before TV R2) TOAST_DELAY: 3000, // ms an error toast stays on screen (TV5)
 
     // Import (TV7, tv_import.js): IndexedDB database for the imported list
     // and the largest file accepted.

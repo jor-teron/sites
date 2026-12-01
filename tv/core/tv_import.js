@@ -6,6 +6,7 @@
  * raw text + name / url) and shown as the 'import' category. tv.html#import
  * opens the panel (and the saved list). Panel text is set with textContent
  * only. Loaded before tv_app.js (which starts the player).
+ * TV R2: no toasts; Import messages go on the panel status line.
  */
 (function () {
   'use strict';
@@ -75,6 +76,13 @@
   TV.playlist.registerSource(CATEGORY, source);
 
   // ---------- import ----------
+  // TV R2: no toasts. Show a short note on the Import panel status line.
+  function notice(msg) {
+    if (!panel) buildPanel();
+    setStatus(msg);
+    if (panel.hidden) openPanel();
+  }
+
   // A single HLS stream (segments / variants), not a channel list.
   function isStream(text) {
     return /#EXT-X-(TARGETDURATION|STREAM-INF|MEDIA-SEQUENCE)/i.test(text);
@@ -93,20 +101,23 @@
     text = String(text || '').replace(/^\uFEFF/, '');
     if (isStream(text)) {
       if (!meta.url) {
-        TV.ui.toast(name + ' is one video stream, not a channel list');
+        // (before TV R2) TV.ui.toast(name + ' is one video stream, not a channel list');
+        notice(name + ' is one video stream, not a channel list');
         return Promise.resolve(false);
       }
       text = '#EXTM3U\n#EXTINF:-1,' + name + '\n' + meta.url + '\n';
     }
     var channels = TV.playlist.parseM3U(text);
     if (!channels.length) {
-      TV.ui.toast('No channels in ' + name);
+      // (before TV R2) TV.ui.toast('No channels in ' + name);
+      notice('No channels in ' + name);
       return Promise.resolve(false);
     }
     saved = { name: name, url: meta.url || '', text: text, count: channels.length, savedAt: Date.now() };
     return db.put(saved).then(null, function (err) {
       console.warn('Import: not saved', err);
-      TV.ui.toast('Imported for this visit only (could not save)');
+      // (before TV R2) TV.ui.toast('Imported for this visit only (could not save)');
+      notice('Imported for this visit only (could not save)');
     }).then(function () {
       closePanel();
       TV.playlist.load(CATEGORY);
@@ -118,38 +129,44 @@
     if (!file) return Promise.resolve(false);
     var name = baseName(file.name) || 'Import';
     if (file.size > config.IMPORT_MAX_BYTES) {
-      TV.ui.toast(name + ' is too large');
+      // (before TV R2) TV.ui.toast(name + ' is too large');
+      notice(name + ' is too large');
       return Promise.resolve(false);
     }
     return file.text().then(function (text) {
       if (!/\.m3u8?$/i.test(file.name || '') && text.indexOf('#EXTINF') < 0) {
-        TV.ui.toast(name + ' is not an .m3u playlist');
+        // (before TV R2) TV.ui.toast(name + ' is not an .m3u playlist');
+        notice(name + ' is not an .m3u playlist');
         return false;
       }
       return importText(text, { name: name });
     }, function (err) {
       console.error(err);
-      TV.ui.toast('Could not read ' + name);
+      // (before TV R2) TV.ui.toast('Could not read ' + name);
+      notice('Could not read ' + name);
       return false;
     });
   }
 
   function importUrl(raw) {
     raw = String(raw || '').trim();
-    if (!raw) { TV.ui.toast('Enter a playlist URL'); return Promise.resolve(false); }
+    if (!raw) { /* (before TV R2) TV.ui.toast('Enter a playlist URL'); */ notice('Enter a playlist URL'); return Promise.resolve(false); }
     var u;
     try {
       u = location.protocol === 'file:' ? new URL(raw) : new URL(raw, location.href);
     } catch (e) {
-      TV.ui.toast('Not a valid URL');
+      // (before TV R2) TV.ui.toast('Not a valid URL');
+      notice('Not a valid URL');
       return Promise.resolve(false);
     }
     if (!/^https?:$/.test(u.protocol)) {
-      TV.ui.toast('Enter an http:// or https:// URL');
+      // (before TV R2) TV.ui.toast('Enter an http:// or https:// URL');
+      notice('Enter an http:// or https:// URL');
       return Promise.resolve(false);
     }
     if (TV.env.secure && u.protocol === 'http:') {
-      TV.ui.toast('http:// URLs are blocked on https pages');
+      // (before TV R2) TV.ui.toast('http:// URLs are blocked on https pages');
+      notice('http:// URLs are blocked on https pages');
       return Promise.resolve(false);
     }
     if (busy) return Promise.resolve(false);
@@ -166,7 +183,8 @@
       return importText(text, { name: baseName(u.pathname) || u.host, url: u.href });
     }).then(null, function (err) {
       console.error('Import URL failed: ' + u.href, err);
-      TV.ui.toast(err.toast || 'Could not load URL (blocked by CORS or offline)');
+      // (before TV R2) TV.ui.toast(err.toast || 'Could not load URL (blocked by CORS or offline)');
+      notice(err.toast || 'Could not load URL (blocked by CORS or offline)');
       return false;
     }).then(function (ok) {
       busy = false;
@@ -182,7 +200,8 @@
         var last = JSON.parse(localStorage.getItem(config.STORAGE_KEY) || 'null');
         if (last && last.category === CATEGORY) localStorage.removeItem(config.STORAGE_KEY);
       } catch (e) { /* ignore */ }
-      TV.ui.toast('Import cleared');
+      // (before TV R2) TV.ui.toast('Import cleared');
+      /* status is updated by renderStatus() */
       renderStatus();
       if (state.currentCategory === CATEGORY) TV.playlist.load('more');
     });

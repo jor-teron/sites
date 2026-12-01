@@ -5,12 +5,13 @@
     TV player (was tv-v1.html until TV3)
     One-page IPTV player with in-place category playlists (Hub link + Kids / More; India and Import inside More).
     Edit playlists, tiles and timings in core/tv_config.js. Modules: core/tv_*.js (see tv_readme.md).
+    TV R2: hls.js is loaded just before the player scripts, not in <head>.
   -->
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TV</title>
   <link rel="stylesheet" href="tv.css">
-  <script src="vendor/hls/hls.min.js"></script>
+  <!-- (before TV R2) <script src="vendor/hls/hls.min.js"></script> -->
 </head>
 <body>
 
@@ -23,6 +24,7 @@
 
   <script src="core/tv_config.js"></script>
   <script src="core/tv_playlist.js"></script>
+  <script src="vendor/hls/hls.min.js"></script>
   <script src="core/tv_player.js"></script>
   <script src="core/tv_ui.js"></script>
   <script src="core/tv_input.js"></script>
