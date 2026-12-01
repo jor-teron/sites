@@ -3,6 +3,8 @@
  * Activating a tile (play / open category / follow link), the saved last
  * channel (localStorage) and start-up. Loaded last; starts the player.
  * TV R2: silent auto-skip after an unrecoverable stream failure; no toasts.
+ * 15 s no-'playing' timeout applies on startup/auto-resume (and that skip
+ * chain) only, not on a user-picked channel.
  */
 (function () {
   'use strict';
@@ -60,6 +62,7 @@
   // dead list cannot loop. If none work, stay on the no-signal poster.
   // No toasts (not "No signal, skipping" / "No working channels").
   var skipTried = {};
+  var autoStartPass = false; // TV R2: 15 s timeout only in this pass
 
   function skipFailed(ch) {
     var items = state.items;
@@ -72,10 +75,11 @@
       var it = items[j];
       if (!TV.playlist.isPlayable(it)) continue;
       if (it.url && skipTried[it.url]) continue;
-      activate(j, { fromSkip: true });
+      activate(j, { fromSkip: true, autoStart: autoStartPass });
       return;
     }
     skipTried = {};
+    autoStartPass = false;
   }
 
   // ---------- activate a tile ----------
@@ -88,7 +92,11 @@
   function activate(index, opts) {
     var items = state.items;
     if (index < 0 || index >= items.length) return;
-    if (!(opts && opts.fromSkip)) skipTried = {};
+    opts = opts || {};
+    if (!opts.fromSkip) {
+      skipTried = {};
+      autoStartPass = !!opts.autoStart;
+    }
 
     state.currentIndex = index;
     TV.ui.highlight();
@@ -125,7 +133,7 @@
       return;
     }
 
-    TV.player.play(item);
+    TV.player.play(item, { autoStart: autoStartPass });
     saveLast(state.currentCategory, index, item);
     TV.ui.startHideTimer();
   }

@@ -175,7 +175,7 @@
         if (isPlayable(items[startIndex])) {
           setTimeout(function () {
             if (token !== loadToken) return; // a newer load started
-            TV.app.activate(startIndex);
+            TV.app.activate(startIndex, { autoStart: true });
           }, config.AUTOPLAY_DELAY);
         } else {
           // No stream channels: just highlight the first tile, never

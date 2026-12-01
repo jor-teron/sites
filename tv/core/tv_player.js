@@ -4,7 +4,8 @@
  * (Safari / iOS). A failed stream leaves the "no signal" poster
  * (image/no_signal.png, set on the <video> in tv.html); errors go to the console.
  * TV R2: weaker HLS buffers, one fatal recover, then silent auto-skip
- * (no toasts).
+ * (no toasts). On startup/auto-resume only, a 15 s wait with no 'playing'
+ * event also triggers that silent skip.
  */
 (function () {
   'use strict';
@@ -15,6 +16,14 @@
   var recovered = false; // TV R2: at most one recover per play()
   var playToken = 0;
   var currentCh = null;
+  var playingTimer = null; // TV R2: 15 s no-'playing' on auto-start only
+
+  function clearPlayingTimer() {
+    if (playingTimer) {
+      clearTimeout(playingTimer);
+      playingTimer = null;
+    }
+  }
 
   // Clear the stream so the no-signal poster shows.
   function showPoster() {
@@ -25,6 +34,7 @@
     nativeMode = false;
     video.removeAttribute('src');
     video.load();
+    clearPlayingTimer();
   }
 
   // Unrecoverable stream failure: poster, then silent skip (TV R2).
@@ -35,6 +45,11 @@
     if (TV.app && typeof TV.app.skipFailed === 'function') TV.app.skipFailed(ch);
   }
 
+  // A real start of playback cancels the auto-start timeout (TV R2).
+  video.addEventListener('playing', function () {
+    clearPlayingTimer();
+  });
+
   // Native HLS (Safari / iOS): a failed stream fires 'error' on the <video>.
   video.addEventListener('error', function () {
     if (!nativeMode || !video.getAttribute('src')) return;
@@ -43,11 +58,12 @@
     streamFailed();
   });
 
-  function play(ch) {
+  function play(ch, opts) {
     playToken++;
     recovered = false;
     currentCh = ch;
     var token = playToken;
+    clearPlayingTimer();
 
     if (hls) {
       hls.destroy();
@@ -58,6 +74,18 @@
     video.load();
 
     if (!ch || !ch.url) return;
+
+    // Startup / auto-resume only (TV R2): if 'playing' never fires, skip silently.
+    // A user-picked channel is not timed out.
+    if (opts && opts.autoStart) {
+      var wait = (TV.config && TV.config.PLAYING_TIMEOUT) || 15000;
+      playingTimer = setTimeout(function () {
+        if (token !== playToken) return;
+        playingTimer = null;
+        console.error('No playing event after ' + wait + ' ms');
+        streamFailed();
+      }, wait);
+    }
 
     var Hls = window.Hls;
     if (Hls && Hls.isSupported()) {
