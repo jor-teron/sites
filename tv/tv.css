@@ -2,6 +2,8 @@
  * TV player styles (tv/tv.css, was tv-v1.css until TV3)
  * Channel grid from tv-v2; video stage from tv-v3
  * (height 100%, object-fit contain, centered).
+ * TV R5: cream channel-list overlay and light tiles; video, toasts
+ * and the Import panel stay dark.
  */
 
 * {
@@ -60,7 +62,8 @@ body {
   justify-content: center;
   overflow-y: auto;
   overflow-x: hidden;
-  background: rgba(0, 0, 0, 0.35);
+  background: #f5efe0; /* (before TV R5) rgba(0, 0, 0, 0.35) */
+  color: #2b2620; /* (before TV R5) inherited #fff from body */
   transition: opacity 0s ease;
 }
 
@@ -72,38 +75,40 @@ body {
 .channel {
   width: 100%;
   min-width: 0;
-  background: rgba(40, 40, 40, 0.85);
+  background: #fbf6ea; /* (before TV R5) rgba(40, 40, 40, 0.85) */
+  color: #2b2620; /* (before TV R5) inherited #fff */
   border-radius: 0;
   padding: 6px 4px;
   display: flex;
   flex-direction: column;
   align-items: center;
   cursor: pointer;
-  border: 2px solid transparent;
+  border: 2px solid #d9cfb8; /* (before TV R5) 2px solid transparent */
   transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .channel.category {
-  background: rgba(30, 50, 80, 0.9);
+  background: #e8eef5; /* (before TV R5) rgba(30, 50, 80, 0.9) */
 }
 
 .channel:hover,
 .channel.active {
-  border-color: #6b8e23;
-  box-shadow: 0 0 10px #9acd32;
-  background: rgba(10, 13, 21, 0.95);
+  border-color: #4a90d9; /* (before TV R5) #6b8e23 */
+  box-shadow: 0 0 10px #4a90d9; /* (before TV R5) 0 0 10px #9acd32 */
+  background: #e3eefb; /* (before TV R5) rgba(10, 13, 21, 0.95) */
 }
 
 .channel.category:hover,
 .channel.category.active {
   border-color: #4a90d9;
   box-shadow: 0 0 10px #4a90d9;
+  background: #e3eefb; /* (before TV R5) fill came from .channel:hover dark */
 }
 
 .channel-number {
   font-size: 0.85rem;
   font-weight: bold;
-  color: #e50914;
+  color: #e50914; /* kept as accent on cream (TV R5) */
   margin-bottom: 4px;
 }
 
@@ -113,7 +118,7 @@ body {
   object-fit: contain;
   border-radius: 6px;
   margin-bottom: 4px;
-  background: transparent;
+  background: #e8dfc9; /* (before TV R5) transparent */
 }
 
 .channel-info {
@@ -130,7 +135,7 @@ body {
 
 .channel-group {
   font-size: 0.75rem;
-  color: #aaa;
+  color: #6b6152; /* (before TV R5) #aaa */
   margin-top: 3px;
 }
 

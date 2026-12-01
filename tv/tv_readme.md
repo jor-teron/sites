@@ -1,5 +1,7 @@
 # TV
 
+Owner: Hub Apps Builder
+
 ## 1. What it is
 A live TV (IPTV) player for a TV box, phone or PC. It plays free HLS streams from M3U playlists, shows a channel grid over the video, and is driven by a remote (arrows, Enter, number keys) or by touch / mouse. **Main entry:** `tv/` → `index.html` redirects to **`tv.html`** (the v1 player; named `tv-v1.html` until TV3, which is now a redirect stub). The v2 / v3 players, the v3 sub-pages, `tv-old/` and other orphaned files are retired and live in **`legacy/`** (reference only, not maintained, links may be broken; see `legacy/README.md`).
 
@@ -103,10 +105,10 @@ Works in the Hub (also as a tile that opens in a new tab) and responds to the hu
 - v3: `js/config.js`, `js/config-more.js` (`SPECIAL_TILES`)
 
 ## 9. Browser checklist
-1. Open `tv/` (or an old `tv-v1.html` link): redirects to `tv.html`, the grid shows, the first Home channel plays.
+1. Open `tv/` (or an old `tv-v1.html` link): redirects to `tv.html`, the grid is hidden, the first Home channel plays. A key or a tap shows the grid.
 2. Arrow down a few tiles, press Enter: that channel plays; the grid hides after 5 s.
 3. Type `5`: a big "5" shows, channel 5 plays after 1.5 s, the grid stays closed.
-4. Home shows Hub, Kids, More (no India). Open Kids, More; in More open India (the first tile): each list loads; the Home tile goes back.
+4. Home shows Hub, Kids, More (no India). Open Kids, More; in More the tiles are Home, India, Import (TV-F1). Open India: each list loads; the Home tile goes back.
 5. Reload: the same channel resumes.
 6. Hub tile: opens the hub (file://: `../index.html`); inside the Hub frame there is no Hub tile.
 9. Open India (from More) offline: a "India needs internet" toast shows for ~3 s and the More list stays.
@@ -152,6 +154,10 @@ Works in the Hub (also as a tile that opens in a new tab) and responds to the hu
 - 2026-10-23 IST: TV6: India tile moved off the Home grid; it is now the first tile in More (before the Home tile). Home = Hub, Kids, More + channels. `CATEGORY_TILES` entries take `screen`. India behaviour (online-only, toast, fallback) and saved-channel resume unchanged.
 - 2026-10-23 IST: TV7: **Import** tile in More (after India) opens an Import panel: open an `.m3u` / `.m3u8` file, drop one on the page, or load a URL (fetch; toasts on CORS / HTTP errors). Parsed by the TV parser, shown as the Import grid (Home / More / Import… + channels), saved in IndexedDB `tv-import-v1` (restored on reload, replace / clear), saved-channel resume works; `tv.html#import` opens the panel. New `core/tv_import.js`; `TV.playlist.registerSource`, action tiles (`TV.actions`). Not taken from `apps/lab/iptv-player`: bare URL lines without `#EXTINF`, native video controls, now-playing label, channel count, G / Escape grid focus, initial-letter icons (it has no search or groups either).
 - 2026-10-26 IST: TV8: dropped the `.m3u.js` file:// copies and `m3u-to-js.py` (moved to `garbage/` with a note); `tv_playlist.js` just fetches; `split-m3u.sh` no longer writes them.
+- 2026-10-26 IST: TV8.1: blank-screen fix (remove leftover `m3uKey` export) (`bd4ab030`).
+- 2026-10-27 IST: TV9: colour-bar no-signal poster, no text (`5fec0466`); TV9.1: the poster as PNG `tv/image/no_signal.png` (`ec5c4be5`).
+- 2026-10-31 IST: TV-F1: More tiles order is Home, India, Import (`24fd76ee`, PR #287).
+- 2026-12-01 IST: TV R5: cream channel-list overlay (`#f5efe0`) and light tiles; video, toasts and the Import panel stay dark. Readme: owner line, this changelog, checklist (grid hidden on load; More tiles are Home, India, Import).
 
 ## 12. Related apps
 - Hub: `../hub/docs/hub_readme.md` (TV is in Favorite and Media, and a home tile that opens it in a new tab)
