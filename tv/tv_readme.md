@@ -3,7 +3,7 @@
 Owner: Hub Apps Builder
 
 ## 1. What it is
-A live TV (IPTV) player for a TV box, phone or PC. It plays free HLS streams from M3U playlists, shows a channel grid over the video, and is driven by a remote (arrows, Enter, number keys) or by touch / mouse. **Main entry:** `tv/` → `index.html` redirects to **`tv.html`** (the v1 player; named `tv-v1.html` until TV3, which is now a redirect stub). The v2 / v3 players, the v3 sub-pages, `tv-old/` and other orphaned files are retired and live in **`legacy/`** (reference only, not maintained, links may be broken; see `legacy/README.md`).
+A live TV (IPTV) player for a TV box, phone or PC. It plays free HLS streams from M3U playlists, shows a channel grid over the video, and is driven by a remote (arrows, Enter, number keys) or by touch / mouse. No toasts: TV shows no toast/pop-up messages; failures stay silent (no-signal poster). **Main entry:** `tv/` → `index.html` redirects to **`tv.html`** (the v1 player; named `tv-v1.html` until TV3, which is now a redirect stub). The v2 / v3 players, the v3 sub-pages, `tv-old/` and other orphaned files are retired and live in **`legacy/`** (reference only, not maintained, links may be broken; see `legacy/README.md`).
 
 ## 2. Files
 **Main player (v1)**
@@ -14,12 +14,12 @@ A live TV (IPTV) player for a TV box, phone or PC. It plays free HLS streams fro
   - `tv_config.js` → `TV.config`, `TV.env`, `TV.state`: playlists, category tiles, logos, timings, storage keys ("EDIT THESE"); environment (`framed` = inside an iframe, `secure` = https page); shared state (`items`, `currentIndex`, `currentCategory`)
   - `tv_playlist.js` → `TV.playlist`: M3U parser, fetch loader, `load(category, options)` with the stale-load guard and Home fallback; http-only marking (`isHttpOnly`, `isPlayable`)
   - `tv_player.js` → `TV.player`: `play(channel)` with hls.js or native HLS; the `<video>` element
-  - `tv_ui.js` → `TV.ui`: channel grid, highlight, number display, grid show / auto-hide, `columns()` (columns actually rendered), `toast(msg)`
+  - `tv_ui.js` → `TV.ui`: channel grid, highlight, number display, grid show / auto-hide, `columns()` (columns actually rendered). `toast(msg)` removed in TV R2 (old code commented)
   - `tv_input.js` → `TV.input`: keys, grid-aware arrow math (`move`), number zap, click / tap shows the grid
   - `tv_pip.js` → `TV.pip`: auto picture-in-picture
   - `tv_import.js` → `TV['import']` (TV7): Import panel (file / drop / URL), saves the imported playlist in IndexedDB, registers the `import` list with `TV.playlist.registerSource` and the `import` action in `TV.actions`, `#import` deep link
   - `tv_app.js` → `TV.app`: activate a tile, Hub link (`linkHref`), saved channel (+ old-key migration), start-up. Loaded last
-- `vendor/hls/`: hls.js 1.5.20 (+ LICENSE.md); `image/no_signal.png`: the poster
+- `vendor/hls/`: hls.js 1.5.20 (+ LICENSE.md), loaded in `tv.html` just before `tv_player.js` (TV R2; was in `<head>`); `image/no_signal.png`: the poster
 - `tv_icon.png`: hub icon
 
 **Older players (moved to `legacy/` in TV4; paths below are relative to `legacy/`)**
@@ -56,10 +56,10 @@ A live TV (IPTV) player for a TV box, phone or PC. It plays free HLS streams fro
 - **Start:** resumes the last channel (category + name / URL / position from localStorage); otherwise opens the Home playlist (`channels/home.m3u`) and plays its first channel.
 - **Grid:** channel tiles (number, logo, name, group) over the video, 3–4 columns. Home starts with tiles: **Hub** (link to `../`), **Kids**, **More**, then its channels. More starts with **India**, **Import**, then **Home**, then its channels (TV6: India moved off Home; TV7: Import). Kids and India start with a **Home** tile; the Import grid starts with **Home**, **More**, **Import…**. On file:// the Hub tile opens `../index.html` (not a folder listing). Inside an iframe (the Hub) the Hub tile is hidden, because the hub bridge has no "go home" message and navigating the frame would open a hub inside the hub. The grid hides 5 s after the last action; any key or click shows it again.
 - **Categories:** Home = `channels/home.m3u`, Kids = `channels/kids.m3u`, More = `channels/home-more.m3u`, India = iptv-org India list (online, opened from the More grid). Switching loads the list in place (no page change). Every list is fetched (TV8: the old `.m3u.js` file:// copies are in `garbage/`), so lists need a web page (GitHub Pages, the Hub or a local server), not file://.
-- **Import (TV7):** the **Import** tile (in More) opens a small panel: *Show channels* (when a list is saved), *Open file (.m3u / .m3u8)*, a URL box with *Load URL*, *Clear saved list*, *Close*. A `.m3u` / `.m3u8` file can also be dropped anywhere on the page. The playlist is parsed by the normal TV parser and shown as the **Import** grid (Home / More / Import… tiles + channels, group shown on each tile); the first channel plays. The raw text + name / URL is saved in IndexedDB, so a reload restores the list and the saved channel resumes. A new file or URL **replaces** the saved list; **Import…** reopens the panel to replace or clear. Clear deletes it (and an Import saved channel) and goes back to More. A URL that is itself one HLS stream (`#EXT-X-STREAM-INF` / `#EXT-X-TARGETDURATION`) becomes a single channel. URL import needs CORS on the other server (from file:// too); `http://` URLs are refused on https pages. Files over 20 MB and non-playlists are refused with a toast. If IndexedDB is blocked the list works for this visit only.
+- **Import (TV7):** the **Import** tile (in More) opens a small panel: *Show channels* (when a list is saved), *Open file (.m3u / .m3u8)*, a URL box with *Load URL*, *Clear saved list*, *Close*. A `.m3u` / `.m3u8` file can also be dropped anywhere on the page. The playlist is parsed by the normal TV parser and shown as the **Import** grid (Home / More / Import… tiles + channels, group shown on each tile); the first channel plays. The raw text + name / URL is saved in IndexedDB, so a reload restores the list and the saved channel resumes. A new file or URL **replaces** the saved list; **Import…** reopens the panel to replace or clear. Clear deletes it (and an Import saved channel) and goes back to More. A URL that is itself one HLS stream (`#EXT-X-STREAM-INF` / `#EXT-X-TARGETDURATION`) becomes a single channel. URL import needs CORS on the other server (from file:// too); `http://` URLs are refused on https pages. Files over 20 MB and non-playlists are refused (the Import panel status line says why; no toast). If IndexedDB is blocked the list works for this visit only.
 - **Deep link:** `tv.html#import` opens the Import panel (over the saved Import grid if there is one, else over the normal start list); changing the hash to `#import` later opens it too.
-- **Playing:** hls.js when the browser supports it, else native HLS (Safari / iOS). Video is fitted (contain) and centred. When a stream fails, the "no signal" poster shows with a short toast (see Errors).
-- **http-only channels:** on an https page, `http://` streams are blocked by the browser (mixed content), so their tiles are dimmed with a small red **HTTP** badge, auto-play / resume skip them, and choosing one shows a toast instead of playing. On http:// and file:// pages they play normally.
+- **Playing:** hls.js when the browser supports it, else native HLS (Safari / iOS). Video is fitted (contain) and centred. When a stream fails, the "no signal" poster shows (no toast). TV R2 then silently tries the next playable channel; if none work, the poster stays.
+- **http-only channels:** on an https page, `http://` streams are blocked by the browser (mixed content), so their tiles are dimmed with a small red **HTTP** badge, auto-play / resume skip them, and choosing one does nothing (no toast, no play). On http:// and file:// pages they play normally.
 - **Number zap:** type a channel number; it shows big on screen and jumps after 1.5 s. Digits don't open the grid.
 - **Picture-in-picture:** when the page is hidden (Home button, other app, tab switch) the video goes PiP if the browser allows; it comes back when you return.
 - **Older players (v2 / v3):** similar grid / overlay, but with Android app-intent tiles (YouTube, Play Store, Settings, Phone, Camera, MX Player…) that only work on Android, and no saved channel. v3 sub-pages each load one playlist and have a Home tile back to `tv-v3.html`.
@@ -84,13 +84,14 @@ Works in the Hub (also as a tile that opens in a new tab) and responds to the hu
 - v2 / v3 pages save nothing
 
 ## 6. Errors
-- v1 (TV5) shows a toast for about 3 s (bottom centre, text only, does not block keys), and logs to the console:
-  - playlist failed: "Could not load <Name>" (local lists) or "<Name> needs internet" (India); the old list stays
-  - empty playlist: "No channels in <Name>"; on https with only http:// streams: "<Name>: only http:// channels, they need an http:// or file:// page"
-  - stream error / CORS: "Channel unavailable" (the poster stays)
-  - http:// channel chosen on https: "<name>: http:// stream, needs an http:// or file:// page"
-  - no HLS support: "This browser cannot play these streams"
-  - Import (TV7): "<file> is not an .m3u playlist", "<file> is too large", "Could not read <file>", "No channels in <name>", "<name> is one video stream, not a channel list" (a stream file), "Enter a playlist URL", "Not a valid URL", "Enter an http:// or https:// URL", "http:// URLs are blocked on https pages", "Could not load URL (HTTP <code>)", "Could not load URL (blocked by CORS or offline)", "Imported for this visit only (could not save)", "Import cleared", and on start with a saved Import channel but no saved list "Nothing imported yet" (then Home). A failed import keeps the saved list
+No toasts: TV shows no toast/pop-up messages; failures stay silent (no-signal poster).
+- v1 logs to the console only (TV R2; before, TV5 showed a ~3 s toast):
+  - playlist failed: the old list stays (or Home if nothing has loaded yet)
+  - empty playlist / only http:// channels on https: the first tile is highlighted, nothing is auto-played
+  - stream error / CORS: the poster shows; TV R2 recovers once, then silently skips to the next playable channel; if none work, the poster stays
+  - http:// channel chosen on https: not played
+  - no HLS support: the poster stays (no skip)
+  - Import (TV7): the same messages as before appear on the Import panel status line (not as a toast). A failed import keeps the saved list
 - v2: "Failed to load local.m3u" overlay (wrong file name; it really loads `channels/home.m3u`).
 - v3 sub-pages: a failed playlist just gives a list with only the Home tile (error in the console).
 
@@ -99,7 +100,7 @@ Works in the Hub (also as a tile that opens in a new tab) and responds to the hu
 - v2 / v3: full-screen video with a channel list overlay; made for a 16:9 TV.
 
 ## 8. Safe settings
-- `core/tv_config.js`: `PLAYLISTS` (category → M3U path / URL), `DEFAULT_CATEGORY`, `CATEGORY_TILES` (Hub link + categories; name / href / logo; `screen` = the list that shows the tile, `'home'` if missing, e.g. India has `screen: 'more'`), `HOME_CATEGORY_LOGO`, `NUMBER_DELAY` (1500 ms), `HIDE_DELAY` (5000 ms), `AUTOPLAY_DELAY` (200 ms), `TOAST_DELAY` (3000 ms), `STORAGE_KEY` / `OLD_STORAGE_KEY`, `IMPORT_DB` (`tv-import-v1`), `IMPORT_MAX_BYTES` (20 MB). Action tiles: `type: 'action'` + `action` (a key of `TV.actions`, e.g. `'import'`)
+- `core/tv_config.js`: `PLAYLISTS` (category → M3U path / URL), `DEFAULT_CATEGORY`, `CATEGORY_TILES` (Hub link + categories; name / href / logo; `screen` = the list that shows the tile, `'home'` if missing, e.g. India has `screen: 'more'`), `HOME_CATEGORY_LOGO`, `NUMBER_DELAY` (1500 ms), `HIDE_DELAY` (5000 ms), `AUTOPLAY_DELAY` (200 ms), `STORAGE_KEY` / `OLD_STORAGE_KEY`, `IMPORT_DB` (`tv-import-v1`), `IMPORT_MAX_BYTES` (20 MB). (`TOAST_DELAY` removed in TV R2.) Action tiles: `type: 'action'` + `action` (a key of `TV.actions`, e.g. `'import'`)
 - `channels/*.csv`: add / remove / reorder channels by `tvg-id`, then run `split-m3u.sh`
 - `split-m3u.sh` top block: `MASTER_M3U_URLS`, `CSV_FILES`, `RES_TAGS`
 - v3: `js/config.js`, `js/config-more.js` (`SPECIAL_TILES`)
@@ -111,13 +112,13 @@ Works in the Hub (also as a tile that opens in a new tab) and responds to the hu
 4. Home shows Hub, Kids, More (no India). Open Kids, More; in More the tiles are Home, India, Import (TV-F1). Open India: each list loads; the Home tile goes back.
 5. Reload: the same channel resumes.
 6. Hub tile: opens the hub (file://: `../index.html`); inside the Hub frame there is no Hub tile.
-9. Open India (from More) offline: a "India needs internet" toast shows for ~3 s and the More list stays.
+9. Open India (from More) offline: the More list stays (no toast).
 10. Up / Down move by a whole row at any window width.
 7. Switch tab / press Home on Android: the video goes picture-in-picture.
 8. In the hub with a paired phone: D-pad moves, A / Start plays.
 11. More → Import: the panel opens with focus on Open file; pick an `.m3u`: the Import grid (Home, More, Import…, channels) shows and plays. Reload: the list and channel come back.
 12. Drop an `.m3u` file on the page: it replaces the list. Import… → Clear saved list: "Import cleared", More shows.
-13. Open `tv.html#import`: the panel opens. Over http(s), paste a playlist URL (with CORS) and press Enter; a bad URL shows a toast.
+13. Open `tv.html#import`: the panel opens. Over http(s), paste a playlist URL (with CORS) and press Enter; a bad URL is shown on the Import panel status line (no toast).
 
 ## 10. Known limits
 - Needs the internet for streams: every stream is online (hls.js 1.5.20 is vendored in `vendor/hls/` since TV1). Free streams often go offline; refresh the playlists with `split-m3u.sh`.
@@ -158,6 +159,7 @@ Works in the Hub (also as a tile that opens in a new tab) and responds to the hu
 - 2026-10-27 IST: TV9: colour-bar no-signal poster, no text (`5fec0466`); TV9.1: the poster as PNG `tv/image/no_signal.png` (`ec5c4be5`).
 - 2026-10-31 IST: TV-F1: More tiles order is Home, India, Import (`24fd76ee`, PR #287).
 - 2026-12-01 IST: TV R5: cream channel-list overlay (`#f5efe0`) and light tiles; video, toasts and the Import panel stay dark. Readme: owner line, this changelog, checklist (grid hidden on load; More tiles are Home, India, Import).
+- 2026-12-01 IST: TV R2: weaker HLS (no low-latency, capped buffers, `capLevelToPlayerSize`, one fatal recover), then silent auto-skip to the next playable channel; if none work, stay on the no-signal poster. No toasts: TV shows no toast/pop-up messages; failures stay silent (no-signal poster). Import notes use the panel status line. hls.js is loaded just before the player scripts, not in `<head>`.
 
 ## 12. Related apps
 - Hub: `../hub/docs/hub_readme.md` (TV is in Favorite and Media, and a home tile that opens it in a new tab)

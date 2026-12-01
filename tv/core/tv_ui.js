@@ -2,6 +2,7 @@
  * TV: UI (tv/core/tv_ui.js)
  * Channel grid (built with textContent, never innerHTML for list data),
  * highlight, the big number display and grid show / auto-hide.
+ * TV R2: no toasts (toast() commented out).
  */
 (function () {
   'use strict';
@@ -10,7 +11,7 @@
   var state = TV.state;
   var channelList = document.getElementById('channel-list');
   var hideTimeout = null;
-  var toastTimeout = null;
+  // (before TV R2) var toastTimeout = null;
 
   function buildList() {
     channelList.innerHTML = '';
@@ -109,23 +110,23 @@
     return Math.max(1, n);
   }
 
-  // Short, non-blocking error message (TV5). Text only, auto-hides.
-  function toast(msg) {
-    var el = document.getElementById('toast');
-    if (!el) {
-      el = document.createElement('div');
-      el.id = 'toast';
-      el.setAttribute('role', 'status');
-      el.setAttribute('aria-live', 'polite');
-      document.body.appendChild(el);
-    }
-    el.textContent = String(msg);
-    el.classList.add('show');
-    clearTimeout(toastTimeout);
-    toastTimeout = setTimeout(function () {
-      el.classList.remove('show');
-    }, config.TOAST_DELAY);
-  }
+  // (before TV R2) Short, non-blocking error message (TV5). Text only, auto-hides.
+  // function toast(msg) {
+  //   var el = document.getElementById('toast');
+  //   if (!el) {
+  //     el = document.createElement('div');
+  //     el.id = 'toast';
+  //     el.setAttribute('role', 'status');
+  //     el.setAttribute('aria-live', 'polite');
+  //     document.body.appendChild(el);
+  //   }
+  //   el.textContent = String(msg);
+  //   el.classList.add('show');
+  //   clearTimeout(toastTimeout);
+  //   toastTimeout = setTimeout(function () {
+  //     el.classList.remove('show');
+  //   }, config.TOAST_DELAY);
+  // }
 
   function startHideTimer() {
     clearTimeout(hideTimeout);
@@ -146,7 +147,7 @@
     hideNumber: hideNumber,
     startHideTimer: startHideTimer,
     showList: showList,
-    columns: columns,
-    toast: toast
+    columns: columns
+    // (before TV R2) , toast: toast
   };
 })();

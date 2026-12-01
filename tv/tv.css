@@ -4,6 +4,7 @@
  * (height 100%, object-fit contain, centered).
  * TV R5: cream channel-list overlay and light tiles; video, toasts
  * and the Import panel stay dark.
+ * TV R2: toast styles commented out; TV shows no toasts.
  */
 
 * {
@@ -182,7 +183,7 @@ html {
   border-radius: 3px;
 }
 
-/* TV5: short error toast (tv_ui.js toast) */
+/* (before TV R2) TV5: short error toast (tv_ui.js toast)
 #toast {
   position: fixed;
   left: 50%;
@@ -204,6 +205,7 @@ html {
 #toast.show {
   opacity: 1;
 }
+*/
 
 /* TV7: Import panel (tv_import.js) */
 .import-panel {

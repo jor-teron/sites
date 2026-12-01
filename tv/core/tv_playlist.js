@@ -2,6 +2,7 @@
  * TV: playlists (tv/core/tv_playlist.js)
  * M3U parsing, loading (fetch) and the
  * stale-load guard. TV.playlist.load(category, options) swaps the list.
+ * TV R2: playlist failures stay silent (no toasts).
  */
 (function () {
   'use strict';
@@ -183,10 +184,10 @@
           TV.ui.highlight();
           if (channels.length) {
             console.warn('Only http:// channels in playlist: ' + category);
-            TV.ui.toast(categoryName(category) + ': only http:// channels, they need an http:// or file:// page');
+            // (before TV R2) TV.ui.toast(categoryName(category) + ': only http:// channels, they need an http:// or file:// page');
           } else {
             console.error('No channels in playlist: ' + category);
-            TV.ui.toast('No channels in ' + categoryName(category));
+            // (before TV R2) TV.ui.toast('No channels in ' + categoryName(category));
           }
         }
       })
@@ -194,10 +195,10 @@
         if (token !== loadToken) return; // stale
         console.error(err);
         console.error('Failed to load playlist: ' + category + ' (keeping ' + state.currentCategory + ')');
-        TV.ui.toast(err && err.toast ? err.toast :
-          !url || isLocalPlaylist(url) ?
-          'Could not load ' + categoryName(category) :
-          categoryName(category) + ' needs internet');
+        // (before TV R2) TV.ui.toast(err && err.toast ? err.toast :
+        //   !url || isLocalPlaylist(url) ?
+        //   'Could not load ' + categoryName(category) :
+        //   categoryName(category) + ' needs internet');
         // Nothing loaded yet (e.g. saved category is offline): fall back to the default list.
         if (!state.items.length && category !== config.DEFAULT_CATEGORY) {
           load(config.DEFAULT_CATEGORY);
