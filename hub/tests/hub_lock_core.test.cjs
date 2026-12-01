@@ -311,9 +311,14 @@ test('keys stay out of profile / sync, and the SW shell lists the new files with
   // assert.ok(desk.indexOf('<script src="shared/vendor/qrcode.js">') < iLock);   (before H174)
   // H174: qrcode.js moves to the menu batch; lock / break script order in desktop.html is unchanged.
   const loader = read('hub/core/hub_loader.js');
-  const iMenu = loader.indexOf('menu:');
-  const iQr = loader.indexOf("'shared/vendor/qrcode.js'");
-  assert.ok(iMenu !== -1 && iQr > iMenu, 'qrcode.js is in the menu batch');
+  // (before H179) const iMenu = loader.indexOf('menu:');
+  // (before H179) const iQr = loader.indexOf("'shared/vendor/qrcode.js'");
+  // (before H179) assert.ok(iMenu !== -1 && iQr > iMenu, 'qrcode.js is in the menu batch');
+  // H179: qrcode.js is the QR const; the menu batch keeps it only when tiles or the boot lock want it,
+  // and the lock batch lists it first so a lock turned on later still draws its phone-unlock QR.
+  assert.match(loader, /const QR = 'shared\/vendor\/qrcode\.js';/);
+  assert.match(loader, /function qrEarly\(\) \{ return wantTiles\(\) \|\| wantLock\(\); \}/);
+  assert.match(loader, /lock: \[QR, 'hub\/core\/hub_lock\.css', 'hub\/core\/hub_lock_core\.js', 'hub\/core\/hub_lock\.js'\]/);
   const iLockB = loader.indexOf('lock:');
   assert.ok(iLockB !== -1 && loader.indexOf("'hub/core/hub_lock_core.js'") > iLockB);
   assert.ok(loader.indexOf("'hub/core/hub_lock_core.js'") < loader.indexOf("'hub/core/hub_lock.js'"));

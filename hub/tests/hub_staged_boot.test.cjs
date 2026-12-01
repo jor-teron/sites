@@ -142,11 +142,14 @@ test('H174: menu batch has hub.js, flyout, catalog; live wallpaper only for live
   const iMenu = src.indexOf('menu:');
   const iConn = src.indexOf('connect:');
   const block = src.slice(iMenu, iConn);
+  // (before H179) the list below also had 'shared/vendor/qrcode.js'
   for (const f of [
     'hub/core/hub.js', 'desktop/menu/hub_flyout.js', 'hub/core/hub_catalog.js',
-    'hub/core/hub_appindex.js', 'shared/vendor/qrcode.js', 'desktop/menu/hub_settings.js',
+    'hub/core/hub_appindex.js', 'desktop/menu/hub_settings.js',
     'desktop/wm/wm_workspaces.js'
   ]) assert.ok(block.includes("'" + f + "'"), f + ' in menu batch');
+  // H179: qrcode.js is listed in the menu batch as QR (filesOf drops it unless tiles / boot lock want it)
+  assert.match(block, /^\s*QR,$/m);
   assert.match(src, /indexOf\('live:'\) === 0\) files\.push\('hub\/drives\/hub_live_wallpaper\.js'\)/);
   assert.match(src, /wallpaper: \['shared\/wallpaper\/wallpapers\.js', 'hub\/drives\/hub_wallpapers\.js'\]/);
   assert.equal(/wallpaper:\s*\[[^\]]*hub_live_wallpaper/.test(src), false, 'live engine is not always in the wallpaper batch');

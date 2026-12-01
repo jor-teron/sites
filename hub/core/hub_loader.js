@@ -43,13 +43,17 @@
  */
 (function () {
   'use strict';
-  const V = '20261130a';
+  const V = '20261201a';
   const DELAY = 1500;
+  const QR = 'shared/vendor/qrcode.js';   // H179: QR library; see filesOf() for when it loads
   const BATCHES = {
     // H174: Start menu first, then Connect, wallpaper last among the visible stages
     menu: [
       'desktop/menu/hub_flyout.css', 'shared/ctxmenu/ctxmenu.css', 'shared/dialog/dialog.css',
-      'shared/vendor/qrcode.js',
+      // (before H179) 'shared/vendor/qrcode.js' was always here (~55 KB parsed before Start was usable).
+      // H179: filesOf('menu') adds it here only when home tiles are on ('sites-hub.showTiles' = '1') or the
+      // lock screen is on at boot; otherwise it is the first file of the connect batch (panels / controller QR).
+      QR,
       'hub/core/hub_appindex.js', 'hub/core/hub_catalog.js',
       'hub/core/hub_apps.js', 'desktop/menu/hub_tiles.js',
       'hub/core/hub.js',
@@ -106,7 +110,9 @@
     // already on, or later via ensure() when Settings turns them on (no reload).
     glass: ['hub/core/hub_glass.css'],
     xp: ['hub/core/hub_xp.css'],
-    lock: ['hub/core/hub_lock.css', 'hub/core/hub_lock_core.js', 'hub/core/hub_lock.js'],
+    // (before H179) lock: ['hub/core/hub_lock.css', 'hub/core/hub_lock_core.js', 'hub/core/hub_lock.js'],
+    lock: [QR, 'hub/core/hub_lock.css', 'hub/core/hub_lock_core.js', 'hub/core/hub_lock.js'],   // H179: + QR (phone-unlock code)
+    qr: [QR],   // H179: on demand when Settings turns home tiles on
     break: ['hub/core/hub_break.css', 'hub/core/hub_break.js'],
     eye: ['hub/core/hub_eye.js']
   };
@@ -115,8 +121,15 @@
   // const LABEL = { saver: 'the screen saver', drives: 'the Files pane', snap: 'window snapping', osk: 'the on-screen keyboard', viewer: 'the viewer', tray: 'the busy meter' };   (before H174)
   const LABEL = { saver: 'the screen saver', drives: 'the Files pane', snap: 'window snapping', osk: 'the on-screen keyboard', viewer: 'the viewer', tray: 'the busy meter', menu: 'the Start menu', connect: 'Connect', wallpaper: 'the wallpaper', clock: 'the clock', update: 'updates', glass: 'Glass', xp: 'XP', lock: 'the lock screen', break: 'Computer break', eye: 'Eye comfort' };
 
+  /** H179: home tiles on (QR tiles draw while the menu batch runs hub.js). */
+  function wantTiles() { try { return localStorage.getItem('sites-hub.showTiles') === '1'; } catch (_) { return false; } }
+  /** H179: qrcode.js in the menu batch only when tiles or the boot lock screen need it early. */
+  function qrEarly() { return wantTiles() || wantLock(); }
   /** H174: live wallpaper engine only when the saved id is live:… (no download otherwise). */
   function filesOf(name) {
+    // H179: QR library placement (already() skips it later in whichever batch comes second)
+    if (name === 'menu' && !qrEarly()) return BATCHES.menu.filter((f) => f !== QR);
+    if (name === 'connect') return [QR].concat(BATCHES.connect);
     if (name === 'wallpaper') {
       const files = BATCHES.wallpaper.slice();
       let id = '';
@@ -134,7 +147,11 @@
       const css = /\.css$/.test(src);
       const el = document.createElement(css ? 'link' : 'script');
       if (css) { el.rel = 'stylesheet'; el.href = url; } else { el.src = url; el.async = false; }
-      el.onload = () => { good.add(src); ok(); };
+      el.onload = () => {
+        good.add(src);
+        if (src === QR) { try { window.dispatchEvent(new CustomEvent('hub-qr-ready')); } catch (_) { /* old */ } }   // H179: hub.js redraws tile QRs
+        ok();
+      };
       el.onerror = () => { (fails[name] = fails[name] || []).push(src); el.remove(); ok(); };   // a missing file must not stop the rest
       (css ? document.head : document.body).appendChild(el);
     });
@@ -218,6 +235,7 @@
   function wantXp() { try { const t = localStorage.getItem('sites-hub.theme') || ''; return t === 'xp' || localStorage.getItem('sites-hub.xp') === '1'; } catch (_) { return false; } }
   function wantGlass() { try { const t = localStorage.getItem('sites-hub.theme') || ''; return !wantXp() && (t === 'glass' || localStorage.getItem('sites-hub.glass') === '1'); } catch (_) { return false; } }
   function syncOptional() {
+    if (wantTiles()) ensure('qr');   // H179: tiles turned on before the connect batch brought the QR library
     if (wantXp()) ensure('xp');
     else if (wantGlass()) ensure('glass');
     if (wantLock()) ensure('lock');
@@ -412,7 +430,18 @@
     setTimeout(() => idle(() => load('snap')
       .then(() => new Promise((r) => idle(r))).then(() => load('osk'))
       .then(() => new Promise((r) => idle(r))).then(() => load('viewer'))
-      .then(() => new Promise((r) => idle(r))).then(() => load('saver'))), DELAY);   // R49
+      .then(() => new Promise((r) => idle(r))).then(() => load('saver'))
+      .then(signalSwIdle, signalSwIdle)), DELAY);   // R49; H179: then tell the service worker boot is idle
+  }
+  /** H179: boot is done → the service worker may now run its deferred shell refreshes
+   *  (hub_sw.js {type:'hub-idle'}; it also has a 30 s fallback of its own). */
+  function signalSwIdle() {
+    idle(() => {
+      try {
+        const c = navigator.serviceWorker && navigator.serviceWorker.controller;
+        if (c) c.postMessage({ type: 'hub-idle' });
+      } catch (_) { /* no worker */ }
+    }, 2000);
   }
   function startStaged() {
     signalStage1();

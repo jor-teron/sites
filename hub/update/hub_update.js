@@ -26,6 +26,7 @@
  *   R23: a new worker still installing is awaited first, then skip-waiting → reload on takeover.
  *   Last run in localStorage 'sites-hub.lastRefresh' (ms). (The old 23:00 check is gone.)
  * - check({manual}) — Settings → About "Check for update": compares the live hub.html build tag
+ *   (H179: read from hub/build.txt line 1, a few hundred bytes; desktop/desktop.html only as the fallback)
  *   with the running one; when newer: R24 a waiting new worker takes over (skip-waiting →
  *   reload, caches kept); with no new worker it clears the 'hub-shell-*' caches and reloads.
  *   R58: only a MANUAL check may clear caches / reload; an automatic one never does (with no worker
@@ -168,10 +169,26 @@
     // (before H129d) const html = await fetch('hub.html', { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); });
     // H129d: hub.html is gone; the desktop page carries the same hub/core/hub.js?v=<tag> (hub_bump.py moves it).
     // Resolved from the site root (document.baseURI: <base href="../"> on desktop.html, location on phone.html).
-    const html = await fetch(new URL('desktop/desktop.html', document.baseURI).href, { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); });
-    const build = (html.match(/hub\/core\/hub\.js\?v=([\w.-]+)/) || [])[1] || '';
+    // (before H179) const html = await fetch(new URL('desktop/desktop.html', document.baseURI).href, { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); });
+    // (before H179) const build = (html.match(/hub\/core\/hub\.js\?v=([\w.-]+)/) || [])[1] || '';
+    // H179: read the tiny hub/build.txt (line 1 = the build tag; hub_bump.py moves it with desktop.html's ?v=)
+    // instead of downloading all of desktop.html. desktop.html stays the fallback if build.txt can't be read.
+    let build = '';
+    try {
+      const txt = await fetch(new URL('hub/build.txt', document.baseURI).href, { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); });
+      build = parseBuild(txt);
+    } catch (_) { /* fall back below */ }
+    if (!build) {
+      const html = await fetch(new URL('desktop/desktop.html', document.baseURI).href, { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); });
+      build = (html.match(/hub\/core\/hub\.js\?v=([\w.-]+)/) || [])[1] || '';
+    }
     const v = await readVersion('no-store');
     return { build, version: v.version, date: v.date };
+  }
+  /** H179: hub/build.txt → its line-1 build tag ('20261201a'), or '' when line 1 is not a tag. */
+  function parseBuild(text) {
+    const first = String(text || '').split(/\r?\n/)[0].trim();
+    return /^\d{8}[a-z]+$/.test(first) ? first : '';
   }
 
   async function check(opts) {
@@ -366,7 +383,7 @@
   }
   const api = window.HubUpdate = { build: BUILD, check, version: () => running, refresh, clearCache,
     lastRefresh, last9, next9, nextRefresh: null, showNote: () => showNote(lastReg),
-    every, dueAt, due, dueRule, sixAfter, tick, schedule, register: registerWorker };   // H52; H174: + register
+    every, dueAt, due, dueRule, sixAfter, tick, schedule, register: registerWorker, parseBuild };   // H52; H174: + register; H179: + parseBuild
   // (before H174) if (location.protocol.startsWith('http')) { schedule(5000); … listeners … }
   // H174: register() (from hub_loader.js, after wallpaper + idle) starts the worker and the timers.
 })();

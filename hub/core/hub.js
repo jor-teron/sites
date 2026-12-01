@@ -1094,6 +1094,15 @@
     });
     tilesEl.hidden = !tilesEl.children.length;
   }
+  // H179: qrcode.js may arrive after the tiles were drawn (hub_loader.js loads it with the menu batch only
+  // when tiles are on; otherwise with Connect or when Settings turns tiles on). Redraw each QR tile's code then.
+  window.addEventListener('hub-qr-ready', () => {
+    if (!tilesEl) return;
+    tilesEl.querySelectorAll('.tile-qr').forEach((tile) => {
+      const box = tile.querySelector('.tile-qr-box');
+      if (box) drawQr(box, tile.dataset.link || '');
+    });
+  });
 
   window.__hubFocusFrame = focusFrame;
   // hub_ctx_menus.js: an app's page url (Open in new tab / Copy link)

@@ -29,6 +29,8 @@
  *     Activate deletes stale hub-dict-* caches and purges leftover dictionary data from hub-rt-1.
  *   · navigations not in a cache when offline: hub/update/hub_offline.html.
  *   · H129d: a navigation to / is the index.html shell copy; one to the removed /hub.html gets that same copy.
+ * H179: the stale-while-revalidate refresh of a cached shell file waits for {type:'hub-idle'} (hub_loader.js,
+ *   after boot) or a 30 s fallback, so return visits don't re-download the shell during boot.
  * R16c: message {type:'refresh'} re-fetches every SHELL file (cache:'reload') and replaces the
  *   changed ones in place (the cache is never wiped); replies {type:'sw-refreshed', changed:[paths]}.
  * R58: install logs every SHELL file it could not fetch (console.warn) and records it in 'hub-meta'
@@ -37,8 +39,8 @@
  *   ones; a file that then loads is cleared from the list. Activate keeps 'hub-meta'.
  * Release: bump V + CACHE here AND the ?v= in the root sw.js (so the browser sees a new worker).
  */
-const V = '20261130a';
-const CACHE = 'hub-shell-v199';  // 2026-11-30a: H181
+const V = '20261201a';
+const CACHE = 'hub-shell-v200';  // 2026-12-01a: H179
 const RUNTIME = 'hub-rt-1';     // app pages / images opened at least once (kept across releases)
 const DICT = 'hub-dict-1';      // H173: dictionary letter data; a data rebuild bumps only this number
 // R16c / R58: tiny bookkeeping cache, kept across releases (activate never deletes it):
@@ -284,6 +286,7 @@ self.addEventListener('message', (e) => {
   }
   if (e.data && e.data.type === 'retry-failed') e.waitUntil(retryFailed());   // R58 (HubUpdate.check)
   if (e.data && e.data.type === 'version') e.source && e.source.postMessage({ type: 'sw-version', v: V, cache: CACHE });
+  if (e.data && e.data.type === 'hub-idle') openIdle();   // H179: boot is idle → run the deferred shell refreshes
 });
 
 const ok = (res) => res && res.status === 200 && res.type === 'basic';
@@ -295,12 +298,57 @@ function networkFirst(req, name, key, nav) {
   return fetch(req, { cache: 'no-cache' }).then((res) => { if (ok(res)) put(name, key, res); return res; })
     .catch(() => caches.match(key, { ignoreSearch: true }).then((hit) => hit || (nav ? caches.match(abs(OFFLINE)) : Response.error())));
 }
+/* H179: idle-gated background refresh. (before H179) every cached shell hit started its network
+ * re-fetch at once, so on a return visit the whole shell (~345 KB) was re-downloaded during boot,
+ * competing with the menu / connect batches. Now a cached hit is answered at once and its refresh
+ * waits until the Hub page says boot is idle ({type:'hub-idle'}, posted by hub_loader.js once the
+ * staged batches are in), or IDLE_FALLBACK_MS after the first queued refresh if no message arrives
+ * (old page, phone, a page without the loader). A top-level Hub navigation closes the gate again
+ * (a new boot). Each key is refreshed once per wait (no duplicate fetches). A cache miss still
+ * goes to the network at once (first visit / evicted file). */
+const IDLE_FALLBACK_MS = 30000;
+let idleOpen = false, idleWait = null, idleRelease = null, idleTimer = 0;
+const revalBusy = new Map();   // H179: key → pending refresh promise
+function openIdle() {
+  idleOpen = true;
+  if (idleTimer) { clearTimeout(idleTimer); idleTimer = 0; }
+  const r = idleRelease;
+  idleRelease = null; idleWait = null;
+  if (r) r();
+}
+function whenIdle() {
+  if (idleOpen) return Promise.resolve();
+  if (!idleWait) {
+    idleWait = new Promise((r) => { idleRelease = r; });
+    idleTimer = setTimeout(openIdle, IDLE_FALLBACK_MS);   // fallback: refresh still happens without a message
+  }
+  return idleWait;
+}
+function bootStarted() { idleOpen = false; }   // H179: a new Hub boot: defer refreshes again
+/** H179: the deferred refresh of one cached shell file (same fetch + putIfChanged as before H179). */
+function revalidate(key, url) {
+  if (revalBusy.has(key)) return revalBusy.get(key);
+  const p = whenIdle()
+    .then(() => fetch(url, { cache: 'no-cache', credentials: 'same-origin' }))
+    .then((res) => { if (ok(res)) return putIfChanged(key, res); })
+    .catch(() => {})
+    .then(() => { revalBusy.delete(key); });
+  revalBusy.set(key, p);
+  return p;
+}
 /** Cache first, refresh in the background (the next load gets the new copy). */
-function staleWhileRevalidate(e, req, key) {
-  const net = fetch(req, { cache: 'no-cache' }).then((res) => { if (ok(res)) putIfChanged(key, res.clone()); return res; });
-  e.waitUntil(net.catch(() => {}));
-  return caches.open(CACHE).then((c) => c.match(key)).then((hit) => hit || net)
-    .catch(() => net);
+// (before H179)
+// function staleWhileRevalidate(e, req, key) {
+//   const net = fetch(req, { cache: 'no-cache' }).then((res) => { if (ok(res)) putIfChanged(key, res.clone()); return res; });
+//   e.waitUntil(net.catch(() => {}));
+//   return caches.open(CACHE).then((c) => c.match(key)).then((hit) => hit || net)
+//     .catch(() => net);
+// }
+function staleWhileRevalidate(e, req, key) {   // H179: hit → answer now, refresh after boot idle; miss → network now
+  const hitP = caches.open(CACHE).then((c) => c.match(key)).catch(() => undefined);
+  const net = () => fetch(req, { cache: 'no-cache' }).then((res) => { if (ok(res)) putIfChanged(key, res.clone()); return res; });
+  e.waitUntil(hitP.then((hit) => (hit ? revalidate(key, req.url) : null)).catch(() => {}));
+  return hitP.then((hit) => hit || net());
 }
 
 self.addEventListener('fetch', (e) => {
@@ -333,6 +381,7 @@ self.addEventListener('fetch', (e) => {
   }
   const shellKey = nav && path === SCOPE_PATH + 'desktop/' ? DESK_KEY
     : nav && path === SCOPE_PATH ? ROOT_KEY : (SHELL_SET.has(bare) ? bare : '');   // H129d: / = index.html
+  if (nav && shellKey && req.destination !== 'iframe') bootStarted();   // H179: a new top-level Hub boot
   if (shellKey && (!v || v === V)) { e.respondWith(staleWhileRevalidate(e, req, shellKey)); return; }
   if (shellKey) { e.respondWith(networkFirst(req, CACHE, shellKey, nav)); return; }   // newer ?v= than this worker
   if (/\.(png|jpe?g|gif|webp|svg|ico)$/i.test(path)) {   // R25 / R58: see the header (images)
