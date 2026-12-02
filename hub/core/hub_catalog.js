@@ -90,7 +90,7 @@ Minesweeper,       minesweeper/,   minesweeper/minesweeper_icon.png, , Puzzle, C
 # description (H48c, optional LAST column: one short line under ~90 chars, NO commas; used by Search and hub_appindex.js; empty = none)
 name, path, icon, newtab, section, description
 Draw,            draw/,            , , Draw & Paint, Draw with finger stylus or mouse: pen - eraser - fill - shapes - export PNG
-Photo Editor v2, photo-editor-v2/, , , Photo, Edit photos: crop - rotate - resize - brightness - contrast - sharpen - B&W and sepia looks
+Hub Photo Editor, photo-editor-v2/, , , Photo, Edit photos: crop - rotate - resize - brightness - contrast - sharpen - B&W and sepia looks
 Hub Photo Studio, photo-studio/,   , , Photo, Bigger photo editor: layers - text - shapes - selections - masks - .hps projects - crop - rotate - resize - adjust - looks - undo and redo
 Photo Collage,   photo-collage/,   , , Photo, Printable photo collage: 2 or 4 photos per page - multi-page - drag & drop - rotate - PDF
 Camera,          camera/,          , , Photo, Take photos and record videos with the device camera

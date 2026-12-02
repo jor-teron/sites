@@ -67,7 +67,7 @@ window.HUB_APP_INDEX = {
   "jigsaw": ["Games", "apps/games/jigsaw/", "Jigsaw", "apps/games/jigsaw/jigsaw_icon.png", 0, "Join shaped pieces from six original pictures or your own photo"],
   "minesweeper": ["Games", "apps/games/minesweeper/", "Minesweeper", "apps/games/minesweeper/minesweeper_icon.png", 0, "Clear the minefield with safe first openings - flags and three board sizes"],
   "draw": ["Media", "apps/media/draw/", "Draw", "apps/media/draw/draw_icon.png", 0, "Draw with finger stylus or mouse: pen - eraser - fill - shapes - export PNG"],
-  "photo-editor-v2": ["Media", "apps/media/photo-editor-v2/", "Photo Editor v2", "apps/media/photo-editor-v2/photo-editor-v2_icon.png", 0, "Edit photos: crop - rotate - resize - brightness - contrast - sharpen - B&W and sepia looks"],
+  "photo-editor-v2": ["Media", "apps/media/photo-editor-v2/", "Hub Photo Editor", "apps/media/photo-editor-v2/photo-editor-v2_icon.png", 0, "Edit photos: crop - rotate - resize - brightness - contrast - sharpen - B&W and sepia looks"],
   "photo-studio": ["Media", "apps/media/photo-studio/", "Hub Photo Studio", "apps/media/photo-studio/photo-studio_icon.png", 0, "Bigger photo editor: layers - text - shapes - selections - masks - .hps projects - crop - rotate - resize - adjust - looks - undo and redo"],
   "photo-collage": ["Media", "apps/media/photo-collage/", "Photo Collage", "apps/media/photo-collage/photo-collage_icon.png", 0, "Printable photo collage: 2 or 4 photos per page - multi-page - drag & drop - rotate - PDF"],
   "camera": ["Media", "apps/media/camera/", "Camera", "apps/media/camera/camera_icon.png", 0, "Take photos and record videos with the device camera"],
