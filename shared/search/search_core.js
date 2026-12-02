@@ -3,7 +3,8 @@
  * moved unchanged out of apps/system/search/search.js (H48) so Settings (H152) and the App Hub (H153)
  * search the same way. No DOM except marked(), which builds text nodes only.
  *
- * window.HubSearchCore (and module.exports for the node tests, hub/tests/hub_shared_search.test.cjs):
+ * window.HubSearchCore (and module.exports for the node tests, hub/tests/search/hub_shared_search.test.cjs):
+ * (before H185) window.HubSearchCore (and module.exports for the node tests, hub/tests/hub_shared_search.test.cjs):
  *   norm(s)                     lower case, accents dropped ('Café' → 'cafe')
  *   words(s)                    norm(s) split on anything not a-z / 0-9
  *   score(qw, name, more)       0 = no match. Every query word must match: name exact 100, name starts 80,

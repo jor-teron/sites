@@ -43,7 +43,8 @@
  * sized by its width / height attributes; the hotspot is scaled the same way.
  * Live: hub_prefs.js apply() calls HubCursor.apply() (Settings change, storage event, hub-prefs message),
  * so a new accent / theme / set / size repaints at once. apply() rewrites the style only when it changed.
- * Node: module.exports = the same pure helpers (hub/tests/hub_cursor.test.cjs, H181: hub_cursor_cover.test.cjs).
+ * Node: module.exports = the same pure helpers (hub/tests/look/hub_cursor.test.cjs, H181: hub/tests/look/hub_cursor_cover.test.cjs).
+ * (before H185) Node: module.exports = the same pure helpers (hub/tests/hub_cursor.test.cjs, H181: hub_cursor_cover.test.cjs).
  */
 (function (root) {
   'use strict';
@@ -235,7 +236,8 @@
   /* H181: every Hub shell CSS rule that sets its own cursor, in file order. A cursor declared on an element beats
      the one it would inherit from html / body (even an !important one), so e.g. .wm-bar { cursor: default } kept
      the system arrow on every title bar. Same selector under html.hub-cursor + !important wins again. Kept in
-     step with the CSS by hub/tests/hub_cursor_cover.test.cjs ([selector, kind]; grab / grabbing → move). */
+     step with the CSS by hub/tests/look/hub_cursor_cover.test.cjs ([selector, kind]; grab / grabbing → move).
+     (before H185) step with the CSS by hub/tests/hub_cursor_cover.test.cjs ([selector, kind]; grab / grabbing → move). */
   const SHELL = [
     // hub/core/hub_main.css
     ['.cat-btn', 'pointer'], ['.menu .menu-cat', 'pointer'], ['.menu button.app', 'pointer'], ['.tile-app', 'pointer'],

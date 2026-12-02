@@ -1,6 +1,6 @@
-20261202a
-hub-shell-v202
-H184
+20261202b
+hub-shell-v203
+H185
 2026-12-02 IST
 
 # hub/build.txt: the current Hub build, one place.

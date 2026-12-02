@@ -286,7 +286,8 @@
     out.classList.add('hsb');   // keeps search_bar.css (scoped to .hsb) for the moved list
     view.parentNode.insertBefore(out, view);
   }
-  window.AppHubSearch = { scopeApps, searchGroups };   // H153: for hub/tests/hub_apphub_search.test.cjs
+  window.AppHubSearch = { scopeApps, searchGroups };   // H153: for hub/tests/search/hub_apphub_search.test.cjs
+  // (before H185) window.AppHubSearch = { scopeApps, searchGroups };   // H153: for hub/tests/hub_apphub_search.test.cjs
 
   // ---- routing ----
   let pushed = false;   // a category page was opened from home in this document (Back = history.back)

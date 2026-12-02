@@ -1,6 +1,7 @@
 /*
  * H162: Hub title-bar item helpers (pure). Used by desktop/gamebar/hub-gamebar.js
- * and hub/tests/h162_titlebar_text.test.cjs.
+ * and hub/tests/look/h162_titlebar_text.test.cjs.
+ * (before H185) and hub/tests/h162_titlebar_text.test.cjs.
  *
  * Extends the H49 hubTitleBar contract with kind:'text': a non-clickable status
  * label at normal contrast (not a faded disabled button). Truncates with a hard
