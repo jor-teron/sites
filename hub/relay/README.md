@@ -213,7 +213,9 @@ cannot jump the allowlist. Set-Cookie is not returned; the proxy has no cookie j
 ## Tests
 
 `node --test hub/relay/tests/*.test.cjs` runs local-only integration and installer
-checks. `node --test hub/tests/*.test.cjs apps/tools/web-mcp/tests/*.test.cjs` runs
-the existing fast Hub/Web MCP checks. No live SSH/VNC service or provider keys are
+checks. `node --test 'hub/tests/**/*.test.cjs' apps/tools/web-mcp/tests/*.test.cjs` (or `node hub/tests/run.cjs`) runs
+the existing fast Hub/Web MCP checks. (Node 24 treats a bare `hub/tests/` directory as a module, not a tree to walk.)
+(before H185) `node --test hub/tests/*.test.cjs apps/tools/web-mcp/tests/*.test.cjs`
+No live SSH/VNC service or provider keys are
 needed. Real-device browser permissions and Windows installer execution still
 need a test on those systems. No shell-cache/build bump is needed for RL1.
