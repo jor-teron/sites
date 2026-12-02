@@ -43,7 +43,7 @@
  */
 (function () {
   'use strict';
-  const V = '20261201b';
+  const V = '20261202a';
   const DELAY = 1500;
   const QR = 'shared/vendor/qrcode.js';   // H179: QR library; see filesOf() for when it loads
   const BATCHES = {
@@ -56,6 +56,7 @@
       QR,
       'hub/core/hub_appindex.js', 'hub/core/hub_catalog.js',
       'hub/core/hub_apps.js', 'desktop/menu/hub_tiles.js',
+      'hub/core/hub_aliases.js',   // H184: old id → current id (favourites / last app / session)
       'hub/core/hub.js',
       'shared/tiles/tiles.js', 'shared/favorites/favorites.js',
       'desktop/menu/hub_flyout.js',

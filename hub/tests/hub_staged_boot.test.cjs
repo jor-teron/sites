@@ -144,7 +144,7 @@ test('H174: menu batch has hub.js, flyout, catalog; live wallpaper only for live
   const block = src.slice(iMenu, iConn);
   // (before H179) the list below also had 'shared/vendor/qrcode.js'
   for (const f of [
-    'hub/core/hub.js', 'desktop/menu/hub_flyout.js', 'hub/core/hub_catalog.js',
+    'hub/core/hub.js', 'hub/core/hub_aliases.js', 'desktop/menu/hub_flyout.js', 'hub/core/hub_catalog.js',
     'hub/core/hub_appindex.js', 'desktop/menu/hub_settings.js',
     'desktop/wm/wm_workspaces.js'
   ]) assert.ok(block.includes("'" + f + "'"), f + ' in menu batch');

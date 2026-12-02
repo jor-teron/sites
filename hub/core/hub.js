@@ -278,8 +278,26 @@
     idToApp.set(id, app);
   }
 
+  // H184: renamed apps (photo-editor-v2 → hub-photo-editor). Missing HubAliases = no change.
+  function aliasId(s) {
+    const A = window.HubAliases;
+    return (A && typeof A.id === 'function') ? A.id(s) : s;
+  }
+  function aliasPath(s) {
+    const A = window.HubAliases;
+    return (A && typeof A.path === 'function') ? A.path(s) : s;
+  }
+
   function storageGet() {
-    try { return window.localStorage.getItem(LAST_KEY) || ''; } catch (_) { return ''; }
+    try {
+      const v = window.localStorage.getItem(LAST_KEY) || '';
+      const n = aliasId(v);
+      if (n !== v) {   // H184: rewrite lastApp once
+        if (n) window.localStorage.setItem(LAST_KEY, n);
+        else window.localStorage.removeItem(LAST_KEY);
+      }
+      return n;
+    } catch (_) { return ''; }
   }
   function storageSet(id) {
     try {
@@ -447,6 +465,7 @@
   /** Id → app. "~path" ids are pages reached inside the frame that are not in hub_apps.js. */
   function appForId(id) {
     id = String(id).replace(/^~apps\/lab\/(aeroplane|island-demo|aoe-rts)\//, '~apps/games/$1/');   // R56: moved to Games
+    id = aliasId(id);   // H184: renamed hash ids
     const known = idToApp.get(id) || early.get(id);   // R33c: early = from the index, not registered yet
     if (known) return known;
     const old = oldId(id);   // R58
@@ -624,7 +643,9 @@
 
   /** Hash (or, at start-up only, the saved app) → open it; unknown non-empty id → App not found; empty → home. */
   function applyHash(fromStart) {
-    const id = hashId();
+    let id = hashId();
+    const aliased = id ? aliasId(id) : '';
+    if (id && aliased !== id) { setHash(aliased, false); id = aliased; }   // H184: old hash → current id
     const restored = fromStart && wmOn() && restoreWm();   // Desktop mode: saved windows first
     // H159: tell the boot splash the desktop shell is ready and how many windows were re-opened
     if (fromStart) {
@@ -981,7 +1002,8 @@
   }
 
   function findApp(entryUrl) {
-    return apps.filter((a) => a.entryUrl === entryUrl)[0] || null;
+    const want = aliasPath(entryUrl);   // H184
+    return apps.filter((a) => a.entryUrl === entryUrl || a.entryUrl === want)[0] || null;
   }
 
   function drawQr(box, url) {
@@ -1122,12 +1144,14 @@
   // app's window (opened or focused), which then is the focused window the file goes to.
   window.__hubOpenUrl = (url) => {
     if (!wmOn()) { navigateFrame(url); return; }
-    const rel = String(url || '').replace(/index\.html$/i, '');
+    const rel = aliasPath(String(url || '').replace(/index\.html$/i, ''));   // H184
     const app = findApp(normalizeEntryUrl(rel)) || (safeRel(rel) ? appForId('~' + rel) : null);
     if (app) loadApp(app, { forceFrame: true });
   };
   // hub_chat.js (release 4): open a Hub app by part of its entry url ('pooh-chat').
   window.__hubOpenApp = (match, opts) => {
+    match = String(match || '');
+    match = match.indexOf('/') >= 0 ? aliasPath(match) : aliasId(match);   // H184
     const find = () => (window.HUB_APPS || []).find((x) => String(x.entryUrl || '').indexOf(match) >= 0);
     const a = find();
     if (a) loadApp(a, opts);
@@ -1145,7 +1169,7 @@
     /** AH2: page url of a category in the App Hub (new tab / copy link); not for loadApp. */
     catUrl: (cat) => frameUrlFor(APPHUB_ENTRY) + '#cat=' + encodeURIComponent(cat),
     openFromCat(cat, entryUrl, name, newTab, opts) {
-      entryUrl = normalizeEntryUrl(entryUrl);
+      entryUrl = aliasPath(normalizeEntryUrl(entryUrl));   // H184
       if (!entryUrl) return;
       let app = apps.find((a) => a.entryUrl === entryUrl);
       if (!app) {
@@ -1179,6 +1203,7 @@
     if (u.pathname.indexOf(base) !== 0) return;
     let rel;
     try { rel = decodeURI(u.pathname.slice(base.length)).replace(/index\.html$/i, ''); } catch (_) { return; }
+    rel = aliasPath(rel);   // H184
     if (!safeRel(rel)) return;
     if (phone) { window.__hubOpenApp(rel); return; }
     window.__hubFly.openFromCat(catOf(from.key), rel, String(d.name || '').slice(0, 80), false, { newInstance: !!d.newInstance });
@@ -1201,7 +1226,8 @@
     if (!window.HubWM) return false;
     const check = [];
     const ok = window.HubWM.restoreSession((e) => {
-      let key = normalizeEntryUrl(e.key);
+      let key = aliasPath(normalizeEntryUrl(e.key));   // H184: old folder → current
+      if (typeof e.url === 'string') e.url = aliasPath(e.url);
       if (!key || !safeRel(key)) return null;
       // R53: Settings / About moved under apps/system/ (old folders are legacy redirect pages)
       // R53b: Files / Viewer / System Monitor / Device Benchmark moved from apps/tools/ too
@@ -1295,12 +1321,12 @@
    *  saved windows' entry paths. Ready = all of them are known (or need no list). */
   function startNeeds() {
     const ids = [], keys = [];
-    const id = hashId() || storageGet();
+    const id = aliasId(hashId() || storageGet());   // H184
     if (id && id[0] !== '~' && oldId(id) === null) ids.push(id);   // R58: old ids need no list
     if (wmOn()) {
       try {
         const s = JSON.parse(localStorage.getItem('sites-hub.wmSession') || 'null');
-        (s && Array.isArray(s.wins) ? s.wins : []).forEach((w) => { if (w && w.key) keys.push(normalizeEntryUrl(w.key)); });
+        (s && Array.isArray(s.wins) ? s.wins : []).forEach((w) => { if (w && w.key) keys.push(aliasPath(normalizeEntryUrl(w.key))); });
       } catch (_) { /* none */ }
     }
     const ready = () => ids.every((i) => idToApp.has(i) || early.has(i)) &&
