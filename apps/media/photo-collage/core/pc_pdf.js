@@ -88,6 +88,52 @@
     ctx.restore();
   }
 
+  function drawSlotLabelOnCanvas(ctx, labelText, x, y, w, h, dpi, bgColor) {
+    var trimmed = typeof labelText === 'string' ? labelText.trim() : '';
+    if (!trimmed || !ctx || typeof ctx.fillText !== 'function') return;
+
+    var fontSizePx = Math.max(10, Math.round((9 / 72) * dpi));
+    var lineHeight = Math.round(fontSizePx * 1.3);
+    var padX = Math.round((1.5 / 25.4) * dpi);
+    var padY = Math.round((2 / 25.4) * dpi);
+    var maxW = Math.max(20, w - padX * 2);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+
+    ctx.font = fontSizePx + 'px sans-serif';
+    ctx.fillStyle = bgColor === '#181a1f' ? '#f1f3f4' : '#1f2328';
+    ctx.textBaseline = 'top';
+    ctx.textAlign = 'left';
+
+    var paragraphs = trimmed.split(/\r?\n/);
+    var lines = [];
+    paragraphs.forEach(function (para) {
+      var words = para.split(/\s+/).filter(Boolean);
+      if (words.length === 0) return;
+      var line = words[0];
+      for (var i = 1; i < words.length; i++) {
+        var testLine = line + ' ' + words[i];
+        var measured = typeof ctx.measureText === 'function' ? ctx.measureText(testLine).width : testLine.length * fontSizePx * 0.55;
+        if (measured > maxW) {
+          lines.push(line);
+          line = words[i];
+        } else {
+          line = testLine;
+        }
+      }
+      lines.push(line);
+    });
+
+    var maxLines = Math.max(1, Math.floor((h - padY) / lineHeight));
+    for (var l = 0; l < Math.min(lines.length, maxLines); l++) {
+      ctx.fillText(lines[l], x + padX, y + padY + l * lineHeight);
+    }
+    ctx.restore();
+  }
+
   function createPdfExporter(deps) {
     var state = deps.state;
     var dom = deps.dom;
@@ -124,6 +170,12 @@
       var cellW = (gridW - gapPx * (cols - 1)) / cols;
       var cellH = (gridH - gapPx * (rows - 1)) / rows;
 
+      var footerMm = state.showSlotFooter ? (cfg.SLOT_FOOTER_MM || 16) : 0;
+      var footerPx = state.showSlotFooter
+        ? Math.min(Math.round((footerMm / 25.4) * dpi), Math.round(cellH * 0.45))
+        : 0;
+      var photoH = Math.max(1, cellH - footerPx);
+
       var slotPhotosToLoad = [];
       for (var s = 0; s < slotsPerPage; s++) {
         var gIdx = pageIndex * slotsPerPage + s;
@@ -131,12 +183,16 @@
         if (photo && photo.src) {
           var col = s % cols;
           var row = Math.floor(s / cols);
+          var cellX = marginPx + col * (cellW + gapPx);
+          var cellY = marginPx + row * (cellH + gapPx);
           slotPhotosToLoad.push({
             photo: photo,
-            x: marginPx + col * (cellW + gapPx),
-            y: marginPx + row * (cellH + gapPx),
+            x: cellX,
+            y: cellY,
             w: cellW,
-            h: cellH
+            h: photoH,
+            footerY: cellY + photoH,
+            footerH: footerPx
           });
         }
       }
@@ -151,6 +207,9 @@
         var img = new Image();
         img.onload = function () {
           drawPhotoOnCanvas(ctx, img, slot.photo, slot.x, slot.y, slot.w, slot.h);
+          if (slot.footerH > 0) {
+            drawSlotLabelOnCanvas(ctx, slot.photo.label, slot.x, slot.footerY, slot.w * 0.64, slot.footerH, dpi, state.bgColor);
+          }
           loaded++;
           if (loaded === slotPhotosToLoad.length) {
             callback(canvas);
@@ -251,13 +310,15 @@
       exportToPdf: exportToPdf,
       exportToPdfWith: exportToPdfWith,
       renderPageToCanvas: renderPageToCanvas,
-      drawPhotoOnCanvas: drawPhotoOnCanvas
+      drawPhotoOnCanvas: drawPhotoOnCanvas,
+      drawSlotLabelOnCanvas: drawSlotLabelOnCanvas
     };
   }
 
   return {
     loadJsPdf: loadJsPdf,
     drawPhotoOnCanvas: drawPhotoOnCanvas,
+    drawSlotLabelOnCanvas: drawSlotLabelOnCanvas,
     createPdfExporter: createPdfExporter
   };
 });

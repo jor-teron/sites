@@ -18,7 +18,8 @@
       name: name || 'Photo',
       rotation: 0, // 0, 90, 180, 270
       fit: 'contain', // 'contain' (Full) or 'cover' (Fill)
-      crop: null // null or normalized { x, y, w, h } in original image coordinates
+      crop: null, // null or normalized { x, y, w, h } in original image coordinates
+      label: '' // optional text rendered under photo when Label & Stamp is enabled
     };
   }
 

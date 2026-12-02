@@ -1149,3 +1149,200 @@ test('Transparent background option works in HTML, CSS, renderer, persistence, a
     global.requestAnimationFrame = prevRaf;
   }
 });
+
+test('Optional Label & Stamp footer is OFF by default, persists labels, updates dimensions, and prints/exports cleanly', () => {
+  const html = fs.readFileSync(path.join(appDir, 'photo-collage.html'), 'utf8');
+  const slotsCss = fs.readFileSync(path.join(appDir, 'ui', 'pc_slots.css'), 'utf8');
+  const printCss = fs.readFileSync(path.join(appDir, 'ui', 'pc_print.css'), 'utf8');
+
+  assert.match(html, /<select id="slot-footer-select"[^>]*>[\s\S]*?<option value="off" selected>Off<\/option>[\s\S]*?<option value="on">On<\/option>/);
+  assert.equal(PhotoCollage.getState().showSlotFooter, false);
+  assert.match(slotsCss, /\.slot-footer\s*\{/);
+  assert.match(slotsCss, /\.slot-stamp-area::after\s*\{[\s\S]*?content:\s*'Stamp';/);
+  assert.match(printCss, /\.slot-stamp-area::after\s*\{[\s\S]*?content:\s*none\s*!important;/);
+  assert.match(printCss, /\.slot-label-input::placeholder\s*\{[\s\S]*?color:\s*transparent\s*!important;/);
+
+  const dimsWithoutFooter = PhotoCollage.calcPrintSlotDimensions('a4', 'portrait', '4-grid', 'small', false);
+  const dimsWithFooter = PhotoCollage.calcPrintSlotDimensions('a4', 'portrait', '4-grid', 'small', true);
+  assert.equal(dimsWithoutFooter.footerH, 0);
+  assert.equal(dimsWithFooter.footerH, PhotoCollage.SLOT_FOOTER_MM);
+  assert.ok(Math.abs((dimsWithoutFooter.slotH - PhotoCollage.SLOT_FOOTER_MM) - dimsWithFooter.slotH) < 0.001);
+
+  const item = PhotoCollage.createPhotoItem('data:image/png;base64,ABC', 'test.png');
+  assert.equal(item.label, '');
+  item.label = 'Specimen 12';
+  const snap = PhotoCollage.serializeState({
+    layout: '1-full',
+    orientation: 'portrait',
+    paper: 'a4',
+    margin: 'small',
+    bgColor: '#ffffff',
+    showSlotFooter: true,
+    manualPages: 1,
+    photos: [item]
+  });
+  const restored = { layout: '4-grid', orientation: 'portrait', paper: 'a4', margin: 'small', bgColor: '#ffffff', showSlotFooter: false, manualPages: 1, photos: [] };
+  assert.equal(PhotoCollage.deserializeState(snap, restored), true);
+  assert.equal(restored.showSlotFooter, true);
+  assert.equal(restored.photos[0].label, 'Specimen 12');
+
+  const { createRenderer } = require(path.join(appDir, 'core', 'pc_render.js'));
+  const { createPdfExporter } = require(path.join(appDir, 'core', 'pc_pdf.js'));
+
+  const drawCalls = [];
+  const textCalls = [];
+  function makeStub(tag) {
+    const el = {
+      tagName: String(tag).toUpperCase(),
+      className: '',
+      value: '',
+      children: [],
+      handlers: {},
+      _innerHTML: '',
+      get innerHTML() { return this._innerHTML; },
+      set innerHTML(v) {
+        this._innerHTML = v;
+        if (v === '') this.children = [];
+      },
+      textContent: '',
+      width: 0,
+      height: 0,
+      style: { setProperty() {} },
+      classList: { add() {}, remove() {}, contains() { return false; } },
+      appendChild(c) { this.children.push(c); return c; },
+      querySelector(sel) {
+        const cls = sel.replace(/^\./, '');
+        for (const c of this.children) {
+          if (c.className && c.className.split(/\s+/).includes(cls)) return c;
+          const nested = c.querySelector(sel);
+          if (nested) return nested;
+        }
+        return null;
+      },
+      querySelectorAll() { return []; },
+      contains(t) { return t === this || this.children.some((c) => c.contains(t)); },
+      setAttribute() {},
+      addEventListener(type, fn) { this.handlers[type] = fn; },
+      dispatch(type, extra) {
+        if (this.handlers[type]) {
+          this.handlers[type](Object.assign({ target: this, preventDefault() {}, stopPropagation() {} }, extra));
+        }
+      },
+      getBoundingClientRect() { return { width: 200, height: 200 }; },
+      getContext() {
+        return {
+          fillStyle: '',
+          font: '',
+          textBaseline: '',
+          textAlign: '',
+          save() {},
+          restore() {},
+          beginPath() {},
+          rect() {},
+          clip() {},
+          translate() {},
+          rotate() {},
+          fillRect() {},
+          measureText(t) { return { width: t.length * 8 }; },
+          drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh) {
+            drawCalls.push({ dw, dh });
+          },
+          fillText(txt, x, y) {
+            textCalls.push({ txt, x, y, fillStyle: this.fillStyle });
+          }
+        };
+      }
+    };
+    return el;
+  }
+
+  const prevDoc = global.document;
+  const prevRaf = global.requestAnimationFrame;
+  const prevImg = global.Image;
+  global.document = { createElement: makeStub, getElementById: () => null, head: makeStub('head') };
+  global.requestAnimationFrame = () => {};
+  global.Image = class FakeImage {
+    constructor() { this.naturalWidth = 400; this.naturalHeight = 300; }
+    set src(v) {
+      this._src = v;
+      if (this.onload) this.onload();
+    }
+  };
+
+  try {
+    const sheetsContainer = makeStub('div');
+    const state = {
+      layout: '4-grid',
+      orientation: 'portrait',
+      paper: 'a4',
+      margin: 'small',
+      bgColor: '#ffffff',
+      showSlotFooter: false,
+      zoom: 1,
+      manualPages: 1,
+      photos: [{ src: 'data:image/png;base64,A', name: 'a.png', rotation: 0, fit: 'cover', crop: null, label: '' }]
+    };
+    let historyCount = 0;
+    let saveCount = 0;
+    let fileClicks = 0;
+    const renderer = createRenderer({
+      state,
+      dom: { sheetsContainer, slotFileInput: { click() { fileClicks += 1; } } },
+      pushHistory() { historyCount += 1; },
+      scheduleAutoSave() { saveCount += 1; },
+      getFileLoader: () => null,
+      openCropModal() {}
+    });
+
+    // OFF by default: no .slot-footer rendered
+    renderer.renderSheets();
+    const slotOff = sheetsContainer.children[0].children[1].children[0].children[0];
+    assert.equal(slotOff.querySelector('.slot-footer'), null);
+
+    // ON: .slot-footer rendered on filled and empty slots; label edits update state & history once per focus
+    state.showSlotFooter = true;
+    renderer.renderSheets();
+    const gridOn = sheetsContainer.children[0].children[1].children[0];
+    const filledSlot = gridOn.children[0];
+    const emptySlot = gridOn.children[1];
+    const footer = filledSlot.querySelector('.slot-footer');
+    const labelInput = filledSlot.querySelector('.slot-label-input');
+    const stampArea = filledSlot.querySelector('.slot-stamp-area');
+    assert.ok(footer, 'Filled slot should render .slot-footer when enabled');
+    assert.ok(labelInput, 'Filled slot should render .slot-label-input');
+    assert.ok(stampArea, 'Filled slot should render .slot-stamp-area');
+    assert.ok(emptySlot.querySelector('.slot-footer'), 'Empty slot should reserve .slot-footer height');
+    assert.equal(fileClicks, 0);
+
+    labelInput.dispatch('focus');
+    labelInput.value = 'Photo 1';
+    labelInput.dispatch('input');
+    labelInput.value = 'Photo 1 Note';
+    labelInput.dispatch('input');
+    assert.equal(state.photos[0].label, 'Photo 1 Note');
+    assert.equal(historyCount, 1);
+    assert.equal(saveCount, 2);
+
+    // PDF canvas reserves footer height and draws label only when non-empty
+    const exporter = createPdfExporter({ state, dom: {} });
+    state.showSlotFooter = false;
+    exporter.renderPageToCanvas(0, 210, 297, 4, () => {});
+    const fullDrawH = drawCalls[0].dh;
+
+    state.showSlotFooter = true;
+    exporter.renderPageToCanvas(0, 210, 297, 4, () => {});
+    const footerDrawH = drawCalls[1].dh;
+    assert.ok(footerDrawH < fullDrawH, 'Photo draw height should shrink when Label & Stamp is enabled');
+    assert.equal(textCalls.length, 1);
+    assert.equal(textCalls[0].txt, 'Photo 1 Note');
+
+    // Empty label leaves both label and stamp area completely blank in PDF
+    state.photos[0].label = '   ';
+    exporter.renderPageToCanvas(0, 210, 297, 4, () => {});
+    assert.equal(textCalls.length, 1);
+  } finally {
+    global.document = prevDoc;
+    global.requestAnimationFrame = prevRaf;
+    global.Image = prevImg;
+  }
+});

@@ -42,6 +42,7 @@
     paper: 'a4',
     margin: 'small',
     bgColor: '#ffffff',
+    showSlotFooter: false,
     zoom: 1.0,
     photos: [],
     manualPages: 1,
@@ -60,6 +61,7 @@
     if (dom.paperSelect) dom.paperSelect.value = state.paper;
     if (dom.marginSelect) dom.marginSelect.value = state.margin;
     if (dom.colorSelect) dom.colorSelect.value = state.bgColor;
+    if (dom.slotFooterSelect) dom.slotFooterSelect.value = state.showSlotFooter ? 'on' : 'off';
     if (typeof document !== 'undefined') {
       document.documentElement.style.setProperty('--sheet-bg', state.bgColor);
     }
@@ -180,6 +182,15 @@
     bindSelector(dom.paperSelect, 'paper', true);
     bindSelector(dom.marginSelect, 'margin', false);
     bindSelector(dom.colorSelect, 'bgColor', false);
+    if (dom.slotFooterSelect) {
+      dom.slotFooterSelect.addEventListener('change', function () {
+        historyMgr.pushHistory(state);
+        state.showSlotFooter = this.value === 'on';
+        renderer.updatePrintOrientation();
+        renderer.renderSheets();
+        scheduleAutoSave();
+      });
+    }
 
     if (dom.btnAddPhotos && dom.fileInput) {
       dom.btnAddPhotos.addEventListener('click', function () { dom.fileInput.click(); });
@@ -289,6 +300,7 @@
       paperSelect: 'paper-select',
       marginSelect: 'margin-select',
       colorSelect: 'color-select',
+      slotFooterSelect: 'slot-footer-select',
       sheetsContainer: 'sheets-container',
       statusText: 'status-text',
       globalDropZone: 'global-drop-zone',
@@ -363,6 +375,7 @@
   return {
     LAYOUTS: cfg.LAYOUTS,
     PAPER_SIZES: cfg.PAPER_SIZES,
+    SLOT_FOOTER_MM: cfg.SLOT_FOOTER_MM,
     getSlotsPerPage: cfg.getSlotsPerPage,
     calcTotalPages: cfg.calcTotalPages,
     getPageSizeCss: cfg.getPageSizeCss,

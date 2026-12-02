@@ -98,4 +98,32 @@
     border: none !important;
     background: transparent !important;
   }
+
+  .slot-footer {
+    flex: 0 0 16mm !important;
+    height: 16mm !important;
+    padding: 1.5mm 0 0 0 !important;
+    gap: 2mm !important;
+  }
+
+  .slot-label-input {
+    border: none !important;
+    outline: none !important;
+    background: transparent !important;
+    padding: 0.5mm 1mm !important;
+    font-size: 9pt !important;
+  }
+
+  .slot-label-input::placeholder {
+    color: transparent !important;
+  }
+
+  .slot-stamp-area {
+    border: none !important;
+    background: transparent !important;
+  }
+
+  .slot-stamp-area::after {
+    content: none !important;
+  }
 }

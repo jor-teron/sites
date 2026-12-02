@@ -58,8 +58,9 @@
         var idx = parseInt(slot.getAttribute('data-slot-index'), 10);
         var photo = state.photos[idx];
         var img = slot.querySelector('.photo-img');
+        var container = slot.querySelector('.photo-img-container') || slot;
         if (photo && img) {
-          photoMod.applySlotRotationAndFit(img, slot, photo);
+          photoMod.applySlotRotationAndFit(img, container, photo);
         }
       });
     }
@@ -73,7 +74,7 @@
         document.head.appendChild(styleEl);
       }
       var pageSizeCss = cfg.getPageSizeCss(state.paper, state.orientation);
-      var dims = cfg.calcPrintSlotDimensions(state.paper, state.orientation, state.layout, state.margin);
+      var dims = cfg.calcPrintSlotDimensions(state.paper, state.orientation, state.layout, state.margin, state.showSlotFooter);
 
       styleEl.textContent =
         '@page { size: ' + pageSizeCss + '; margin: 0; }\n' +
@@ -127,9 +128,56 @@
       performRemovePage(pageIndex, slotsPerPage);
     }
 
+    function createSlotFooter(photo) {
+      var footer = document.createElement('div');
+      footer.className = 'slot-footer' + (photo ? '' : ' slot-footer-empty');
+      footer.addEventListener('click', function (e) { e.stopPropagation(); });
+      footer.addEventListener('mousedown', function (e) { e.stopPropagation(); });
+
+      if (photo) {
+        var labelInput = document.createElement('textarea');
+        labelInput.className = 'slot-label-input';
+        labelInput.rows = 2;
+        labelInput.maxLength = 120;
+        labelInput.placeholder = 'Label...';
+        labelInput.setAttribute('aria-label', 'Photo label');
+        labelInput.value = typeof photo.label === 'string' ? photo.label : '';
+
+        var pushedForEdit = false;
+        labelInput.addEventListener('focus', function () {
+          pushedForEdit = false;
+        });
+        labelInput.addEventListener('input', function () {
+          if (!pushedForEdit) {
+            pushHistory(state);
+            pushedForEdit = true;
+          }
+          photo.label = labelInput.value;
+          scheduleAutoSave();
+        });
+        labelInput.addEventListener('blur', function () {
+          pushedForEdit = false;
+        });
+        labelInput.addEventListener('click', function (e) { e.stopPropagation(); });
+        labelInput.addEventListener('mousedown', function (e) { e.stopPropagation(); });
+        footer.appendChild(labelInput);
+      } else {
+        var emptyLabel = document.createElement('div');
+        emptyLabel.className = 'slot-label-placeholder';
+        footer.appendChild(emptyLabel);
+      }
+
+      var stampArea = document.createElement('div');
+      stampArea.className = 'slot-stamp-area';
+      stampArea.setAttribute('aria-hidden', 'true');
+      footer.appendChild(stampArea);
+
+      return footer;
+    }
+
     function createSlotElement(photo, slotIndex) {
       var slot = document.createElement('div');
-      slot.className = 'photo-slot ' + (photo ? 'filled' : 'empty');
+      slot.className = 'photo-slot ' + (photo ? 'filled' : 'empty') + (state.showSlotFooter ? ' has-slot-footer' : '');
       slot.setAttribute('data-slot-index', slotIndex);
 
       slot.addEventListener('dragover', function (e) {
@@ -189,6 +237,9 @@
           '<small>Click or drop photo here</small>';
 
         slot.appendChild(placeholder);
+        if (state.showSlotFooter) {
+          slot.appendChild(createSlotFooter(null));
+        }
 
         slot.addEventListener('click', function () {
           state.activeSlotIndex = slotIndex;
@@ -232,7 +283,7 @@
 
         imgContainer.appendChild(img);
         slot.appendChild(imgContainer);
-        photoMod.applySlotRotationAndFit(img, slot, photo);
+        photoMod.applySlotRotationAndFit(img, imgContainer, photo);
 
         var controls = document.createElement('div');
         controls.className = 'slot-controls';
@@ -247,7 +298,7 @@
           e.stopPropagation();
           pushHistory(state);
           photoMod.rotatePhoto(photo, 90);
-          photoMod.applySlotRotationAndFit(img, slot, photo);
+          photoMod.applySlotRotationAndFit(img, imgContainer, photo);
           scheduleAutoSave();
         });
         controls.appendChild(rotateBtn);
@@ -260,7 +311,7 @@
         cropBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg> Crop';
         cropBtn.addEventListener('click', function (e) {
           e.stopPropagation();
-          openCropModal(slotIndex, slot);
+          openCropModal(slotIndex, imgContainer);
         });
         controls.appendChild(cropBtn);
 
@@ -274,7 +325,7 @@
           e.stopPropagation();
           pushHistory(state);
           photo.fit = photo.fit === 'contain' ? 'cover' : 'contain';
-          photoMod.applySlotRotationAndFit(img, slot, photo);
+          photoMod.applySlotRotationAndFit(img, imgContainer, photo);
           fitBtn.innerHTML = photo.fit === 'contain' ? 'Full' : 'Fill';
           scheduleAutoSave();
         });
@@ -296,6 +347,9 @@
         controls.appendChild(removeBtn);
 
         slot.appendChild(controls);
+        if (state.showSlotFooter) {
+          slot.appendChild(createSlotFooter(photo));
+        }
       }
 
       return slot;
@@ -341,7 +395,7 @@
 
         var sheetPage = document.createElement('div');
         var sizeClass = state.paper + '-' + state.orientation;
-        var bgClass = state.bgColor === 'transparent' ? ' bg-transparent' : '';
+        var bgClass = state.bgColor === 'transparent' ? ' bg-transparent' : (state.bgColor === '#181a1f' ? ' sheet-dark' : '');
         sheetPage.className = 'sheet-page ' + sizeClass + bgClass;
         sheetPage.style.backgroundColor = state.bgColor;
 

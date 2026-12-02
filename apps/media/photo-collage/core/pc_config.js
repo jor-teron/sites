@@ -24,6 +24,8 @@
     'india-legal': { name: 'India Legal', portrait: [215, 345], landscape: [345, 215] }
   };
 
+  var SLOT_FOOTER_MM = 16;
+
   function getSlotsPerPage(layoutKey) {
     var layout = LAYOUTS[layoutKey];
     return layout ? layout.slots : 4;
@@ -50,7 +52,7 @@
     return PAPER_SIZES[paperKey].portrait;
   }
 
-  function calcPrintSlotDimensions(paperKey, orientKey, layoutKey, marginKey) {
+  function calcPrintSlotDimensions(paperKey, orientKey, layoutKey, marginKey, showSlotFooter) {
     var isLand = orientKey === 'landscape';
     var paperDims = PAPER_SIZES[paperKey] || PAPER_SIZES.a4;
     var pageW = isLand ? paperDims.landscape[0] : paperDims.portrait[0];
@@ -70,13 +72,16 @@
     var gridH = pageH - (marginMm * 2);
 
     var slotW = (gridW - (gapMm * (cols - 1))) / cols;
-    var slotH = (gridH - (gapMm * (rows - 1))) / rows;
+    var cellH = (gridH - (gapMm * (rows - 1))) / rows;
+    var footerH = showSlotFooter ? Math.min(SLOT_FOOTER_MM, cellH * 0.45) : 0;
+    var slotH = Math.max(1, cellH - footerH);
 
     return {
       pageW: pageW,
       pageH: pageH,
       slotW: slotW,
       slotH: slotH,
+      footerH: footerH,
       aspect: slotW / slotH
     };
   }
@@ -84,6 +89,7 @@
   return {
     LAYOUTS: LAYOUTS,
     PAPER_SIZES: PAPER_SIZES,
+    SLOT_FOOTER_MM: SLOT_FOOTER_MM,
     getSlotsPerPage: getSlotsPerPage,
     calcTotalPages: calcTotalPages,
     getPageSizeCss: getPageSizeCss,

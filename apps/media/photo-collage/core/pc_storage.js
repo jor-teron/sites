@@ -55,6 +55,7 @@
       paper: st.paper,
       margin: st.margin,
       bgColor: st.bgColor,
+      showSlotFooter: Boolean(st.showSlotFooter),
       manualPages: st.manualPages,
       photos: (st.photos || []).map(function (p) {
         if (!p) return null;
@@ -64,7 +65,8 @@
           name: p.name,
           rotation: p.rotation,
           fit: p.fit,
-          crop: cropMath.normalizeCrop(p.crop)
+          crop: cropMath.normalizeCrop(p.crop),
+          label: typeof p.label === 'string' ? p.label : ''
         };
       }),
       savedAt: Date.now()
@@ -80,6 +82,7 @@
     if (record.paper && cfg.PAPER_SIZES[record.paper]) targetState.paper = record.paper;
     if (record.margin) targetState.margin = record.margin;
     if (record.bgColor) targetState.bgColor = record.bgColor;
+    if (typeof record.showSlotFooter === 'boolean') targetState.showSlotFooter = record.showSlotFooter;
     if (typeof record.manualPages === 'number') targetState.manualPages = Math.max(1, record.manualPages);
     if (Array.isArray(record.photos)) {
       targetState.photos = record.photos.map(function (p) {
@@ -90,7 +93,8 @@
           name: p.name || 'Photo',
           rotation: Number(p.rotation) || 0,
           fit: p.fit === 'contain' ? 'contain' : 'cover',
-          crop: cropMath.normalizeCrop(p.crop)
+          crop: cropMath.normalizeCrop(p.crop),
+          label: typeof p.label === 'string' ? p.label : ''
         };
       });
     }
