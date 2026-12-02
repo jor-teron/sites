@@ -1,5 +1,5 @@
 /*
- * Hub Photo Studio (HPS2) — ps_app.js, the Studio layer. Loaded LAST, after Photo Editor v2's
+ * Hub Photo Studio (HPS2) — ps_app.js, the Studio layer. Loaded LAST, after Hub Photo Editor's
  * pe_ui.js (which boots the shared engine on DOMContentLoaded). It adds what makes Studio its own app:
  *  - PE.ui.notify: in-app message box (pe_send.js uses it instead of alert() when present)
  *  - PE.studio.ask({ title, text, input, ok, danger }): in-app confirm / prompt (HPS2) → Promise

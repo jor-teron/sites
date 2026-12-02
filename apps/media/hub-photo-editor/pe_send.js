@@ -1,5 +1,5 @@
 /*
- * Photo Editor v2 — send (pe_send.js, release 3). "Send 📤" in the Save menu renders the CURRENT
+ * Hub Photo Editor — send (pe_send.js, release 3). "Send 📤" in the Save menu renders the CURRENT
  * edits (PE.io.save('jpeg')) and sends that image over the one Hub link (shared/link):
  * - Inside the Hub: the Hub's link. Pick a connected device by name; the Hub sends it
  *   ({sharedLink:'sendFile'} postMessage contract, hub/link/hub_link.js).
@@ -12,8 +12,9 @@
   'use strict';
   const inHub = window.parent && window.parent !== window;
   // HPS1 hooks (backward compatible): Hub Photo Studio loads this file too. It sets PE.config.appId
-  // and PE.ui.notify (its in-app message box); without them Photo Editor v2 behaves exactly as before.
-  const appId = PE.config.appId || 'photo-editor-v2';
+  // and PE.ui.notify (its in-app message box); without them Hub Photo Editor behaves exactly as before.
+  // (before PE-R2) const appId = PE.config.appId || 'photo-editor-v2';
+  const appId = PE.config.appId || 'hub-photo-editor';
   /* UD1: Hub dialog before native alert
   const alert = (m) => (PE.ui && PE.ui.notify ? PE.ui.notify(m) : window.alert(m)); */
   const alert = (m) => (PE.ui && PE.ui.notify ? PE.ui.notify(m) : window.UiDialog ? UiDialog.info(m, []) : window.alert(m));

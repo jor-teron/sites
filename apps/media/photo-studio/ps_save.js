@@ -1,6 +1,6 @@
 /*
  * Hub Photo Studio (HPS1) — ps_save.js, the ONE save module (Hub Drive can replace it later).
- * localStorage only, keys owned by Photo Studio (Photo Editor v2 stores nothing of its own):
+ * localStorage only, keys owned by Photo Studio (Hub Photo Editor stores nothing of its own):
  *   'photo-studio-settings-v1' = { theme:'system'|'light'|'dark', format:'auto'|'jpeg'|'png', quality:0.8|0.92|0.98,
  *                                  tip:0|100|500|1000 (HPS6 hover tip delay in ms, 0 = Off, default 100) }
  *   'photo-studio-state-v1'    = { adj:'b'|'c'|'s'|'w'|'sh', blank:{paper,orient,bg,cw,ch} (HPS5 New blank) }

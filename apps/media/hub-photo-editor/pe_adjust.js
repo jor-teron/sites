@@ -1,5 +1,5 @@
 /*
- * Photo Editor v2 — pe_adjust.js
+ * Hub Photo Editor — pe_adjust.js
  * Brightness / Contrast / Saturation / Warmth / Sharpen (one slider shown at a time),
  * presets (B&W, Sepia, Vivid) and Reset. Sharpen (PE5) is a 3x3 unsharp mask run after
  * the colour step, on the preview copy while editing and on the full photo on save.

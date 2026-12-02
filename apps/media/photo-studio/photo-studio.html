@@ -1,13 +1,13 @@
 <!DOCTYPE html>
 <!--
-  Hub Photo Studio (HPS3) — the Hub's bigger photo editor, built on Photo Editor v2. Page shell only.
-  Reuse: Photo Editor v2's pe_*.js modules and stylesheet are LOADED from ../photo-editor-v2/ (not copied),
+  Hub Photo Studio (HPS3) — the Hub's bigger photo editor, built on Hub Photo Editor. Page shell only.
+  Reuse: Hub Photo Editor's pe_*.js modules and stylesheet are LOADED from ../hub-photo-editor/ (not copied),
   so fixes there apply here too. Studio's own files (ps_*.js, photo-studio.css) add the name, settings
   (own save keys), theme, About, in-app messages and the slot for later heavy features.
   HPS2: Layers (ps_layers.js), the .hps project + .ora export (ps_project.js, ps_zip.js). Two backward-compatible
   engine hooks (pe_view.js drawPhoto / rebuild, pe_io.js uses drawPhoto) are the HPS2 copies.
   HPS3: selections (ps_select.js) and layer masks (ps_mask.js); one more engine hook, PE.view.adjustMask
-  (pe_view.js preview + pe_io.js save), keeps Adjust / Looks inside a selection. A no-op for Photo Editor v2.
+  (pe_view.js preview + pe_io.js save), keeps Adjust / Looks inside a selection. A no-op for Hub Photo Editor.
   All scripts share window.PE (plain scripts, works from file://). No libraries, no CDN.
 -->
 <html lang="en">
@@ -21,7 +21,7 @@
   <!-- legacy: <title>Hub Photo Studio HPS5.4</title> -->
   <title>Hub Photo Studio HPS6</title>
   <link rel="icon" href="photo-studio_icon.png">
-  <link rel="stylesheet" href="../photo-editor-v2/photo-editor-v2.css">
+  <link rel="stylesheet" href="../hub-photo-editor/hub-photo-editor.css">
   <link rel="stylesheet" href="photo-studio.css">
   <script src="ps_save.js"></script>
   <script src="ps_tip.js"></script>   <!-- HPS6 -->
@@ -210,7 +210,7 @@
         <img src="photo-studio_icon.png" alt="" width="40" height="40">
         <div><b>Hub Photo Studio</b> <span id="ps-ver"></span>
           <p>The Hub's bigger photo editor. Layers (images, text and shapes, with opacity and blend modes), selections (rectangle, ellipse, lasso, magic wand) and layer masks, crop, rotate, flip, resize (smaller or larger), brightness, contrast, saturation, warmth, sharpen and looks, with undo and redo. Edits stay as settings on top of your original photo and are only applied when you save, print or send. Save your work as a Photo Studio project (.hps) to keep editing later, or export the layers as .ora for GIMP and Krita. Everything runs on this device; nothing is uploaded.</p>
-          <p class="ps-mut">Built on Photo Editor v2. Retouch and pro adjustments are planned.</p></div>
+          <p class="ps-mut">Built on Hub Photo Editor. Retouch and pro adjustments are planned.</p></div>
       </div>
     </div>
   </div>
@@ -286,25 +286,25 @@
   <input type="file" id="file-in" accept="image/*,.hps" hidden>
   <input type="file" id="ps-hps-in" accept=".hps,application/zip" hidden>
 </div>
-<!-- Photo Editor v2 engine (shared, loaded in place) -->
-<script src="../photo-editor-v2/pe_config.js"></script>
+<!-- Hub Photo Editor engine (shared, loaded in place) -->
+<script src="../hub-photo-editor/pe_config.js"></script>
 <script src="ps_config.js"></script>
-<script src="../photo-editor-v2/pe_state.js"></script>
-<script src="../photo-editor-v2/pe_transform.js"></script>
-<script src="../photo-editor-v2/pe_adjust.js"></script>
-<script src="../photo-editor-v2/pe_view.js"></script>  <!-- the copy with the drawPhoto / rebuild hooks -->
-<script src="../photo-editor-v2/pe_crop.js"></script>
-<script src="../photo-editor-v2/pe_io.js"></script>    <!-- save draws through PE.view.drawPhoto -->
-<script src="../photo-editor-v2/pe_resize.js"></script>
-<script src="../photo-editor-v2/pe_input.js"></script>
-<script src="../photo-editor-v2/pe_print.js"></script>
+<script src="../hub-photo-editor/pe_state.js"></script>
+<script src="../hub-photo-editor/pe_transform.js"></script>
+<script src="../hub-photo-editor/pe_adjust.js"></script>
+<script src="../hub-photo-editor/pe_view.js"></script>  <!-- the copy with the drawPhoto / rebuild hooks -->
+<script src="../hub-photo-editor/pe_crop.js"></script>
+<script src="../hub-photo-editor/pe_io.js"></script>    <!-- save draws through PE.view.drawPhoto -->
+<script src="../hub-photo-editor/pe_resize.js"></script>
+<script src="../hub-photo-editor/pe_input.js"></script>
+<script src="../hub-photo-editor/pe_print.js"></script>
 <script src="../../../shared/link/link_core.js"></script>
 <script src="../../../shared/link/link_devices.js"></script>
 <script src="../../../shared/link/link_files.js"></script>
 <script src="../../../shared/link/link_scan.js"></script>
-<script src="../photo-editor-v2/vendor/jsQR.js"></script>
-<script src="../photo-editor-v2/pe_send.js"></script>  <!-- the copy with the HPS1 hooks (appId, notify) -->
-<script src="../photo-editor-v2/pe_ui.js"></script>
+<script src="../hub-photo-editor/vendor/jsQR.js"></script>
+<script src="../hub-photo-editor/pe_send.js"></script>  <!-- the copy with the HPS1 hooks (appId, notify) -->
+<script src="../hub-photo-editor/pe_ui.js"></script>
 <!-- Studio layer: HPS2 features register through PE.studio, then ps_app.js boots them -->
 <script src="ps_zip.js"></script>
 <script src="ps_layers.js"></script>

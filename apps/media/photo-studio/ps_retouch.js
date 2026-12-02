@@ -18,7 +18,7 @@
  *   S.edits.bg.retouch / layer.retouch. One stroke = one undo step; PE.pix.gc frees unused patches.
  * Drawing: the patch is laid over the source picture before Adjust / Looks, masks and layer opacity,
  *   through the L.drawBg / L.bgMasked / L.drawLayer hooks — so preview, Save, Print, Send, .ora and the
- *   magic wand all see it. Photo Editor v2 never loads this file (no engine hooks there).
+ *   magic wand all see it. Hub Photo Editor never loads this file (no engine hooks there).
  * .hps: retouch/<layer id>.png and retouch/background.png (RGBA). Older files have none; version stays 1.
  */
 (function (PE) {

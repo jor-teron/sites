@@ -1,6 +1,6 @@
 /*
- * Hub Photo Studio (HPS3) — ps_config.js. Loaded right AFTER ../photo-editor-v2/pe_config.js:
- * Photo Studio starts from Photo Editor v2's settings (limits, preview, crop, adjust, resize, keys)
+ * Hub Photo Studio (HPS3) — ps_config.js. Loaded right AFTER ../hub-photo-editor/pe_config.js:
+ * Photo Studio starts from Hub Photo Editor's settings (limits, preview, crop, adjust, resize, keys)
  * and only overrides what makes it its own app. Change shared tunables in pe_config.js; change
  * Studio-only ones here.
  */
@@ -23,7 +23,7 @@
   // Bigger photos are reduced once on open (with a message); Resize and image layers keep to the same cap.
   C.limits = Object.assign({}, C.limits, { maxPixelsTouch: 12000000, maxPixelsDesktop: 12000000 });
 
-  // User settings from Photo Studio's own save key (ps_save.js), never Photo Editor v2's.
+  // User settings from Photo Studio's own save key (ps_save.js), never Hub Photo Editor's.
   const P = window.PSSave ? PSSave.settings() : null;
   if (P) { C.save.defaultFormat = P.format; C.save.jpegQuality = P.quality; }
 

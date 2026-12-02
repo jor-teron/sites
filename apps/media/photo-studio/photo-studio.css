@@ -1,5 +1,5 @@
 /*
- * Hub Photo Studio HPS2 — Stopwatch style, dark default. Loaded AFTER ../photo-editor-v2/photo-editor-v2.css
+ * Hub Photo Studio HPS2 — Stopwatch style, dark default. Loaded AFTER ../hub-photo-editor/hub-photo-editor.css
  * (the shared layout: photo, dock and toolbar; toolbar at the bottom in portrait, on the RIGHT in landscape).
  * This file only adds Studio's own parts (logo, Settings + About sheet, message box, tool slot,
  * HPS2: Layers panel, text dialog, confirm / prompt)
@@ -9,7 +9,7 @@
 .ps-slot { display: contents; }
 .ps-slot:empty { display: none; }
 
-/* Settings + About sheet (reuses .dlg-wrap / .dlg from Photo Editor v2) */
+/* Settings + About sheet (reuses .dlg-wrap / .dlg from Hub Photo Editor) */
 .dlg.ps-set { max-width: 440px; gap: 12px; }
 .ps-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .ps-head .btn { padding: 6px 16px; }

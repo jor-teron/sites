@@ -1,5 +1,5 @@
 /*
- * Photo Editor v2 — pe_view.js
+ * Hub Photo Editor — pe_view.js
  * Screen rendering: fit-to-screen, zoom and pan, and the preview copy.
  * Pipeline: photo --(crop + orientation, downscaled to screen size)--> base
  *           base  --(adjustments, pe_adjust.js)-->                     shown
@@ -16,14 +16,14 @@
   let rebuildTimer = 0, resizeTimer = 0, rafId = 0, sharpTimer = 0, sharpData = null;
   V.baseScale = 0;
 
-  // HPS2 hooks (backward compatible; Photo Editor v2 never replaces them):
+  // HPS2 hooks (backward compatible; Hub Photo Editor never replaces them):
   //  V.drawPhoto(ctx, photo, crop, m, outW, outH, scale, scaleY) draws the photo for the preview (here)
   //  and for Save (pe_io.js). Default = exactly the old drawOriented call. Hub Photo Studio wraps it
   //  to draw its layers on top in photo space, so crop / rotate / resize carry the layers along.
   //  V.rebuild() rebuilds the preview now (Studio calls it while a layer is dragged).
   V.drawPhoto = (x, P, cr, m, w, h, a, b) => T.drawOriented(x, P.bitmap, cr.x, cr.y, cr.w, cr.h, m, w, h, a, b);
   V.rebuild = () => buildBase();
-  // HPS3 hook (backward compatible; Photo Editor v2 never sets it, so nothing changes there):
+  // HPS3 hook (backward compatible; Hub Photo Editor never sets it, so nothing changes there):
   //  V.adjustMask(ctx, outW, outH, offY) — when set, draws an alpha mask for the output (or for the strip
   //  of it starting at row offY) into ctx and returns true; Adjust / Looks / Sharpen then apply only where
   //  the mask is opaque (Hub Photo Studio selections). Returns false = apply everywhere, as before.

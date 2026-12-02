@@ -6,7 +6,7 @@ Same size, padding, outline and shadow as IC1 / IC2
 (ic1_plain_icons.py, ic2_plain_icons.py): the shared dark
 #1c1f24 is a thin outline and a soft shadow.
 
-Photo Editor v2: one landscape, plus the two white crop corners.
+Hub Photo Editor: one landscape, plus the two white crop corners.
 Photo Studio: three stacked cards, a landscape on the front, a sparkle.
 Camera: body, lens, red dot.
 Gallery: four photo thumbnails.
@@ -14,7 +14,7 @@ GIF Maker: film strip, sprockets, GIF letters.
 Image Converter: framed landscape and the two convert arrows.
 
 Symbol colours are the ones already on each glyph. The coloured
-tile is not drawn. Photo Editor v2 and Photo Studio stay different
+tile is not drawn. Hub Photo Editor and Photo Studio stay different
 marks (crop corners versus a stack and a sparkle).
 
 Run from the repo root. Overwrites the live icon PNGs only
@@ -409,7 +409,8 @@ def check(im, name):
 
 def main():
     icons = {
-        "apps/media/photo-editor-v2/photo-editor-v2_icon.png": photo_editor(),
+        # (before PE-R2) "apps/media/photo-editor-v2/photo-editor-v2_icon.png": photo_editor(),
+        "apps/media/hub-photo-editor/hub-photo-editor_icon.png": photo_editor(),
         "apps/media/photo-studio/photo-studio_icon.png": photo_studio(),
         "apps/media/camera/camera_icon.png": camera(),
         "apps/media/gallery/gallery_icon.png": gallery(),

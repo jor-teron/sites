@@ -1,5 +1,5 @@
 /*
- * Photo Editor v2 — pe_resize.js (PE5)
+ * Hub Photo Editor — pe_resize.js (PE5)
  * Resize the photo both ways (smaller and larger) from an in-app dialog: width / height in
  * pixels or percent, lock-aspect toggle, presets, current and new size, and a cap of
  * 4x the cropped photo or 8000 px on the longest side (whichever is smaller; also the

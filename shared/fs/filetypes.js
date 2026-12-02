@@ -13,7 +13,8 @@
  *   spreadsheet apps/office/spreadsheet/ .hos (Hub Office Spreadsheet); gets the file (FsRef hash)
  *   tables   apps/office/tables/ .hot (Hub Office Tables); gets the file (FsRef hash)
  *   textview Files' own text view (no url)
- *   photo-editor / photo-editor-v2 / paint   file: false = "open app" only — they have no way to
+ *   photo-editor / hub-photo-editor / paint   file: false = "open app" only — they have no way to
+ *   (before PE-R2) photo-editor / photo-editor-v2 / paint
  *            take a file from outside yet, so Files only opens the app (pick the file in it)
  * Other files keep the old behaviour (Download), so there is no app for them here.
  *
@@ -43,12 +44,14 @@
     /* HOT1: double-click a .hot file opens Tables. Hub id stays tables. */
     tables: { name: 'Tables', icon: '\uD83D\uDDC2\uFE0F', url: 'apps/office/tables/', file: true },
     textview: { name: 'Text view', icon: '\uD83D\uDCC4', url: '', file: true },
-    'photo-editor-v2': { name: 'Photo Editor v2', icon: '\uD83C\uDFA8', url: 'apps/media/photo-editor-v2/', file: false },
+    // (before PE-R2) 'photo-editor-v2': { name: 'Photo Editor v2', icon: '\uD83C\uDFA8', url: 'apps/media/photo-editor-v2/', file: false },
+    'hub-photo-editor': { name: 'Hub Photo Editor', icon: '\uD83C\uDFA8', url: 'apps/media/hub-photo-editor/', file: false },
     'photo-editor': { name: 'Photo Editor', icon: '\uD83C\uDFA8', url: 'apps/media/photo-editor/', file: false },
     paint: { name: 'Paint', icon: '\uD83D\uDD8C\uFE0F', url: 'apps/media/paint/', file: false }
   };
   const BY_KIND = {
-    image: ['viewer', 'photo-editor-v2', 'photo-editor', 'paint'],
+    // (before PE-R2) image: ['viewer', 'photo-editor-v2', 'photo-editor', 'paint'],
+    image: ['viewer', 'hub-photo-editor', 'photo-editor', 'paint'],
     video: ['viewer'],
     text: ['notely', 'textview']
   };

@@ -1,10 +1,10 @@
-# Photo Editor v2
+# Hub Photo Editor
 
 ## 1. What it is
 A phone-first photo editor: rotate, flip, crop, resize (smaller or larger), and adjust brightness, contrast, saturation, warmth and sharpen, with a few looks (B&W, Sepia, Vivid). Current release: **PE5**. Edits never change the original pixels until you save, and the saved photo is full size. Works offline.
 
 ## 2. Files
-- `photo-editor-v2.html` / `photo-editor-v2.css`: toolbar, panels, save menu, layout
+- `hub-photo-editor.html` / `hub-photo-editor.css`: toolbar, panels, save menu, layout
 - `pe_config.js`: all settings (size limits, zoom, crop ratios, sliders, presets, save, keys)
 - `pe_state.js`: the open photo, edit settings, undo / redo
 - `pe_transform.js`: rotate and flip (90° steps, lossless), shared geometry
@@ -15,8 +15,8 @@ A phone-first photo editor: rotate, flip, crop, resize (smaller or larger), and 
 - `pe_input.js`: touch / mouse gestures and keyboard
 - `pe_io.js`: open (picker, drag-and-drop, paste) and save
 - `pe_ui.js`: toolbar, panels, save menu, toast, zoom pill, start-up
-- `photo-editor-v2_icon.png`: hub icon
-- `index.html`: opens `photo-editor-v2.html`
+- `hub-photo-editor_icon.png`: hub icon
+- `index.html`: opens `hub-photo-editor.html`
 
 ## 3. Behaviour rules
 - **Open:** "Open photo" button, the toolbar Open button, drag a photo onto the page, or paste one. The camera's own rotation (EXIF) is respected.
@@ -95,6 +95,7 @@ Toasts:
 ## 11. Change log
 - 2026-10-04 02:14 IST: new app (commit 4d2a684).
 - 2026-10-29 IST: PE5, Sharpen slider and Resize dialog (smaller and larger).
+- 2026-12-02 IST: PE-R1 display name "Hub Photo Editor". PE-R2: folder, files and id renamed to hub-photo-editor (old path keeps a redirect). PE-R3: Photo Studio now loads the engine from the new folder.
 
 ## 12. Related apps
 - Photo Editor: the older version, left unchanged.

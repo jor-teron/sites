@@ -1,5 +1,5 @@
 /*
- * Photo Editor v2 — pe_input.js
+ * Hub Photo Editor — pe_input.js
  * Pointer events on the photo (finger, pen, mouse): drag to pan, two-finger pinch to
  * zoom + pan, double-tap / double-click to zoom, mouse wheel to zoom, crop-box dragging.
  * Keyboard: Ctrl+Z, Ctrl+Y / Ctrl+Shift+Z, Ctrl+S, Ctrl+O, R / Shift+R, C, H, V, A, E (resize),

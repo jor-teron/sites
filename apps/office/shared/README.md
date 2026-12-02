@@ -86,7 +86,7 @@ The remaining rows below are still byte-for-byte copies outside Office (or a tem
 | 377116 | `apps/office/ocr/vendor/pdf.min.js`, `shared/vendor/pdfjs/pdf.min.js` |
 | 364463 | `apps/office/shared/vendor/jspdf.umd.min.js`, `apps/office/writer/vendor/jspdf.umd.min.js` (kept for Invoice Maker; Writer itself loads the shared copy). (before HO16) also `apps/office/sketchbook/vendor/jspdf.umd.min.js` |
 <!-- (before MV2) sketchbook copy was `apps/lab/sketchbook/vendor/jspdf.umd.min.js` -->
-| 257127 | `apps/office/shared/vendor/jsQR.js`, `apps/connectivity/filedrop/vendor/jsQR.js`, `apps/connectivity/pooh-chat/vendor/jsQR.js`, `apps/media/photo-editor-v2/vendor/jsQR.js`, `hub/controller/vendor/jsQR.js`, `phone/vendor/jsQR.js`. (before HO16) also `apps/office/paper-scan/vendor/jsQR.js`, `apps/office/print/vendor/jsQR.js` |
+| 257127 | `apps/office/shared/vendor/jsQR.js`, `apps/connectivity/filedrop/vendor/jsQR.js`, `apps/connectivity/pooh-chat/vendor/jsQR.js`, `apps/media/hub-photo-editor/vendor/jsQR.js`, `hub/controller/vendor/jsQR.js`, `phone/vendor/jsQR.js`. (before HO16) also `apps/office/paper-scan/vendor/jsQR.js`, `apps/office/print/vendor/jsQR.js` |
 | 97630 | `apps/office/ocr/vendor/jszip.min.js`, `apps/connectivity/filedrop/vendor/jszip.min.js`, `shared/vendor/jszip.min.js` |
 | 92865 | `apps/office/print/vendor/peerjs.min.js`, `shared/vendor/peerjs.min.js` |
 | 56694 | `apps/office/shared/vendor/qrcode.js`, `apps/connectivity/filedrop/vendor/qrcode.js`, `shared/vendor/qrcode.js`. (before HO16) also `apps/office/print/vendor/qrcode.js`, `apps/office/ocr/vendor/qrcode.js` |

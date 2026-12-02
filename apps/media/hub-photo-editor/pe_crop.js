@@ -1,5 +1,5 @@
 /*
- * Photo Editor v2 — pe_crop.js
+ * Hub Photo Editor — pe_crop.js
  * Crop mode: the whole (oriented) photo is shown with a crop box on top. Drag the
  * corners/edges (large touch handles) or the inside to move. Outside is dimmed.
  * Ratios: Free, Original, 1:1, 4:3, 16:9 (tap a ratio again to turn it portrait, e.g. 3:4).

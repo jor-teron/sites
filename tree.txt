@@ -1114,7 +1114,12 @@
 │   │   │   ├── photo-editor.html
 │   │   │   ├── photo-editor_icon.png
 │   │   │   └── photo-editor.js
-│   │   ├── photo-editor-v2
+│   │   ├── hub-photo-editor
+│   │   │   ├── hub-photo-editor.css
+│   │   │   ├── hub-photo-editor.html
+│   │   │   ├── hub-photo-editor_icon.png
+│   │   │   ├── hub-photo-editor_icon_before_IC3.png
+│   │   │   ├── hub-photo-editor_readme.md
 │   │   │   ├── index.html
 │   │   │   ├── pe_adjust.js
 │   │   │   ├── pe_config.js
@@ -1122,18 +1127,18 @@
 │   │   │   ├── pe_input.js
 │   │   │   ├── pe_io.js
 │   │   │   ├── pe_print.js
+│   │   │   ├── pe_resize.js
 │   │   │   ├── pe_send.js
 │   │   │   ├── pe_state.js
 │   │   │   ├── pe_transform.js
 │   │   │   ├── pe_ui.js
 │   │   │   ├── pe_view.js
-│   │   │   ├── photo-editor-v2.css
-│   │   │   ├── photo-editor-v2.html
-│   │   │   ├── photo-editor-v2_icon.png
-│   │   │   ├── photo-editor-v2_readme.md
 │   │   │   └── vendor
 │   │   │       ├── jsQR.js
 │   │   │       └── jsQR.LICENSE
+│   │   ├── photo-editor-v2
+│   │   │   ├── index.html
+│   │   │   └── photo-editor-v2.html
 │   │   ├── sound-recorder
 │   │   │   ├── index.html
 │   │   │   ├── sound-recorder_app.js
