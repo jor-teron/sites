@@ -1,5 +1,5 @@
 /*
- * Photo Editor v2 — pe_io.js
+ * Hub Photo Editor — pe_io.js
  * Open (file picker, drag & drop, paste) and Save (full-size JPEG or PNG).
  * A photo is only downscaled when it is above the configured canvas limit.
  */
@@ -101,7 +101,8 @@
     } catch (err) {
       PE.ui.busy(false);
       toast('Could not open that image');
-      console.warn('[photo-editor-v2] open failed', err);
+      // (before PE-R2) console.warn('[photo-editor-v2] open failed', err);
+      console.warn('[hub-photo-editor] open failed', err);
     } finally { busy = false; }
   };
 
@@ -126,7 +127,7 @@
     const W4 = W * 4;
     for (let y = 0; y < H; y += rows) {
       const hh = Math.min(rows, H - y);
-      const orig = mask ? x.getImageData(0, y, W, hh) : null;   // HPS3: untouched strip (null for Photo Editor v2)
+      const orig = mask ? x.getImageData(0, y, W, hh) : null;   // HPS3: untouched strip (null for Hub Photo Editor)
       if (!amount) {
         const id = x.getImageData(0, y, W, hh);
         PE.adjust.process(id.data, lut);
@@ -209,7 +210,8 @@
     } catch (err) {
       PE.ui.busy(false);
       toast('Save failed (photo too large for this device?)', 3200);
-      console.warn('[photo-editor-v2] save failed', err);
+      // (before PE-R2) console.warn('[photo-editor-v2] save failed', err);
+      console.warn('[hub-photo-editor] save failed', err);
     } finally {
       if (c) { c.width = 0; c.height = 0; }
       busy = false;

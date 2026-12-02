@@ -1,5 +1,5 @@
 /*
- * Photo Editor v2 — pe_config.js
+ * Hub Photo Editor — pe_config.js
  * Every tunable setting lives here. All pe_*.js files share the single global
  * namespace window.PE (plain <script> tags, no modules, works from file://).
  */

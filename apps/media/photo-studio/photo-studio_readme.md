@@ -25,12 +25,12 @@ Open `photo-studio.html` (or the folder; `index.html` redirects). Works from `fi
   Ctrl+S format Auto / JPEG / PNG, JPEG quality Smaller 80 / High 92 / Best 98. Keyboard list, About.
 
 ## How the reuse works
-Photo Studio does **not** copy Photo Editor v2's engine. `photo-studio.html` loads these files in
-place from `../photo-editor-v2/`, so a fix there fixes both apps:
+Photo Studio does **not** copy Hub Photo Editor's engine. `photo-studio.html` loads these files in
+place from `../hub-photo-editor/`, so a fix there fixes both apps:
 
-| Loaded from `../photo-editor-v2/` | Job |
+| Loaded from `../hub-photo-editor/` | Job |
 |---|---|
-| `photo-editor-v2.css` | layout, toolbar, dock, dialogs (Studio adds `photo-studio.css` on top) |
+| `hub-photo-editor.css` | layout, toolbar, dock, dialogs (Studio adds `photo-studio.css` on top) |
 | `pe_config.js` | shared tunables (limits, preview, crop, adjust, resize, keys) |
 | `pe_state.js`, `pe_transform.js`, `pe_adjust.js`, `pe_view.js`, `pe_crop.js` | edits, history, geometry, colour + sharpen, preview, crop |
 | `pe_io.js`, `pe_resize.js`, `pe_input.js`, `pe_print.js`, `pe_send.js`, `pe_ui.js` | open / save, resize, gestures + keys, print, send, toolbar + boot |
@@ -56,13 +56,13 @@ Studio's own files:
 | `ps_close.js` | HPS6: Close project `PE.closeProject` (Ctrl+W / Alt+W in `ps_keys.js`, Save menu item): in-app Save / Don't save / Cancel when there are unsaved changes, then back to the start card |
 | `ps_tip.js` | HPS6: own hover tips (one delegated listener, `title` → `data-tip`), delay Off / 100 / 500 / 1000 ms in Settings (`tip`), mouse only, theme-aware |
 
-Photo Editor v2 stores nothing in localStorage of its own, and Studio writes only
+Hub Photo Editor stores nothing in localStorage of its own, and Studio writes only
 `photo-studio-*` keys (plus the shared `shared-link-*` keys written by `shared/link` for Send),
 so the two never clash.
 
-HPS1 added two small backward-compatible hooks to `../photo-editor-v2/pe_send.js`:
-`PE.config.appId` (Hub link "ready" id, default `'photo-editor-v2'`) and `PE.ui.notify` (used
-instead of `alert()` when present). Photo Editor v2 sets neither, so it behaves exactly as before.
+HPS1 added two small backward-compatible hooks to `../hub-photo-editor/pe_send.js`:
+`PE.config.appId` (Hub link "ready" id, default `'hub-photo-editor'`) and `PE.ui.notify` (used
+instead of `alert()` when present). Hub Photo Editor sets neither, so it behaves exactly as before.
 Studio loads `pe_send.js` (plain link, no version tag).
 
 HPS2 added two more, both backward compatible:
@@ -79,9 +79,9 @@ HPS3 added one more, backward compatible:
 - `ps_layers.js` (Studio's own) gained `L.drawBg`, `L.bgMasked`, `L.engineDraw`, `L.mapping`, `L.toLocal`,
   `L.boxH` so `ps_mask.js` can wrap drawing.
 
-Photo Editor v2 never replaces `drawPhoto` and never sets `adjustMask`, so it draws exactly as before (PE5 test 46/46).
+Hub Photo Editor never replaces `drawPhoto` and never sets `adjustMask`, so it draws exactly as before (PE5 test 46/46).
 Studio loads `pe_view.js` / `pe_io.js` and every other engine file straight from the
-Photo Editor v2 copy.
+Hub Photo Editor copy.
 
 ## Title bar buttons (HPS5.1)
 
@@ -96,7 +96,7 @@ Photo Editor v2 copy.
   picture as an **image layer** (Layers panel opens) instead of replacing the page.
 - Transparent pages show a checkerboard on screen only; Auto save is PNG and keeps transparency.
 - Print of a blank page uses the true paper size with no margin (`PE.printBlob(blob, 'image', { page })`
-  in Photo Editor v2's pe_print.js, backwards compatible: PE2 still prints with a 10 mm margin).
+  in Hub Photo Editor's pe_print.js, backwards compatible: the editor still prints with a 10 mm margin).
 - Last choice kept in `photo-studio-state-v1` → `blank: { paper, orient, bg, cw, ch }`.
 - Limit: a blank page saved as .hps reopens as a normal photo (picture → replaces, normal print).
 
@@ -251,7 +251,7 @@ HPS4: J healing, Shift+J red-eye, S clone stamp (Alt+click = source), U blur, Sh
 again closes; [ ] size; Esc closes when nothing is selected).
 
 ## Light on old laptops
-Same engine as Photo Editor v2: the preview is a screen-sized copy (≤ 2.5 MP), sliders only rebuild
+Same engine as Hub Photo Editor: the preview is a screen-sized copy (≤ 2.5 MP), sliders only rebuild
 that copy, the full photo is rendered once at save in 512-row strips.
 HPS2 keeps layers light: at most **10 layers** (background included) and **about 12 MP** for the
 photo, Resize and each image layer (an image layer is also never decoded bigger than the canvas);
@@ -288,14 +288,14 @@ the engine draws exactly as before. On a 4 GB Celeron keep enlargements to about
 - Not yet tried on a real phone or laptop (headless Chrome only).
 
 ## Limits (HPS1, still true)
-- Same limits as Photo Editor v2 PE5 (sharpen preview looks a bit stronger than the saved photo at
+- Same limits as Hub Photo Editor PE5 (sharpen preview looks a bit stronger than the saved photo at
   fit; enlarging is interpolation only; very large saves may fail on 4 GB machines).
 - Single-screen editor, so no screen dots / swipes; Settings is a sheet.
-- The Send device chooser is Photo Editor v2's (dark-styled) chooser in both themes.
+- The Send device chooser is Hub Photo Editor's (dark-styled) chooser in both themes.
 - Not yet tried on a real phone or laptop.
 
 ## HPS5.2
-Ctrl+S saves the project (.hps), Ctrl+Shift+S exports PNG, Ctrl+P prints (ps_keys.js). Photo Editor v2 keeps Ctrl+S = export.
+Ctrl+S saves the project (.hps), Ctrl+Shift+S exports PNG, Ctrl+P prints (ps_keys.js). Hub Photo Editor keeps Ctrl+S = export.
 
 HPS5.3: title bar / floating row order Save, Export, Print with icon + label (row at top left, icons only on <=480px). Ctrl+E exports PNG (Ctrl+Shift+S still works).
 
@@ -303,3 +303,6 @@ HPS6.1: Eraser (E) toolbar button: erases to transparent (checkerboard, see-thro
 
 ## Legacy
 IC3: icon redrawn plain without tile; old icon kept as *_icon_before_IC3.png
+
+## PE-R3 (2026-12-02 IST)
+Engine files are now loaded from `../hub-photo-editor/` (PE-R2 renamed Photo Editor v2 to Hub Photo Editor). Paths, comments and the `PE.config.appId` default note were updated.

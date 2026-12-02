@@ -1,5 +1,5 @@
 /*
- * Photo Editor v2 — pe_ui.js
+ * Hub Photo Editor — pe_ui.js
  * Slim toolbar (bottom in portrait, right side in landscape), the crop / adjust
  * panels (in a dock next to the toolbar, so the photo refits instead of being
  * covered), the save menu, toast, zoom pill, empty screen — and the start-up.

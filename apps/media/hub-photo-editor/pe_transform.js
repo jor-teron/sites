@@ -1,5 +1,5 @@
 /*
- * Photo Editor v2 — pe_transform.js
+ * Hub Photo Editor — pe_transform.js
  * Rotate left/right and flip horizontal/vertical, done as a 2x2 orientation matrix
  * (only 90-degree steps, so it is lossless). "display = m · photo".
  * Also the geometry helpers shared by view, crop and save.

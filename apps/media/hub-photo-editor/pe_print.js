@@ -1,5 +1,5 @@
 /*
- * Photo Editor v2 — print (pe_print.js). "Print 🖨" in the Save menu: renders the CURRENT
+ * Hub Photo Editor — print (pe_print.js). "Print 🖨" in the Save menu: renders the CURRENT
  * edits full-size (same path as Save, via PE.io.save(fmt, onBlob)) and hands that image
  * alone to the browser's own print dialog.
  */

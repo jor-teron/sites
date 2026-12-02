@@ -1,5 +1,5 @@
 /*
- * Photo Editor v2 — pe_state.js
+ * Hub Photo Editor — pe_state.js
  * The open photo, its non-destructive edit settings and the undo/redo history.
  * The photo pixels are never changed: every edit is a setting (orientation matrix,
  * crop rectangle in original-photo pixels, adjustment values, preset) and the
