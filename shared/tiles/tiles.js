@@ -75,6 +75,13 @@
     let list = [];
     try { list = JSON.parse(localStorage.getItem(FAV_KEY) || '[]'); } catch (_) { list = []; }
     if (!Array.isArray(list)) return [];
+    // H184: same rewrite as favorites.js when the alias map is in this window or the Hub parent
+    const A = window.HubAliases || (function () { try { return window.parent !== window && window.parent.HubAliases; } catch (_) { return null; } }());
+    if (A && typeof A.list === 'function') {
+      const next = A.list(list);
+      try { if (JSON.stringify(list) !== JSON.stringify(next)) localStorage.setItem(FAV_KEY, JSON.stringify(next)); } catch (_) { /* blocked */ }
+      list = next;
+    }
     const have = new Set(csvList.map((a) => new URL(a.path, location.href).href));
     return list.filter((f) => f && f.name && f.path).map((f) => ({
       name: String(f.name), path: new URL(f.path, ROOT).href, icon: f.icon ? new URL(f.icon, ROOT).href : '',

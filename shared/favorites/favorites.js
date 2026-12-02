@@ -25,12 +25,23 @@
     let abs;
     try { abs = new URL(u, ROOT).href.replace(/[?#].*$/, ''); } catch (_) { return ''; }
     if (abs.indexOf(ROOT) !== 0) return '';
-    return abs.slice(ROOT.length).replace(/index\.html$/, '');
+    let p = abs.slice(ROOT.length).replace(/index\.html$/, '');
+    const A = window.HubAliases;
+    if (A && typeof A.path === 'function') p = A.path(p);   // H184: old folder → current
+    return p;
+  }
+  function aliasList(list) {
+    const A = window.HubAliases;
+    if (!A || typeof A.list !== 'function') return list;
+    const next = A.list(list);
+    try { if (JSON.stringify(list) !== JSON.stringify(next)) localStorage.setItem(KEY, JSON.stringify(next)); } catch (_) { /* blocked */ }
+    return next;
   }
   function read() {
     try {
       const v = JSON.parse(localStorage.getItem(KEY) || '[]');
-      return Array.isArray(v) ? v.filter((a) => a && typeof a.name === 'string' && typeof a.path === 'string') : [];
+      const list = Array.isArray(v) ? v.filter((a) => a && typeof a.name === 'string' && typeof a.path === 'string') : [];
+      return aliasList(list);   // H184: old paths (photo-editor-v2) → current, duplicates dropped
     } catch (_) { return []; }
   }
   function write(list) {

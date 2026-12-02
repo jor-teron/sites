@@ -742,6 +742,14 @@
     restoreSession(resolve) {
       let data = null;
       try { data = JSON.parse(localStorage.getItem(SKEY) || 'null'); } catch (_) { data = null; }
+      // H184: old app keys / urls (photo-editor-v2) → current; rewrite once; drop duplicate windows
+      if (data && window.HubAliases && typeof window.HubAliases.session === 'function') {
+        const next = window.HubAliases.session(data);
+        if (next !== data) {
+          try { if (JSON.stringify(data) !== JSON.stringify(next)) localStorage.setItem(SKEY, JSON.stringify(next)); } catch (_) { /* blocked */ }
+          data = next;
+        }
+      }
       if (!data || !Array.isArray(data.wins) || !data.wins.length) return false;
       restoring = true;
       curWs = Math.max(1, Math.min(wsCount(), +data.ws || 1));
