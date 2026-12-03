@@ -170,7 +170,7 @@
       var cellW = (gridW - gapPx * (cols - 1)) / cols;
       var cellH = (gridH - gapPx * (rows - 1)) / rows;
 
-      var footerMm = state.showSlotFooter ? (cfg.SLOT_FOOTER_MM || 16) : 0;
+      var footerMm = state.showSlotFooter ? (cfg.SLOT_FOOTER_MM || 22) : 0;
       var footerPx = state.showSlotFooter
         ? Math.min(Math.round((footerMm / 25.4) * dpi), Math.round(cellH * 0.45))
         : 0;
@@ -208,7 +208,7 @@
         img.onload = function () {
           drawPhotoOnCanvas(ctx, img, slot.photo, slot.x, slot.y, slot.w, slot.h);
           if (slot.footerH > 0) {
-            drawSlotLabelOnCanvas(ctx, slot.photo.label, slot.x, slot.footerY, slot.w * 0.64, slot.footerH, dpi, state.bgColor);
+            drawSlotLabelOnCanvas(ctx, slot.photo.label, slot.x, slot.footerY, slot.w, Math.round(slot.footerH * 0.38), dpi, state.bgColor);
           }
           loaded++;
           if (loaded === slotPhotosToLoad.length) {

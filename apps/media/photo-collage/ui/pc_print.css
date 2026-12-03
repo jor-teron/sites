@@ -100,10 +100,12 @@
   }
 
   .slot-footer {
-    flex: 0 0 16mm !important;
-    height: 16mm !important;
+    flex: 0 0 22mm !important;
+    height: 22mm !important;
+    grid-template-columns: 1fr !important;
+    grid-template-rows: 8mm 1fr !important;
     padding: 1.5mm 0 0 0 !important;
-    gap: 2mm !important;
+    gap: 1mm !important;
   }
 
   .slot-label-input {
