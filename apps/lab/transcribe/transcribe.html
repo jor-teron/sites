@@ -1,0 +1,67 @@
+<!--
+  Project: Transcribe
+  File: transcribe.html
+  Description: Live 5-second segmented speech-to-text with Raw and Karbi-Assisted views.
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Transcribe — Hub OS Lab</title>
+  <link rel="stylesheet" href="ui/transcribe.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <img src="transcribe_icon.svg" alt="">
+        <span>Transcribe</span>
+      </div>
+
+      <button id="micBtn" class="mic-btn is-on" type="button" aria-pressed="true">
+        <span class="mic-dot"></span>
+        <span id="micLabel">Mic ON</span>
+      </button>
+
+      <select id="langSelect" class="lang-select" aria-label="Speech recognition language">
+        <option value="en-IN" selected>English (India)</option>
+        <option value="as-IN">Assamese (India)</option>
+        <option value="hi-IN">Hindi (India)</option>
+        <option value="en-US">English (US)</option>
+        <option value="en-GB">English (UK)</option>
+      </select>
+
+      <button id="clearBtn" class="clear-btn" type="button">Clear</button>
+    </header>
+
+    <div class="status-strip">
+      <span id="statusText" class="status-text">Initializing Karbi dictionary &amp; microphone...</span>
+      <div class="meter-group" title="Microphone input level">
+        <span>Mic</span>
+        <div class="meter-track"><div id="levelFill" class="meter-fill"></div></div>
+      </div>
+      <div class="meter-group" title="5-second segment timer">
+        <span id="segmentCountdown">5s</span>
+        <div class="meter-track"><div id="segmentFill" class="meter-fill is-segment"></div></div>
+      </div>
+    </div>
+
+    <main id="feed" class="feed">
+      <div id="emptyState" class="empty-state">
+        Microphone starts automatically.<br>
+        Every 5 seconds appears as a card with <strong>Raw</strong> on top and <strong>Karbi-Assisted</strong> below.
+      </div>
+    </main>
+
+    <footer class="interim-bar">
+      <span class="row-label">Live Interim</span>
+      <div id="interimText" class="interim-text">Listening for speech...</div>
+    </footer>
+  </div>
+
+  <script src="core/karbi-matcher.js"></script>
+  <script src="core/speech-engine.js"></script>
+  <script src="ui/transcribe-ui.js"></script>
+</body>
+</html>

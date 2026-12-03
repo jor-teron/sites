@@ -26,6 +26,7 @@ P2P Chat,           ../connectivity/p2pchat.html, , , Connect, Simple peer-to-pe
 Phone,              ../media/phone/,              , , Connect, Android-style shortcut page that opens phone apps and settings
 
 Cooking Timer,      cooking-timer/,               , , New, Kitchen timers for cooking: set - start and get an alarm
+Transcribe,         transcribe/,                  transcribe/transcribe_icon.svg, , New, Live 5-second speech-to-text with Raw and Karbi-assisted output
 # (before MV3) Ingredient Swaps,   ingredient-substitutions/,    , , New, Find substitutes for common cooking ingredients
 # (before MV3) Knife Skills,       knife-skills/,                , , New, Kitchen knife skills 101: basic cuts and safety tips
 # (before MV3) Nutrition Calculator, nutrition-calculator/,      , , New, Work out calories and nutrients for your meals
