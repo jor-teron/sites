@@ -1,5 +1,6 @@
 /*
- * Web Speech API engine with auto-start mic, 5-second segmenting, and audio meter.
+ * Web Speech API engine with auto-start mic, 5-second segmenting, and event-driven activity meter.
+ * Avoids opening a parallel getUserMedia stream so SpeechRecognition never loses mic hardware access.
  */
 (function (root) {
   'use strict';
@@ -32,11 +33,6 @@
       this.segmentStart = Date.now();
       this.windowFinalBuffer = '';
       this.latestInterim = '';
-
-      this.audioCtx = null;
-      this.analyser = null;
-      this.micStream = null;
-      this.levelRaf = null;
     }
 
     static isSupported() {
@@ -53,8 +49,12 @@
       }
     }
 
-    async start() {
+    start() {
       if (this.active) return;
+      if (typeof window !== 'undefined' && window.isSecureContext === false) {
+        this.onStatus('blocked', 'Microphone requires HTTPS or localhost.');
+        return;
+      }
       if (!SpeechEngine.isSupported()) {
         this.onStatus('unsupported', 'Web Speech API not supported in this browser (use Chrome/Edge).');
         return;
@@ -65,8 +65,8 @@
       this.latestInterim = '';
       this.segmentStart = Date.now();
       this.onStatus('starting', 'Starting microphone...');
+      this.onLevel(0.15);
 
-      await this.startAudioMeter();
       this.startRecognition();
       this.startSegmentTimers();
     }
@@ -78,7 +78,6 @@
       this.flushSegment();
       this.stopSegmentTimers();
       this.stopRecognition();
-      this.stopAudioMeter();
       this.onInterim('');
       this.onProgress(0, SEGMENT_MS / 1000);
       this.onLevel(0);
@@ -97,11 +96,39 @@
       rec.onstart = () => {
         if (this.active) {
           this.onStatus('listening', 'Listening (5s segments)');
+          this.onLevel(0.25);
         }
+      };
+
+      rec.onaudiostart = () => {
+        if (this.active) this.onLevel(0.35);
+      };
+
+      rec.onsoundstart = () => {
+        if (this.active) this.onLevel(0.65);
+      };
+
+      rec.onspeechstart = () => {
+        if (this.active) {
+          this.onLevel(0.95);
+          this.onStatus('listening', 'Speech detected...');
+        }
+      };
+
+      rec.onspeechend = () => {
+        if (this.active) {
+          this.onLevel(0.35);
+          this.onStatus('listening', 'Listening (5s segments)');
+        }
+      };
+
+      rec.onsoundend = () => {
+        if (this.active) this.onLevel(0.2);
       };
 
       rec.onresult = (event) => {
         if (!this.active) return;
+        this.onLevel(0.85);
         let interim = '';
         for (let i = event.resultIndex; i < event.results.length; i++) {
           const result = event.results[i];
@@ -122,8 +149,19 @@
         if (err === 'not-allowed' || err === 'service-not-allowed') {
           this.active = false;
           this.stopSegmentTimers();
-          this.stopAudioMeter();
+          this.onLevel(0);
           this.onStatus('blocked', 'Microphone permission denied — allow mic access and click Mic ON.');
+          return;
+        }
+        if (err === 'audio-capture') {
+          this.active = false;
+          this.stopSegmentTimers();
+          this.onLevel(0);
+          this.onStatus('error', 'No microphone found or mic is busy in another app.');
+          return;
+        }
+        if (err === 'network') {
+          this.onStatus('error', 'Speech service network error — check internet connection.');
           return;
         }
         if (err === 'no-speech' || err === 'aborted') {
@@ -133,8 +171,11 @@
       };
 
       rec.onend = () => {
+        if (this.latestInterim) {
+          this.windowFinalBuffer = (this.windowFinalBuffer + ' ' + this.latestInterim).trim();
+          this.latestInterim = '';
+        }
         if (this.active) {
-          // Keep recognition alive across natural pauses
           setTimeout(() => {
             if (this.active) {
               this.startRecognition();
@@ -147,7 +188,7 @@
       try {
         rec.start();
       } catch (e) {
-        // Ignore duplicate start errors
+        this.onStatus('error', 'Click Mic ON to start microphone.');
       }
     }
 
@@ -212,52 +253,6 @@
           rawText: text
         });
       }
-    }
-
-    async startAudioMeter() {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
-      try {
-        this.micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-        this.audioCtx = new AudioCtx();
-        const source = this.audioCtx.createMediaStreamSource(this.micStream);
-        this.analyser = this.audioCtx.createAnalyser();
-        this.analyser.fftSize = 256;
-        source.connect(this.analyser);
-
-        const data = new Uint8Array(this.analyser.frequencyBinCount);
-        const update = () => {
-          if (!this.active || !this.analyser) return;
-          this.analyser.getByteFrequencyData(data);
-          let sum = 0;
-          for (let i = 0; i < data.length; i++) sum += data[i];
-          const avg = sum / data.length / 255;
-          this.onLevel(Math.min(1, avg * 2.5));
-          this.levelRaf = requestAnimationFrame(update);
-        };
-        this.levelRaf = requestAnimationFrame(update);
-      } catch (e) {
-        // Meter is optional; SpeechRecognition handles permission errors
-      }
-    }
-
-    stopAudioMeter() {
-      if (this.levelRaf) {
-        cancelAnimationFrame(this.levelRaf);
-        this.levelRaf = null;
-      }
-      if (this.micStream) {
-        this.micStream.getTracks().forEach((t) => t.stop());
-        this.micStream = null;
-      }
-      if (this.audioCtx) {
-        try {
-          this.audioCtx.close();
-        } catch (e) {}
-        this.audioCtx = null;
-      }
-      this.analyser = null;
     }
   }
 
