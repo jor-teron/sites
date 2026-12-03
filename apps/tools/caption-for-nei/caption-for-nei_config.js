@@ -96,8 +96,14 @@ window.CFN_CONFIG = {
   SPEAKER: false,
   /* sendSetup() Input WebSocket model */
   TRANSCRIBE_MODEL: "gemini-3.5-transcribe-live",
-  /* sendSetup() inputAudioTranscription.mode: "SMART" or "VERBATIM" */
-  TRANSCRIBE_MODE: "SMART",
+  /*
+   * sendSetup() inputAudioTranscription.mode.
+   * VERBATIM is word for word with no rewriting, and each input_transcription
+   * is a new segment that gets appended once. SMART was cumulative and rewrote
+   * speech, which caused the duplicate text.
+   */
+  /* (before C-R1) TRANSCRIBE_MODE: "SMART", */
+  TRANSCRIBE_MODE: "VERBATIM",
   /*
    * Auto reconnect (v0.16). When the Live socket closes or errors while Start
    * is on (Stop not pressed), reconnect after RECONNECT_BASE_MS, doubling each
