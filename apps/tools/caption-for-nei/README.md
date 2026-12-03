@@ -176,3 +176,7 @@ TR: My name is Jor. How are you?
 - A live connection lasts ~10 minutes; the app renews it automatically.  
 - Weak Celeron is fine (cloud does the work).  
 - `file://` often blocks the mic — use a local server.
+
+## Changelog
+
+- **C-R1:** raw Verbatim transcript; duplicate text fixed. `TRANSCRIBE_MODE` is now `VERBATIM` (was `SMART`).
