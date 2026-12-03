@@ -1,8 +1,8 @@
 /**
  * Caption for NEI (Caption for North East India) — caption-for-nei_config.js
- * Version: 0.17
+ * Version: 0.18
  * First release: 27 Sep 2026
- * Last edit: 28 Sep 2026
+ * Last edit: 3 Dec 2026
  * Credit: personal project (Karbi Anglong / Assam)
  *
  * Loaded first (before the caption-for-nei_roman*.js files and caption-for-nei_logic.js).
@@ -46,12 +46,12 @@ window.CFN_CONFIG = {
      Single letters (initials such as "J.") never end one either. */
   ABBREVIATIONS: ["mr", "mrs", "ms", "dr", "prof", "sr", "jr", "st", "vs", "e.g", "i.e", "approx", "govt", "dept"],
   /*
-   * Stale partial: an interim (not final) transcript is committed into the
-   * window after SPLIT_SECONDS, or once it has LINE_MAX_WORDS new words.
-   * When the real final (or a longer interim) for it arrives, it replaces /
-   * extends that committed text instead of adding the words again.
+   * Stale partial: an interim transcript is committed into the window after
+   * SPLIT_SECONDS, or once it has LINE_MAX_WORDS new words. A later interim
+   * of the same segment replaces / extends that text (no duplicates). The
+   * server's final does not rewrite the card (C-R3). Tied to WINDOW_SEC.
    */
-  SPLIT_SECONDS: 4.25,
+  SPLIT_SECONDS: 5,
 
   /*
    * Time-windowed blocks. Every line finalised during one window goes into
@@ -59,7 +59,7 @@ window.CFN_CONFIG = {
    * text, no earlier blocks). Empty windows send nothing and draw nothing.
    * v0.15: set here only (no top-bar field; the old cfn_window_sec_v1 key is ignored).
    */
-  WINDOW_SEC: 4.25,
+  WINDOW_SEC: 5,
   /*
    * When WINDOW_SEC is up:
    *   window text ends at a sentence end → close now;
@@ -265,6 +265,10 @@ window.CFN_CONFIG = {
     HOUR_PREFIX: "cfn_hour_",
     /* ABC mode chosen on the top bar: off | local | ai */
     ABC_MODE: "cfn_abc_mode_v1",
+    /* Output / Translation engine target: off | en | hi | as | bn | ne (v0.18).
+       New key, so a first visit still uses DEFAULT_OUTPUT ("off"). Saved
+       choices are remembered; ABC's existing key is not bumped. */
+    OUTPUT: "cfn_output_v1",
     /* Mic gain from the Full page slider (v0.17) */
     MIC_GAIN: "cfn_mic_gain_v1",
   },
