@@ -73,8 +73,14 @@ const CONFIG = {
     ne: ["ne-NP"]
   },
 
-  /* inputAudioTranscription.mode: "SMART" (cleaned up) or "VERBATIM" */
-  TRANSCRIBE_MODE: "SMART",
+  /*
+   * inputAudioTranscription.mode.
+   * VERBATIM is word for word with no rewriting, and each input_transcription
+   * is a new segment that gets appended once. SMART was cumulative and rewrote
+   * speech, so the live interim and the saved card often disagreed.
+   */
+  /* (before TR-R1) TRANSCRIBE_MODE: "SMART", */
+  TRANSCRIBE_MODE: "VERBATIM",
 
   /* Speech biasing terms (vocab.js); [] to send none */
   CUSTOM_VOCABULARY: (typeof VOCAB_TERMS !== "undefined") ? VOCAB_TERMS : [],

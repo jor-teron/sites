@@ -92,7 +92,8 @@ function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   $("btnStart").click();
   await wait(100);
   ok($("status").textContent === "Connected · listening", "Start → connected after setupComplete: " + $("status").textContent);
-  ok(socket && socket.sent[0].setup.inputAudioTranscription.mode === "SMART", "setup sent with SMART");
+  /* (before TR-R1) ok(socket && socket.sent[0].setup.inputAudioTranscription.mode === "SMART", "setup sent with SMART"); */
+  ok(socket && socket.sent[0].setup.inputAudioTranscription.mode === "VERBATIM", "setup sent with VERBATIM");
   ok(socket.sent[0].setup.inputAudioTranscription.languageCodes[0] === "hi-IN", "language hint hi-IN");
   ok(w.document.querySelectorAll("#blocks .block.live").length === 1, "live card shown");
   ok($("btnDownload").disabled, "Download disabled before any text");

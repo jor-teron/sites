@@ -59,7 +59,7 @@ console.log("== B: interim revises an earlier word ==");
   ok(allText(app) === "मेरा नाम जोर है।", "B text clean", allText(app));
 }
 
-console.log("== C: SMART final drops a filler ==");
+console.log("== C: a final replaces the interim ==");
 {
   const app = session();
   feed(app, [["i", "मेरा"], ["i", "मेरा उह"], ["i", "मेरा उह नाम"], ["f", "मेरा नाम।"]]);
@@ -135,7 +135,8 @@ console.log("== I: setup / audio gate ==");
   const app = H.loadApp();
   app.run("ws = new WebSocket('x'); sessionReady = false; running = true; sendSetup();");
   const setup = app.sent[0] && app.sent[0].setup;
-  ok(setup && setup.inputAudioTranscription.mode === "SMART", "mode SMART (uppercase)");
+  /* (before TR-R1) ok(setup && setup.inputAudioTranscription.mode === "SMART", "mode SMART (uppercase)"); */
+  ok(setup && setup.inputAudioTranscription.mode === "VERBATIM", "mode VERBATIM (uppercase)");
   ok(setup && setup.inputAudioTranscription.customVocabulary.indexOf("Diphu") !== -1 &&
      setup.inputAudioTranscription.customVocabulary.indexOf("Teron") !== -1, "customVocabulary from vocab.js");
   app.run("sendPcmChunk(new ArrayBuffer(8))");
