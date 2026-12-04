@@ -1,4 +1,5 @@
-# Hub Office Presentation (Office → Hub Office) — release PN5
+# Hub Office Presentation (Office → Hub Office) — release PN6
+<!-- (before PN6) # Hub Office Presentation (Office → Hub Office) — release PN5 -->
 <!-- (before PN5) # Hub Office Presentation (Office → Hub Office) — release PN4 -->
 <!-- (before PN4) # Hub Office Presentation (Office → Hub Office) — release PN2 -->
 <!-- (before PN2) # Hub Office Presentation (Office → Hub Office) — release PN1 -->
@@ -11,7 +12,7 @@ A basic slide editor. Static, no build step, no libraries, works from `file://`.
 laptop: only the slide being edited is live (contenteditable title and body, plus any free text boxes, shapes and table
 cells), thumbnails are the same slide design scaled down (up to 9 bullets each), saving is debounced (400 ms) and one
 deck is one localStorage record. Pictures (SL3) are kept in IndexedDB, so the deck record stays small. SL5 stores
-formatted text as structured runs (not raw HTML). SL6 adds shapes, tables and arrange. SL7 adds speaker notes, Presenter view, a pen and laser pointer, a black / white blank, and CSS slide transitions. SL8 adds more deck themes (colour + font sets; the app chrome stays System / Light / Dark), a master footer, hidden slides and named sections (still no new libraries). SL9 adds PowerPoint (.pptx) export and best-effort import, and PNG export (this slide, or all slides in a zip). HOP1 renames the app to Presentation and saves decks as `.hop` files (old `.hslides` files still open). SL11 adds File → Save / Save As and Ctrl+S, which write the `.hop` file to the device (Hub Documents, the save picker, or a download on phones) through `../shared/office-native.js`. Export `.hop` and the in-browser deck list stay as they are. PN1 adds best-effort import of LibreOffice / OpenDocument presentations (`.odp`): File → Import .pptx / .odp…, dropping a `.odp` file, or a Hub link ending `.odp`. PN2 adds File → Export .odp…, which writes a 16:9 LibreOffice presentation (slides, text, pictures, simple shapes, tables, notes, a solid background) that LibreOffice and the PN1 importer can open. Saving stays `.hop`. The JSON format is unchanged (`hub-slides` version 6). A tiny store-only zip helper lives in the app; deflated .pptx / .odp imports lazy-load JSZip already vendored in the repo (no CDN, no new dependency). PN4 drops `.hslides` support: only `.hop` is the native format (`.pptx` and `.odp` stay). Old `.hslides` files are the same JSON — rename to `.hop` to open. PN5: Hub Office opens `slides.html`. If `#drive=&file=` names a file and that open or `.pptx` / `.odp` import fails, boot stays on a blank Untitled deck instead of restoring the last localStorage deck. `?new=1` is still Untitled. Cache tags stay `?v=PN4`.
+formatted text as structured runs (not raw HTML). SL6 adds shapes, tables and arrange. SL7 adds speaker notes, Presenter view, a pen and laser pointer, a black / white blank, and CSS slide transitions. SL8 adds more deck themes (colour + font sets; the app chrome stays System / Light / Dark), a master footer, hidden slides and named sections (still no new libraries). SL9 adds PowerPoint (.pptx) export and best-effort import, and PNG export (this slide, or all slides in a zip). HOP1 renames the app to Presentation and saves decks as `.hop` files (old `.hslides` files still open). SL11 adds File → Save / Save As and Ctrl+S, which write the `.hop` file to the device (Hub Documents, the save picker, or a download on phones) through `../shared/office-native.js`. Export `.hop` and the in-browser deck list stay as they are. PN1 adds best-effort import of LibreOffice / OpenDocument presentations (`.odp`): File → Import .pptx / .odp…, dropping a `.odp` file, or a Hub link ending `.odp`. PN2 adds File → Export .odp…, which writes a 16:9 LibreOffice presentation (slides, text, pictures, simple shapes, tables, notes, a solid background) that LibreOffice and the PN1 importer can open. Saving stays `.hop`. The JSON format is unchanged (`hub-slides` version 6). A tiny store-only zip helper lives in the app; deflated .pptx / .odp imports lazy-load JSZip already vendored in the repo (no CDN, no new dependency). PN4 drops `.hslides` support: only `.hop` is the native format (`.pptx` and `.odp` stay). Old `.hslides` files are the same JSON — rename to `.hop` to open. PN5: Hub Office opens `slides.html`. If `#drive=&file=` names a file and that open or `.pptx` / `.odp` import fails, boot stays on a blank Untitled deck instead of restoring the last localStorage deck. `?new=1` is still Untitled. Cache tags stay `?v=PN4`. PN6: File → Close (and Delete deck) end on a “no presentation open” panel. A failed named hash and a window with no last localStorage deck also land there. New while empty makes Untitled without asking. Close flushes the in-browser copy and a bound `.hop` if one exists; it does not create a new `.hop`. Cache tags stay `?v=PN4`.
 
 ## Use
 - **Slide list**: on the left (a strip on top on phones, ≤ 760 px). Numbered thumbnails show the title and bullets.
@@ -53,7 +54,7 @@ formatted text as structured runs (not raw HTML). SL6 adds shapes, tables and ar
   text. Ctrl+B / I / U work while typing. Paste is sanitised (plain text, or a strict allowlist of tags mapped to the
   model); pasting a picture still works as in SL3.
 - **Decks**: the deck name (top left) opens the deck menu: New deck, Open deck… (list of decks on this device),
-  Rename deck…, **Save**, **Save As…**, Import .hop…, Export .hop, Delete deck… (red, in-app confirm). Presentation reopens the last deck.
+  Rename deck…, **Save**, **Save As…**, **Close**, Import .hop…, Export .hop, Delete deck… (red, in-app confirm). Close ends on a centred “No presentation open” panel (New / Open... / Recent Documents `.hop`); it is not Delete. Presentation reopens the last in-browser deck when one exists; otherwise it starts empty.
   Dropping a .hop file on the window imports it too. Opening a `.hop` from Hub Files (`#drive=…&file=…`) loads it and binds Save to that file.
   <!-- (before PN4) Dropping a .hop or .hslides file on the window imports it too. Opening a `.hop` / `.hslides` from Hub Files (`#drive=…&file=…`) loads it and binds Save to that file. -->
   A `.hslides` file no longer opens (an in-app “This is not a Presentation file.” message); rename it to `.hop` to open.
@@ -285,7 +286,7 @@ Plain UTF-8 JSON, so any editor or script can read and write it:
 
 ## Files
 <!-- (before IC6) slides_icon.png was 192 px, on a coloured tile -->
-- `slides.html`, `slides.css`, `index.html` (redirect), `slides_icon.png` (128 px, plain), `slides_readme.md`
+- `slides.html`, `slides.css`, `slides_empty.css` (PN6 empty panel), `index.html` (redirect), `slides_icon.png` (128 px, plain), `slides_readme.md`
 - `slides_text.js` (`SLText`, SL5): the rich-text model (runs + paragraphs, not raw HTML), paste sanitising, `.hslides` v3 helpers. No DOM (safe to test in Node).
 - `slides_draw.js` (`SLDraw`, SL6): shape and table records, SVG paths, table row/column helpers, align / distribute / z-order / snap. No DOM (safe to test in Node).
 - `slides_present.js` (`SLPresent`, SL7): notes / transition / ink cleaning, timer format, BroadcastChannel envelope, presenter URL helpers. No DOM (safe to test in Node).
@@ -298,7 +299,8 @@ Plain UTF-8 JSON, so any editor or script can read and write it:
 - `slides_save.js` (`SLSave`): settings + theme, deck list, decks, debounced auto-save, memory fallback; SL5 migrates plain text on load; SL6 fmt 5; SL7 fmt 6; SL8 fmt 7 and eight deck themes
 - `slides_file.js` (`SLFile`): .hop export / import and checks (writes v6, reads v1–v6). `fileName` / `isDeckName` added in HOP1. PN4: only `.hop` names are accepted (old `.hslides` files no longer open; rename to `.hop`).
   <!-- (before PN4) .hop export / import and checks (writes v6, reads v1–v6; old .hslides files still open). -->
-- `slides_hop.js` (`SlidesHop` / `SLHop`, SL11): native Save / Save As of the `.hop` file through `../shared/office-native.js`. Accepts `.hop` only from a File or a Hub hash. PN5: `hashNamesFile` / `restoreLastOnBoot` so a named hash that fails to open does not restore the last deck. No JSON format bump.
+- `slides_hop.js` (`SlidesHop` / `SLHop`, SL11): native Save / Save As of the `.hop` file through `../shared/office-native.js`. Accepts `.hop` only from a File or a Hub hash. PN5: `hashNamesFile` / `restoreLastOnBoot` so a named hash that fails to open does not restore the last deck. PN6: `skipWrite` while the empty panel is showing. No JSON format bump.
+- `slides_empty.js` (`SLEmpty`, PN6): File → Close / Delete “no presentation open” state (Writer DW18). Pure rules plus the empty panel.
   <!-- (before PN4) Accepts `.hop` and old `.hslides` from a File or a Hub hash. -->
 - `slides_edit.js` (`SLEdit`): the scaled 16:9 slide, contenteditable title / body / text boxes / shape text / table cells, Tab / Shift+Tab, layouts (placeholders),
   picture, text-box, shape and table select / move / resize / crop / arrange, and `SLEdit.html()` + `SLEdit.paint()`, the one static slide renderer used by
@@ -309,7 +311,7 @@ Plain UTF-8 JSON, so any editor or script can read and write it:
 - `slides_print.js` (`SLPrint`, SL4, extended in SL7 / SL8): the print view (#print, one 16:9 page per slide, or A4 notes pages) and print / PDF; SL8 can include or skip hidden slides
 - `slides_hub.js` (`SLHub`, SL4): Hub app-bar bridge (tabs, deck name, File, Settings)
 - `slides_app.js`: top bar, ribbon, Format group + mini toolbar, Arrange group, Design (themes, master, hide, sections), Slide Show (Presenter view, notes, transitions), Quick Access bar wiring, menus, decks, dialogs, settings, keys, Present buttons, layout / theme pickers, picture, text-box, shape and table insert
-  (file / paste / drop), undo / redo, SL9 File export / import .pptx and Export PNG, SL11 Save / Save As / Ctrl+S of the `.hop` file, PN1 import of `.odp`, PN2 export of `.odp`, PN4 drops `.hslides`, PN5 Hub Office hash-open Untitled; `window.Slides` (helpers for tests)
+  (file / paste / drop), undo / redo, SL9 File export / import .pptx and Export PNG, SL11 Save / Save As / Ctrl+S of the `.hop` file, PN1 import of `.odp`, PN2 export of `.odp`, PN4 drops `.hslides`, PN5 Hub Office hash-open Untitled, PN6 File → Close empty panel; `window.Slides` (helpers for tests)
 
 ## Limits (SL1 – SL9)
 - Long text can run past the bottom of the slide; it scrolls

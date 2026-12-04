@@ -7,6 +7,8 @@
          (rename an old .hslides file to .hop to open it).
          PN5: hashNamesFile / restoreLastOnBoot — a named #drive=&file= that
          fails to open stays on Untitled (no last localStorage deck).
+         PN6: skipWrite while the empty panel is showing (set by slides_empty.js);
+         Close never creates a new .hop. A failed named hash lands empty.
          (before PN4) Old .hslides files still open from a File or a Hub hash (#drive=…&file=…).
          Export .hop (SLFile.download) and the in-browser deck list
          (SLSave / localStorage) stay as they are. "Deck" wording is

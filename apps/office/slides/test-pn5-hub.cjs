@@ -68,16 +68,20 @@ test('boot skips last-deck restore when the hash names a file; waits for pptx/od
   assert.ok(app.indexOf('(before PN5) if (isNew)') !== -1);
   assert.ok(app.indexOf('return openImportFromHash();') !== -1);
   assert.ok(app.indexOf('if (ok) return true;') !== -1);
-  assert.ok(/var VERSION = 'PN5'/.test(app));
+  /* (before PN6) assert.ok(/var VERSION = 'PN5'/.test(app)); */
+  assert.ok(/var VERSION = 'PN6'/.test(app));
+  assert.ok(app.indexOf("/* (before PN6) var VERSION = 'PN5'; */") !== -1);
   assert.ok(app.indexOf("/* (before PN5) var VERSION = 'PN4'; */") !== -1);
 });
 
-test('title and About are PN5; script cache tags stay PN4', () => {
+test('title and About are PN6; script cache tags stay PN4', () => {
   const html = fs.readFileSync(path.join(dir, 'slides.html'), 'utf8');
   const live = html.replace(/<!--[\s\S]*?-->/g, '');
-  assert.ok(live.indexOf('<title>Presentation PN5</title>') !== -1);
+  /* (before PN6) assert.ok(live.indexOf('<title>Presentation PN5</title>') !== -1); */
+  assert.ok(live.indexOf('<title>Presentation PN6</title>') !== -1);
+  assert.ok(html.indexOf('<!-- (before PN6) <title>Presentation PN5</title> -->') !== -1);
   assert.ok(html.indexOf('<!-- (before PN5) <title>Presentation PN4</title> -->') !== -1);
-  assert.ok(/<span id="ver">PN5<\/span>/.test(live));
+  assert.ok(/<span id="ver">PN6<\/span>/.test(live));
   assert.ok(live.indexOf('src="slides_app.js?v=PN4"') !== -1);
   assert.ok(live.indexOf('src="slides_hop.js?v=PN4"') !== -1);
   assert.ok(live.indexOf('href="slides.css?v=PN4"') !== -1);

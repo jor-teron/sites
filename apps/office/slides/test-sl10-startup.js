@@ -35,8 +35,11 @@ var htmlLive = live(html);
 /* (before SL11) ok('VERSION is HOP1', /var VERSION = 'HOP1'/.test(appLive)); */
 /* (before PN1) ok('VERSION is SL11', /var VERSION = 'SL11'/.test(appLive)); */
 /* (before PN2) ok('VERSION is PN1', /var VERSION = 'PN1'/.test(appLive)); */
+/* (before PN6) ok('VERSION is PN5', /var VERSION = 'PN5'/.test(appLive)); */
 /* (before PN5) ok('VERSION is PN2', /var VERSION = 'PN2'/.test(appLive)); */
-ok('VERSION is PN5', /var VERSION = 'PN5'/.test(appLive));
+ok('VERSION is PN6', /var VERSION = 'PN6'/.test(appLive));
+ok('old VERSION kept as (before PN6) comment',
+  app.indexOf("/* (before PN6) var VERSION = 'PN5'; */") !== -1);
 ok('old VERSION kept as (before PN5) comment',
   app.indexOf("/* (before PN5) var VERSION = 'PN4'; */") !== -1);
 ok('old VERSION kept as (before PN2) comment',
@@ -50,7 +53,9 @@ ok('HOP1 VERSION comment is still present',
 ok('SL10 VERSION comment is still present',
   app.indexOf("/* (before SL10) var VERSION = 'SL9'; */") !== -1);
 var title = htmlLive.match(/<title>([^<]*)<\/title>/);
-ok('page title is Presentation PN5', title && title[1] === 'Presentation PN5', title && title[1]);
+ok('page title is Presentation PN6', title && title[1] === 'Presentation PN6', title && title[1]);
+ok('old title kept as (before PN6) comment',
+  html.indexOf('<!-- (before PN6) <title>Presentation PN5</title> -->') !== -1);
 ok('old title kept as (before PN5) comment',
   html.indexOf('<!-- (before PN5) <title>Presentation PN4</title> -->') !== -1);
 ok('old title kept as (before PN2) comment',
@@ -63,7 +68,7 @@ ok('HOP1 title comment is still present',
   html.indexOf('<!-- (before HOP1) <title>Slides SL10</title> -->') !== -1);
 ok('SL10 title comment is still present',
   html.indexOf('<!-- (before SL10) <title>Slides SL9</title> -->') !== -1);
-ok('About version is PN5', /<span id="ver">PN5<\/span>/.test(htmlLive));
+ok('About version is PN6', /<span id="ver">PN6<\/span>/.test(htmlLive));
 ok('About mentions the start-up fix', /SL10: the editor starts even when the notes pane/.test(htmlLive));
 
 /* ---------- source order: setNotesOpen after SLEdit.init ---------- */
