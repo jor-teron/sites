@@ -38,16 +38,20 @@
    PN4: .hslides no longer opens. Only .hop is the native format (.pptx and .odp stay).
      An old .hslides file is the same JSON — rename it to .hop to open it.
      A .hslides file (picker, drop, or Hub hash) gets the in-app
-     "This is not a Presentation file." dialog. */
+     "This is not a Presentation file." dialog.
+   PN5: Hub Office opens slides.html. If #drive=&file= names a file and that
+     open / .pptx / .odp import fails, boot stays on a blank Untitled deck
+     instead of restoring the last localStorage deck. ?new=1 is still Untitled. */
 (function () {
   'use strict';
   /* (before SL10) var VERSION = 'SL9'; */
   /* (before HOP1) var VERSION = 'SL10'; */
   /* (before SL11) var VERSION = 'HOP1'; */
   /* (before PN4) var VERSION = 'PN2'; */
+  /* (before PN5) var VERSION = 'PN4'; */
   /* (before PN2) var VERSION = 'PN1'; */
   /* (before PN1) var VERSION = 'SL11'; */
-  var VERSION = 'PN4';   /* legacy: 'PN2' · 'PN1' · 'SL11' · 'HOP1' · 'SL10' · 'SL9' · 'SL8' · 'SL7' · 'SL6' · 'SL5' · 'SL4' · 'SL3' · 'SL2' */
+  var VERSION = 'PN5';   /* legacy: 'PN4' · 'PN2' · 'PN1' · 'SL11' · 'HOP1' · 'SL10' · 'SL9' · 'SL8' · 'SL7' · 'SL6' · 'SL5' · 'SL4' · 'SL3' · 'SL2' */
   var $ = function (id) { return document.getElementById(id); };
   var deck = null;
 
@@ -1387,8 +1391,16 @@
     var isNew = (typeof OfficeNewDoc !== 'undefined' && OfficeNewDoc.isNewDocLaunch)
       ? OfficeNewDoc.isNewDocLaunch(location.search)
       : (typeof URLSearchParams !== 'undefined' && new URLSearchParams(location.search).get('new') === '1');
+    var hashFile = (window.SlidesHop && typeof SlidesHop.hashNamesFile === 'function')
+      ? SlidesHop.hashNamesFile(location.hash, window.FsRef && window.FsRef.parse)
+      : false;
+    var restoreLast = !(window.SlidesHop && typeof SlidesHop.restoreLastOnBoot === 'function')
+      ? !isNew
+      : SlidesHop.restoreLastOnBoot({ officeNew: isNew, hashFile: hashFile });
     var d;
-    if (isNew) {
+    /* (before PN5) if (isNew) { holdCurrent = true; d = SLSave.cleanDeck({ name: untitledDeckName([], …), slides: [{}] }); }
+       else { last localStorage deck / newest / My first deck — a failed #drive=&file= kept that deck. } */
+    if (!restoreLast) {
       holdCurrent = true;
       /* (before HO12b) d = SLSave.cleanDeck({ name: 'Untitled deck', slides: [{}] }); */
       d = SLSave.cleanDeck({ name: untitledDeckName([], typeof OfficeDocName !== 'undefined' && OfficeDocName.preferred ? OfficeDocName.preferred() : 0), slides: [{}] });
@@ -1398,7 +1410,7 @@
       if (!d) { var f = SLSave.list()[0]; d = f && SLSave.load(f.id); }
       if (!d) d = SLSave.newDeck('My first deck', [{ title: 'Welcome to Presentation', body: 'Type a title above and bullets here\nOne bullet per line\n\tPress Tab to indent a line\nAdd slides with ＋ New slide' }]);   /* (before HOP1) title: 'Welcome to Slides' · legacy (SL1 – SL3): …Add slides with ＋ Slide */
     }
-    showDeck(d); if (!isNew && !SLSave.memOnly) status('Saved');
+    showDeck(d); if (restoreLast && !SLSave.memOnly) status('Saved');
     if (window.SlidesHop && !window.SLHop) {
       SlidesHop.install({
         capture: function () { return deck; },
@@ -1456,12 +1468,13 @@
       }
       /* (before PN1) SLHop.openFromHash(); */
       /* (before PN4) SLHop.openFromHash().then(function (ok) { if (!ok) return openImportFromHash(); }); */
+      /* (before PN5) a failed named hash still left the last localStorage deck on screen. */
       SLHop.openFromHash().then(function (ok) {
-        if (ok) return;
+        if (ok) return true;
         var ref = (window.FsRef && typeof window.FsRef.parse === 'function' && window.location) ? window.FsRef.parse(window.location.hash) : null;
         if (ref && ref.name && /\.hslides$/i.test(ref.name)) {
           dialog({ title: 'Could not import', msg: 'This is not a Presentation file.', buttons: [{ label: 'OK', v: true, cls: 'acc' }] });
-          return;
+          return false;
         }
         return openImportFromHash();
       });

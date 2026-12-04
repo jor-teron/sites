@@ -54,7 +54,8 @@ function loadScript(customWindow = {}) {
 /* (before HO14) test('VERSION is HO13 and SUITES cover all 5 office applications', () => { */
 /* (before HO15) test('VERSION is HO14 and SUITES cover all 5 office applications', () => { */
 /* (before HO18) test('VERSION is HO15 and SUITES cover all 5 office applications', () => { */
-test('VERSION is HO18 and SUITES cover all 5 office applications', () => {
+/* (before HO19) test('VERSION is HO18 and SUITES cover all 5 office applications', () => { */
+test('VERSION is HO19 and SUITES cover all 5 office applications', () => {
   const HO = loadScript();
   assert.ok(HO, 'HubOffice exported');
   /* (before HO12b) assert.equal(HO.VERSION, 'HO12'); */
@@ -62,7 +63,8 @@ test('VERSION is HO18 and SUITES cover all 5 office applications', () => {
   /* (before HO14) assert.equal(HO.VERSION, 'HO13'); */
   /* (before HO15) assert.equal(HO.VERSION, 'HO14'); */
   /* (before HO18) assert.equal(HO.VERSION, 'HO15'); */
-  assert.equal(HO.VERSION, 'HO18');
+  /* (before HO19) assert.equal(HO.VERSION, 'HO18'); */
+  assert.equal(HO.VERSION, 'HO19');
   assert.equal(HO.SUITES.length, 5);
 
   const ids = JSON.parse(JSON.stringify(HO.SUITES.map((s) => s.id)));
@@ -77,6 +79,8 @@ test('VERSION is HO18 and SUITES cover all 5 office applications', () => {
 
   const slides = HO.SUITES.find((s) => s.id === 'slides');
   assert.equal(slides.name, 'Presentation');
+  /* (before HO19) assert.equal(slides.url, '../slides/'); */
+  assert.equal(slides.url, '../slides/slides.html');
 });
 
 test('FORMAT_TABLE lists truthful open, save and export formats', () => {
@@ -247,6 +251,22 @@ test('createDocTab opens new tab and switches active view', () => {
   /* (before HO12b) assert.equal(tab.url, '../writer/?new=1'); — a named tab has no Untitled number */
   /* (before DW26) assert.equal(tab.url, '../writer/?new=1'); */
   assert.equal(tab.url, '../writer/writer.html?new=1');
+  assert.equal(HO.openTabs.length, 2);
+  assert.equal(HO.getActiveTabId(), tab.id);
+
+  HO.switchTab('start');
+  assert.equal(HO.getActiveTabId(), 'start');
+
+  HO.switchTab(tab.id);
+  assert.equal(HO.getActiveTabId(), tab.id);
+});
+
+test('createDocTab for Presentation opens slides.html with ?new=1', () => {
+  const HO = loadScript();
+  const tab = HO.createDocTab('slides');
+  assert.ok(tab);
+  /* (before HO19) assert.equal(tab.url, '../slides/?new=1'); */
+  assert.equal(tab.url, '../slides/slides.html?new=1&untitled=1');
   assert.equal(HO.openTabs.length, 2);
   assert.equal(HO.getActiveTabId(), tab.id);
 

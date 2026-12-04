@@ -5,6 +5,8 @@
          download path Spreadsheet and Tables use). The JSON format is
          unchanged: "hub-slides" version 6. PN4: .hslides no longer opens
          (rename an old .hslides file to .hop to open it).
+         PN5: hashNamesFile / restoreLastOnBoot — a named #drive=&file= that
+         fails to open stays on Untitled (no last localStorage deck).
          (before PN4) Old .hslides files still open from a File or a Hub hash (#drive=…&file=…).
          Export .hop (SLFile.download) and the in-browser deck list
          (SLSave / localStorage) stay as they are. "Deck" wording is
@@ -83,6 +85,24 @@
     }
     if (!drive || !name || !Hop.acceptsName(name)) return null;
     return { drive: drive, path: path, name: name };
+  };
+
+  /* PN5 / HO19: true when the URL hash names a file (drive + file). A failed
+     open of that name must not restore the last in-browser deck. parse is
+     FsRef.parse (any named file, including .pptx / .odp). */
+  Hop.hashNamesFile = function hashNamesFile(hash, parse) {
+    if (!hash || typeof parse !== 'function') return false;
+    var ref = null;
+    try { ref = parse(String(hash)); } catch (e) { return false; }
+    return !!(ref && ref.name);
+  };
+  /* Restore the last localStorage deck only when this is not a Hub Office
+     ?new=1 tab and the hash does not name a file. */
+  Hop.restoreLastOnBoot = function restoreLastOnBoot(o) {
+    o = o || {};
+    if (o.officeNew) return false;
+    if (o.hashFile) return false;
+    return true;
   };
 
   /* On-disk object. When SLFile is loaded, the slide payload is the real v6 export. */

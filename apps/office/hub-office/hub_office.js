@@ -1,5 +1,7 @@
 /* Hub Office Suite Start Center — hub_office.js */
-/* HO18: failed #drive=&file= stays empty (shared OfficeNative); Hub Office
+/* HO19: Presentation tile opens slides.html (no index.html redirect).
+   A failed Presentation #drive=&file= stays on Untitled (PN5).
+   HO18: failed #drive=&file= stays empty (shared OfficeNative); Hub Office
    Open / drop / Recent route .xlsm to Spreadsheet; tab labels strip .xlsm. */
 /* HO15: the tiles open on tap; the duplicate '➕ Open <app>' and
    '⚙️ Open Settings' buttons and the tab-bar + are gone.
@@ -47,7 +49,8 @@
   /* (before HO14) const VERSION = 'HO13'; */
   /* (before HO15) const VERSION = 'HO14'; */
   /* (before HO18) const VERSION = 'HO15'; */
-  const VERSION = 'HO18';
+  /* (before HO19) const VERSION = 'HO18'; */
+  const VERSION = 'HO19';
 
   const SUITES = [
     {
@@ -78,7 +81,8 @@
       /* (before HO6) tagline: 'Presentations & Slide Decks' */
       desc: '16:9 slide decks with formatting and full-screen presentation.',
       icon: '../slides/slides_icon.png',
-      url: '../slides/',
+      /* (before HO19) url: '../slides/', (went through index.html redirect before opening slides.html) */
+      url: '../slides/slides.html',
       rootUrl: 'apps/office/slides/'
     },
     {
