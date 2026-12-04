@@ -236,7 +236,8 @@ test('HTML: Settings page holds every setting, with Close; Start Page has none l
   assert.ok(raw.includes('(before HO13)'), 'old markup is commented with a (before HO13) marker');
   /* (before HO14) assert.ok(html.includes('content="HO13"') && html.includes('hub_office.js?v=HO13') && html.includes('hub_office.css?v=HO13')); */
   /* (before HO15) assert.ok(html.includes('content="HO14"') && html.includes('hub_office.js?v=HO14') && html.includes('hub_office.css?v=HO14')); */
-  assert.ok(html.includes('content="HO15"') && html.includes('hub_office.js?v=HO15') && html.includes('hub_office.css?v=HO15'));
+  /* (before HO18) assert.ok(html.includes('content="HO15"') && html.includes('hub_office.js?v=HO15') && html.includes('hub_office.css?v=HO15')); */
+  assert.ok(html.includes('content="HO18"') && html.includes('hub_office.js?v=HO18') && html.includes('hub_office.css?v=HO18'));
   const startAt = html.indexOf('id="view-start"');
   const settingsAt = html.indexOf('id="view-settings"');
   assert.ok(startAt > 0 && settingsAt > startAt, 'Settings view exists after the Start Page');

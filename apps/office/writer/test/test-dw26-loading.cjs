@@ -16,7 +16,8 @@ function liveHtml() {
 
 test('DW26 writer.html: title, deferred core scripts, lazy modules removed, split CSS, loading hint', () => {
   const html = liveHtml();
-  assert.ok(html.includes('<title>Writer DW26</title>'));
+  /* (before DW27) assert.ok(html.includes('<title>Writer DW26</title>')); */
+  assert.ok(html.includes('<title>Writer DW27</title>'));
   assert.ok(html.includes('<body class="writer-loading">'));
   assert.ok(html.includes('id="loadingHint"'));
 
@@ -66,7 +67,8 @@ test('DW26 writer.html: title, deferred core scripts, lazy modules removed, spli
 
 test('DW26 writer-config.js release is DW26 and hub_office.js opens ../writer/writer.html', () => {
   const cfg = read('apps/office/writer/modules/writer-config.js').replace(/\/\*[\s\S]*?\*\//g, '');
-  assert.ok(/release:\s*'DW26'/.test(cfg));
+  /* (before DW27) assert.ok(/release:\s*'DW26'/.test(cfg)); */
+  assert.ok(/release:\s*'DW27'/.test(cfg));
   const hub = read('apps/office/hub-office/hub_office.js').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(hub.includes("url: '../writer/writer.html'"));
 });

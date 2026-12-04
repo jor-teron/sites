@@ -51,6 +51,7 @@ test('stripExt() drops a known office extension only', () => {
   assert.equal(D.stripExt('Report.how'), 'Report');
   assert.equal(D.stripExt('Report.docx'), 'Report');
   assert.equal(D.stripExt('Budget.HOS'), 'Budget');
+  assert.equal(D.stripExt('Macro.xlsm'), 'Macro');
   assert.equal(D.stripExt('Deck.hop'), 'Deck');
   assert.equal(D.stripExt('Shop.hob'), 'Shop');
   assert.equal(D.stripExt('Jobs.hot'), 'Jobs');

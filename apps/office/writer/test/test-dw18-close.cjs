@@ -180,11 +180,12 @@ function makeDrive() {
   };
 }
 
-function hubTab(drive, text) {
+function hubTab(drive, text, opts) {
+  opts = opts || {};
   const input = el('fileNameInput');
   const ctx = {
-    console, Blob, Promise, URLSearchParams,
-    location: { search: '', origin: 'https://hub.test', hash: '' },
+    console, Blob, Promise, URLSearchParams, encodeURIComponent, decodeURIComponent,
+    location: { search: opts.search || '', origin: 'https://hub.test', hash: opts.hash || '' },
     localStorage: memStore(),
     document: {
       body: el('body'),
@@ -201,6 +202,7 @@ function hubTab(drive, text) {
   ctx.globalThis = ctx;
   ctx.parent = { postMessage() {} };
   vm.createContext(ctx);
+  if (opts.fsref) vm.runInContext(FSREF, ctx, { filename: 'fs_ref.js' });
   vm.runInContext(STORAGE, ctx, { filename: 'writer-storage.js' });
   const W = ctx.Writer;
   W.config = { namePrefix: 'Doc_', landscapeClass: 'landscape', paperSize: 'A4', marginPreset: 'normal', marginTopCm: 1, marginBottomCm: 1, marginLeftCm: 1, marginRightCm: 1 };
@@ -420,6 +422,37 @@ test('boot: no link → empty (start not run); file link → start; writer_open_
   assert.ok(d.log.some((x) => x[0] === 'start'));
 });
 
+test('How.start: a named hash that fails does not open the newest .how', async () => {
+  const drive = makeDrive();
+  drive.files.set('Newest.how', '{}');
+  const tab = hubTab(drive, 'Hello', { hash: '#drive=local&file=Missing.how', fsref: true });
+  const names = [];
+  const orig = tab.W.how.openName;
+  tab.W.how.openName = function (n, o) { names.push(n); return orig.call(this, n, o); };
+  assert.equal(await tab.W.how.start(), false);
+  assert.deepEqual(names, []);
+});
+
+test('How.start: no file hash still restores the newest .how', async () => {
+  const drive = makeDrive();
+  drive.files.set('Newest.how', '{}');
+  const tab = hubTab(drive, 'Hello');
+  const names = [];
+  tab.W.how.openName = function (n) { names.push(n); return Promise.resolve(true); };
+  assert.equal(await tab.W.how.start(), true);
+  assert.deepEqual(names, ['Newest.how']);
+});
+
+test('boot: named hash that fails to open enters empty', async () => {
+  const loc = { href: 'http://x/w/writer.html#drive=local&file=Missing.how', protocol: 'http:', origin: 'http://x', hash: '#drive=local&file=Missing.how', pathname: '/w/writer.html', search: '' };
+  const t = loadDocs({ fsref: true, location: loc });
+  t.W.how.start = () => { t.log.push(['start']); return Promise.resolve(false); };
+  await t.W.docs.load();
+  assert.equal(t.W.empty.isEmpty(), true);
+  assert.ok(t.log.some((x) => x[0] === 'start'));
+  assert.equal(t.W.app.ready, true);
+});
+
 test('Quick Access: Save / Undo / Print are off while empty; Close is bound', () => {
   const q = live(read('modules/writer-quick.js'));
   assert.ok(/canSave: function \(\) \{ return !\(D\.empty && D\.empty\.isEmpty\(\)\); \}/.test(q));
@@ -437,7 +470,8 @@ test('writer.html title is DW18; config release is DW18; old ids are kept as com
   /* (before DW23) assert.ok(/<title>Writer DW(1(8|9)|22)<\/title>/.test(html.replace(/<!--[\s\S]*?-->/g, ''))); */
   /* (before DW24) assert.ok(/<title>Writer DW(1(8|9)|22|23)<\/title>/.test(html.replace(/<!--[\s\S]*?-->/g, ''))); */
   /* (before DW25) assert.ok(/<title>Writer DW(1(8|9)|22|23|24)<\/title>/.test(html.replace(/<!--[\s\S]*?-->/g, ''))); */
-  assert.ok(/<title>Writer DW(1(8|9)|22|23|24|25|26)<\/title>/.test(html.replace(/<!--[\s\S]*?-->/g, '')));
+  /* (before DW27) assert.ok(/<title>Writer DW(1(8|9)|22|23|24|25|26|27)<\/title>/.test(html.replace(/<!--[\s\S]*?-->/g, ''))); */
+  assert.ok(/<title>Writer DW(1(8|9)|22|23|24|25|26|27)<\/title>/.test(html.replace(/<!--[\s\S]*?-->/g, '')));
   assert.ok(html.indexOf('<!-- (before DW18) <title>Writer DW17</title> -->') !== -1);
   const cfg = read('modules/writer-config.js');
   /* (before DW19) assert.ok(/release:\s*'DW18'/.test(cfg.replace(/\/\*[\s\S]*?\*\//g, ''))); */
@@ -445,7 +479,8 @@ test('writer.html title is DW18; config release is DW18; old ids are kept as com
   /* (before DW23) assert.ok(/release:\s*'DW(1(8|9)|22)'/.test(cfg.replace(/\/\*[\s\S]*?\*\//g, ''))); */
   /* (before DW24) assert.ok(/release:\s*'DW(1(8|9)|22|23)'/.test(cfg.replace(/\/\*[\s\S]*?\*\//g, ''))); */
   /* (before DW25) assert.ok(/release:\s*'DW(1(8|9)|22|23|24)'/.test(cfg.replace(/\/\*[\s\S]*?\*\//g, ''))); */
-  assert.ok(/release:\s*'DW(1(8|9)|22|23|24|25|26)'/.test(cfg.replace(/\/\*[\s\S]*?\*\//g, '')));
+  /* (before DW27) assert.ok(/release:\s*'DW(1(8|9)|22|23|24|25|26|27)'/.test(cfg.replace(/\/\*[\s\S]*?\*\//g, ''))); */
+  assert.ok(/release:\s*'DW(1(8|9)|22|23|24|25|26|27)'/.test(cfg.replace(/\/\*[\s\S]*?\*\//g, '')));
   assert.ok(cfg.indexOf("/* (before DW18) release: 'DW17', */") !== -1);
   assert.ok(read('writer_readme.md').indexOf('## DW18') !== -1);
 });

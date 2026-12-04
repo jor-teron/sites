@@ -64,7 +64,8 @@
   }
 
   /* HO12b: extensions the office suites open or save. */
-  var KNOWN_EXT = /\.(how|hos|hop|hob|hot|docx|doc|odt|rtf|txt|md|markdown|xlsx|xls|ods|csv|tsv|pptx|ppt|odp|odb|db|sqlite|sqlite3|json|hbase|hslides|pdf)$/i;
+  /* (before HO18) xlsx|xls — .xlsm kept the extension on the Hub Office tab. */
+  var KNOWN_EXT = /\.(how|hos|hop|hob|hot|docx|doc|odt|rtf|txt|md|markdown|xlsx|xlsm|xls|ods|csv|tsv|pptx|ppt|odp|odb|db|sqlite|sqlite3|json|hbase|hslides|pdf)$/i;
 
   function stripExt(name) {
     var s = sanitize(name);

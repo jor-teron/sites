@@ -130,14 +130,15 @@ function loadPage() {
 const ids = (tabs) => JSON.parse(JSON.stringify(tabs.map((t) => t.id)));
 const live = (s) => s.replace(/<!--[\s\S]*?-->/g, '');
 
-test('VERSION is HO15 and the page cache tokens match', () => {
+/* (before HO18) test('VERSION is HO15 and the page cache tokens match', () => { ... }); */
+test('VERSION is HO18 and the page cache tokens match', () => {
   const { HO } = loadPage();
-  assert.equal(HO.VERSION, 'HO15');
+  assert.equal(HO.VERSION, 'HO18');
   const html = live(fs.readFileSync(HTML_PATH, 'utf8'));
-  assert.ok(html.includes('content="HO15"'));
-  assert.ok(html.includes('hub_office.js?v=HO15'));
-  assert.ok(html.includes('hub_office.css?v=HO15'));
-  assert.ok(html.includes('<title>Hub Office HO15</title>'));
+  assert.ok(html.includes('content="HO18"'));
+  assert.ok(html.includes('hub_office.js?v=HO18'));
+  assert.ok(html.includes('hub_office.css?v=HO18'));
+  assert.ok(html.includes('<title>Hub Office HO18</title>'));
 });
 
 test('six tiles (five suites + Settings), none with an Open button', () => {

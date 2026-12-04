@@ -69,8 +69,9 @@ var title = htmlLive.match(/<title>([^<]*)<\/title>/);
 /* (before DW23) ok('title is Writer DW12, DW13, DW13b, DW13c, DW14, DW14a, DW15, DW16, DW17, DW18 or DW19 or DW22', title && /^Writer DW(1(2|3|3b|3c|4|4a|5|6|7|8|9)|22)$/.test(title[1]), title && title[1]); */
 /* (before DW24) ok('title is Writer DW12, DW13, DW13b, DW13c, DW14, DW14a, DW15, DW16, DW17, DW18 or DW19 or DW22 or DW23', title && /^Writer DW(1(2|3|3b|3c|4|4a|5|6|7|8|9)|22|23)$/.test(title[1]), title && title[1]); */
 /* (before DW25) ok('title is Writer DW12, DW13, DW13b, DW13c, DW14, DW14a, DW15, DW16, DW17, DW18 or DW19 or DW22 or DW23 or DW24', title && /^Writer DW(1(2|3|3b|3c|4|4a|5|6|7|8|9)|22|23|24)$/.test(title[1]), title && title[1]); */
-/* (before DW25) ok('title is Writer DW12, DW13, DW13b, DW13c, DW14, DW14a, DW15, DW16, DW17, DW18 or DW19 or DW22 or DW23 or DW24 or DW25 or DW26', title && /^Writer DW(1(2|3|3b|3c|4|4a|5|6|7|8|9)|22|23|24|25|26)$/.test(title[1]), title && title[1]); */
-ok('title is Writer DW12, DW13, DW13b, DW13c, DW14, DW14a, DW15, DW16, DW17, DW18 or DW19 or DW22 or DW23 or DW24 or DW25 or DW26', title && /^Writer DW(1(2|3|3b|3c|4|4a|5|6|7|8|9)|22|23|24|25|26)$/.test(title[1]), title && title[1]);
+/* (before DW25) ok('title is Writer DW12, DW13, DW13b, DW13c, DW14, DW14a, DW15, DW16, DW17, DW18 or DW19 or DW22 or DW23 or DW24 or DW25 or DW26', title && /^Writer DW(1(2|3|3b|3c|4|4a|5|6|7|8|9)|22|23|24|25|26|27)$/.test(title[1]), title && title[1]); */
+/* (before DW27) ok('title is Writer DW12, DW13, DW13b, DW13c, DW14, DW14a, DW15, DW16, DW17, DW18 or DW19 or DW22 or DW23 or DW24 or DW25 or DW26', title && /^Writer DW(1(2|3|3b|3c|4|4a|5|6|7|8|9)|22|23|24|25|26|27)$/.test(title[1]), title && title[1]); */
+ok('title is Writer DW12, DW13, DW13b, DW13c, DW14, DW14a, DW15, DW16, DW17, DW18 or DW19 or DW22 or DW23 or DW24 or DW25 or DW26 or DW27', title && /^Writer DW(1(2|3|3b|3c|4|4a|5|6|7|8|9)|22|23|24|25|26|27)$/.test(title[1]), title && title[1]);
 ok('no ?v= cache-bust', htmlLive.indexOf('?v=') === -1);
 var refs = [];
 htmlLive.replace(/<(?:script|link)\b[^>]*?\s(?:src|href)="([^"]+)"/g, function (_, u) { refs.push(u); });
@@ -141,7 +142,8 @@ ok('global is Writer, Draftly is an alias', ctx.window.Writer && ctx.window.Draf
 /* (before DW23) ok('config release is DW12, DW13, DW13b, DW13c, DW14, DW14a, DW15, DW16, DW17, DW18 or DW19 or DW22', /^DW(1(2|3|3b|3c|4|4a|5|6|7|8|9)|22)$/.test(ctx.window.Writer.config.release)); */
 /* (before DW24) ok('config release is DW12, DW13, DW13b, DW13c, DW14, DW14a, DW15, DW16, DW17, DW18 or DW19 or DW22 or DW23', /^DW(1(2|3|3b|3c|4|4a|5|6|7|8|9)|22|23)$/.test(ctx.window.Writer.config.release)); */
 /* (before DW25) ok('config release is DW12, DW13, DW13b, DW13c, DW14, DW14a, DW15, DW16, DW17, DW18 or DW19 or DW22 or DW23 or DW24', /^DW(1(2|3|3b|3c|4|4a|5|6|7|8|9)|22|23|24)$/.test(ctx.window.Writer.config.release)); */
-ok('config release is DW12, DW13, DW13b, DW13c, DW14, DW14a, DW15, DW16, DW17, DW18 or DW19 or DW22 or DW23 or DW24 or DW25 or DW26', /^DW(1(2|3|3b|3c|4|4a|5|6|7|8|9)|22|23|24|25|26)$/.test(ctx.window.Writer.config.release));
+/* (before DW27) ok('config release is DW12, DW13, DW13b, DW13c, DW14, DW14a, DW15, DW16, DW17, DW18 or DW19 or DW22 or DW23 or DW24 or DW25 or DW26', /^DW(1(2|3|3b|3c|4|4a|5|6|7|8|9)|22|23|24|25|26|27)$/.test(ctx.window.Writer.config.release)); */
+ok('config release is DW12, DW13, DW13b, DW13c, DW14, DW14a, DW15, DW16, DW17, DW18 or DW19 or DW22 or DW23 or DW24 or DW25 or DW26 or DW27', /^DW(1(2|3|3b|3c|4|4a|5|6|7|8|9)|22|23|24|25|26|27)$/.test(ctx.window.Writer.config.release));
 ok('migration ran at load: writer_settings copied', ls.getItem('writer_settings') === '{"theme":"dark","ruler":true}');
 ok('theme copied', ls.getItem('writer_theme') === 'dark');
 ok('dash key copied', ls.getItem('writer-ribbon-tab') === 'page');
@@ -216,10 +218,12 @@ var inv = live(read('apps/tools/invoice-maker/invoice-maker.js'));
 var m = inv.match(/var JSPDF_SRC = '([^']+)'/);
 /* (before MV1) ok('Invoice Maker loads jsPDF from ../writer/vendor/', m && m[1] === '../writer/vendor/jspdf.umd.min.js'); */
 /* (before HO17) ok('Invoice Maker loads jsPDF from ../../office/writer/vendor/', m && m[1] === '../../office/writer/vendor/jspdf.umd.min.js'); */
-ok('Invoice Maker loads jsPDF from ../../office/shared/vendor/', m && m[1] === '../../office/shared/vendor/jspdf.umd.min.js');
+/* (before IM1) ok('Invoice Maker loads jsPDF from ../../office/shared/vendor/', m && m[1] === '../../office/shared/vendor/jspdf.umd.min.js'); */
+ok('Invoice Maker loads jsPDF from vendor/jspdf.umd.min.js', m && m[1] === 'vendor/jspdf.umd.min.js');
 /* (before MV1) ok('Invoice Maker jsPDF file exists', m && exists(path.posix.join('apps/office/invoice-maker/', m[1]))); */
 /* (before HO17) ok('Invoice Maker jsPDF file exists', m && exists(path.posix.join('apps/tools/invoice-maker/', m[1]))); */
-ok('Invoice Maker jsPDF file exists', exists(path.posix.join('apps/tools/invoice-maker/', '../../office/shared/vendor/jspdf.umd.min.js')));
+/* (before IM1) ok('Invoice Maker jsPDF file exists', exists(path.posix.join('apps/tools/invoice-maker/', '../../office/shared/vendor/jspdf.umd.min.js'))); */
+ok('Invoice Maker jsPDF file exists', exists('apps/tools/invoice-maker/vendor/jspdf.umd.min.js'));
 
 if (fails.length) {
   console.error('FAILED:\n' + fails.join('\n'));

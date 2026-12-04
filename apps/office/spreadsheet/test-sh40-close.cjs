@@ -59,7 +59,7 @@ function page(o) {
     autosave(opts) { log.push('autosave:' + JSON.stringify(opts || {})); return Promise.resolve({ ok: true, wrote: true }); },
     openFile(file) { log.push('openFile:' + file.name); return Promise.resolve(file.name !== 'bad.hos'); },
     openName(n) { return this.openFile({ name: n }); },
-    start() { log.push('start'); return Promise.resolve(true); },
+    start() { log.push('start'); return Promise.resolve(o.startOk !== false); },
     list() { return Promise.resolve(o.rows || []); },
     inHub: () => !!o.inHub, canLocal: () => !!o.inHub,
     prepareNew() { log.push('prepareNew'); return Promise.resolve('Untitled 2'); }
@@ -243,6 +243,19 @@ test('boot: no link -> empty (start not run, nothing saved); file link -> start;
   p.ctx.OfficeNewDoc = { isNewDocLaunch: (s) => /new=1/.test(s) };
   await p.hos.start();
   assert.ok(!p.E.isEmpty());
+});
+
+test('boot: named hash that fails to open enters empty (no last-file restore)', async () => {
+  const p = page({ hash: '#drive=local&file=Missing.hos', startOk: false });
+  assert.strictEqual(await p.hos.start(), false);
+  assert.ok(p.log.indexOf('start') !== -1, 'the file-link start path ran');
+  assert.ok(p.E.isEmpty());
+});
+
+test('openXlsxFromHash waits for importXlsxFile (SH59)', () => {
+  const src = read('spreadsheet_xlsx.js');
+  assert.ok(src.indexOf('return importXlsxFile(file, { dest: dest });') !== -1);
+  assert.ok(src.indexOf('(before SH59) importXlsxFile(file, { dest: dest }); return true;') !== -1);
 });
 
 test('autosave, Save and rendering do nothing while empty; they work again after leave', async () => {

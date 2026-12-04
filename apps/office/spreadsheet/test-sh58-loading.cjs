@@ -73,9 +73,11 @@ function makeEl(tag, attrs) {
 
 test('Phase 1: 5 core blocking CSS, 5 non-blocking CSS, lazy CSS removed, theme head script, loading hint, static ribbon+grid', () => {
   const html = read('spreadsheet.html');
-  assert.ok(html.indexOf('<title>Spreadsheet SH58</title>') !== -1);
+  /* (before SH59) assert.ok(html.indexOf('<title>Spreadsheet SH58</title>') !== -1); */
+  assert.ok(html.indexOf('<title>Spreadsheet SH59</title>') !== -1);
   assert.ok(html.indexOf('<!-- (before SH58) <title>Spreadsheet SH47</title> -->') !== -1);
-  assert.ok(read('spreadsheet_settings.js').indexOf('var SHEET_VERSION = "SH58";') !== -1);
+  /* (before SH59) assert.ok(read('spreadsheet_settings.js').indexOf('var SHEET_VERSION = "SH58";') !== -1); */
+  assert.ok(read('spreadsheet_settings.js').indexOf('var SHEET_VERSION = "SH59";') !== -1);
   assert.ok(read('spreadsheet_readme.md').indexOf('## SH58') !== -1);
 
   const l = live(html);
