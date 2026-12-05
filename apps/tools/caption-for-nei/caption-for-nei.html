@@ -1,56 +1,75 @@
 <!DOCTYPE html>
 <!--
-  Caption for NEI (Caption for North East India) — caption-for-nei.html (normal page)
-  Version: 0.18 | First release: 27 Sep 2026 | Last edit: 3 Dec 2026
+  Caption for NEI (Caption for North East India) — caption-for-nei.html
+  Version: 0.19 | First release: 27 Sep 2026 | Last edit: 5 Dec 2026
   Credit: personal project (Karbi Anglong / Assam)
-  Normal page (phones / narrow screens; was caption-for-nei_lite.html until v0.16).
-  The page with every setting is caption-for-nei_full.html. Both use the same
-  caption-for-nei.css / _config.js / _roman*.js / _logic.js.
-  Visible: LED, Output (translation) dropdown (starts at Off), Start/Stop, mic level
-  bar, Key (API key row), Clear (captions), Log (hour logs → download).
-  Everything else the logic expects is still in the DOM but hidden:
-  Input is fixed to Auto (romanisation picks rules by script: Devanagari → hi,
-  Bengali script → as, see CFN_CONFIG.ROMAN_AUTO_*), ABC = saved mode / CFN_CONFIG.ABC_MODE.
-  API key: saved in this browser → shared ../../script/api_keys.js (optional file,
-  window.SITES_KEYS.GEMINI) → Key row opens when Start finds none.
-  body.normal = scoped rules in caption-for-nei.css (one compact bar, full-width lines).
+  The one page (was the Full settings page in v0.17–v0.18). Top bar + caption
+  panel (markup only). Styles: caption-for-nei.css.
+  Logic: caption-for-nei_logic.js. Tunables, text, languages: caption-for-nei_config.js.
+  The Input / Output language dropdowns are filled from CFN_CONFIG at load.
+  ABC (romanized sub-line): Off / Local (caption-for-nei_roman*.js) / AI; default from
+  CFN_CONFIG.ABC_MODE, the choice is remembered in localStorage.
+  Caption blocks = time windows of CFN_CONFIG.WINDOW_SEC seconds (config only since
+  v0.15), one translation request per block, one line per sentence.
+  #sessionNote (v0.16): "Tap anywhere to start audio" / "Reconnecting… (n)".
+  v0.17: Gain slider = mic boost (CFN_CONFIG.MIC_GAIN, saved).
+  v0.19: only this page remains; index.html still redirects here.
+  Optional shared key file ../../script/api_keys.js (window.SITES_KEYS.GEMINI).
 -->
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Caption for NEI v0.18</title>
+  <title>Caption for NEI v0.19</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <!-- No ?v= tags on file links (NV3): browsers fetch the latest -->
   <link rel="stylesheet" href="caption-for-nei.css" />
 </head>
-<body class="normal">
+<body>
   <div class="topbar">
-    <button type="button" id="toggleBtn" class="primary">Start</button>
-    <span id="liveWrap">
-      <span id="led"></span>
-      <span id="liveNote"></span>
-    </span>
-    <span id="micMeter" title="Mic level"><i id="micFill"></i></span>
-    <select id="translateSelect" title="Translate to (Output)" aria-label="Translate to"></select>
-    <button type="button" id="keyToggleBtn" class="icon-btn" title="API key" aria-label="API key">&#x1F511;</button>
-    <button type="button" id="clearTextBtn" class="icon-btn" title="Clear captions" aria-label="Clear captions"> Clear &#x1F5D1;</button>
-    <button type="button" id="logBtn" class="icon-btn" title="Hour logs (download)" aria-label="Log (download)">Log &#x2B07;</button>
-    <a class="full-link" href="caption-for-nei_full.html" title="All settings">Full</a>
-    <span id="sessionNote" hidden></span>
+    <span class="brand">Caption for NEI</span>
 
-    <!-- Hidden: controls the shared logic needs, not shown on the normal page -->
-    <div hidden>
+    <label class="field">
+      <span>Input</span>
       <select id="listenSelect"></select>
+    </label>
+
+    <label class="field" id="abcField">
+      <span>ABC</span>
       <select id="abcSelect">
         <option value="off">Off</option>
         <option value="local" selected>Local</option>
         <option value="ai">AI</option>
       </select>
+    </label>
+
+    <label class="field">
+      <span>Output</span>
+      <select id="translateSelect"></select>
+    </label>
+
+    <label class="field">
+      <span>Model</span>
       <select id="modelSelect"></select>
-      <button type="button" id="copyBtn">Copy</button>
-      <span id="rpdNote"></span>
-    </div>
+    </label>
+
+    <button type="button" id="toggleBtn" class="primary">Start</button>
+    <button type="button" id="copyBtn">Copy</button>
+    <button type="button" id="clearTextBtn">Clear</button>
+    <button type="button" id="logBtn">Log</button>
+    <span id="liveWrap">
+      <span id="led"></span>
+      <span id="liveNote"></span>
+      <span id="sessionNote" hidden></span>
+      <span id="micMeter"><i id="micFill"></i></span>
+    </span>
+    <label class="field" id="gainField">
+      <span>Gain</span>
+      <input type="range" id="gainSlider" min="0.5" max="4" step="0.1" value="2" />
+      <span id="gainValue"></span>
+    </label>
+    <span id="rpdNote"></span>
+    <button type="button" id="keyToggleBtn">Key</button>
 
     <div id="keyPanel">
       <input id="apiKey" type="password" autocomplete="off" placeholder="API key (this browser only)" />
@@ -76,11 +95,6 @@
   </main>
 
   <script src="caption-for-nei_config.js"></script>
-  <script>
-    /* Normal page: Input fixed to Auto, Output starts at Off (read by the logic at load) */
-    window.CFN_CONFIG.DEFAULT_INPUT = "auto";
-    window.CFN_CONFIG.DEFAULT_OUTPUT = "off";
-  </script>
   <!-- Optional shared key file (may be missing; the app still works) -->
   <script src="../../../shared/script/api_keys.js"></script>
   <script src="caption-for-nei_roman_deva.js"></script>

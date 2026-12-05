@@ -1,8 +1,8 @@
 /**
  * Caption for NEI (Caption for North East India) — caption-for-nei_config.js
- * Version: 0.18
+ * Version: 0.19
  * First release: 27 Sep 2026
- * Last edit: 3 Dec 2026
+ * Last edit: 5 Dec 2026
  * Credit: personal project (Karbi Anglong / Assam)
  *
  * Loaded first (before the caption-for-nei_roman*.js files and caption-for-nei_logic.js).
@@ -14,8 +14,8 @@
 window.CFN_CONFIG = {
   /*
    * Mic (v0.17). MIC_GAIN = software boost (GainNode) before the audio goes to
-   * Google and to the level bar, clamped to MIC_GAIN_MIN … MIC_GAIN_MAX. The Full
-   * page has a Gain slider; its value is saved (STORAGE.MIC_GAIN) and used by both pages.
+   * Google and to the level bar, clamped to MIC_GAIN_MIN … MIC_GAIN_MAX. The Gain
+   * slider changes it live; its value is saved (STORAGE.MIC_GAIN).
    * getUserMedia switches: noise suppression off keeps quiet / far voices,
    * auto gain on lets the browser level the mic, echo cancel as before (on).
    */
@@ -269,7 +269,7 @@ window.CFN_CONFIG = {
        New key, so a first visit still uses DEFAULT_OUTPUT ("off"). Saved
        choices are remembered; ABC's existing key is not bumped. */
     OUTPUT: "cfn_output_v1",
-    /* Mic gain from the Full page slider (v0.17) */
+    /* Mic gain from the Gain slider (v0.17) */
     MIC_GAIN: "cfn_mic_gain_v1",
   },
   /* Rough browser quota shown in the Log panel */

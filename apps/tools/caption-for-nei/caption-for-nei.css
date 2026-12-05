@@ -1,6 +1,6 @@
 /*
  * Caption for NEI — caption-for-nei.css
- * Version: 0.17 | First release: 27 Sep 2026 | Last edit: 28 Sep 2026
+ * Version: 0.19 | First release: 27 Sep 2026 | Last edit: 5 Dec 2026
  * Credit: personal project (Karbi Anglong / Assam)
  * Styles for caption-for-nei.html (moved from the inline <style> block).
  */
@@ -203,34 +203,24 @@ main { padding: 12px 12px 16px; max-width: 900px; margin: 0 auto; }
   background: var(--ok);
 }
 #rpdNote { font-size: 0.72rem; color: var(--muted); max-width: 100%; }
-a.lite-link { color: var(--muted); font-size: 0.85rem; text-decoration: none; margin-left: auto; }
-/* Gain slider (Full page, v0.17): mic boost */
+/* Gain slider (v0.17): mic boost */
 #gainSlider { width: 90px; accent-color: var(--accent); }
 #gainValue { min-width: 2.6em; font-variant-numeric: tabular-nums; }
 
-/* Normal page (caption-for-nei.html, body.normal; v0.17, was body.lite): one compact
-   top bar (LED, Output, Start, level bar, Key / Clear / Log, Full link) and
-   full-width transcript lines — no bullets / indents, thin block border.
-   Scoped to body.normal, so caption-for-nei_full.html is unchanged. */
-body.normal .topbar { gap: 6px; padding: 8px; }
-body.normal .topbar select,
-body.normal .topbar button { padding: 6px 8px; font-size: 0.85rem; }
-body.normal .topbar .icon-btn { padding: 5px 6px; font-size: 0.95rem; line-height: 1.1; }
-body.normal #translateSelect { max-width: 78px; }
-body.normal #led { width: 14px; height: 14px; }
-body.normal #micMeter { width: 40px; flex: none; }
-body.normal a.full-link { color: var(--muted); font-size: 0.8rem; text-decoration: none; margin-left: auto; }
-body.normal #keyPanel.open,
-body.normal #logPanel.open { margin-top: 2px; }
-body.normal main { padding: 6px 6px 8px; }
-body.normal .captions { padding: 8px; }
-body.normal .block { border-left-width: 2px; padding: 6px 6px 6px 6px; }
-body.normal .blk-row.lvl0,
-body.normal .blk-row.lvl1,
-body.normal .blk-row.lvl2 { padding-left: 0; }
-body.normal .blk-row::before { content: none; }
 
 /* C-R4: wider Start/Stop button so it is easy to tap. Same height as before;
    fixed width so it does not jump when the label flips Start <-> Stop.
-   Applies to the normal and Full pages. */
+   Applies to the page. */
 #toggleBtn { min-width: 100px; padding-left: 18px; padding-right: 18px; flex: none; }
+
+/* Narrow screens (v0.19): keep every control, just a tighter wrap. */
+@media (max-width: 640px) {
+  .topbar { gap: 6px; padding: 8px; }
+  .topbar select,
+  .topbar button,
+  .topbar input[type="password"] { padding: 6px 8px; font-size: 0.85rem; }
+  .brand { font-size: 0.85rem; }
+  #gainSlider { width: 70px; }
+  main { padding: 8px 8px 12px; }
+  .captions { padding: 12px; font-size: 1.2rem; }
+}

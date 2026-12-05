@@ -6,9 +6,9 @@ Formerly **Live Subtitle for Assam** (`tools/live-subtitle-assam/`, v0.11). The 
 
 | | |
 |---|---|
-| Version | **0.18** (API Edition) |
+| Version | **0.19** (API Edition) |
 | First release | 27 Sep 2026 |
-| Last edit | 3 Dec 2026 |
+| Last edit | 5 Dec 2026 |
 | Credit | Personal project (Karbi Anglong / Assam) |
 
 **Input engine:** `gemini-3.5-transcribe-live`  
@@ -21,11 +21,11 @@ Formerly **Live Subtitle for Assam** (`tools/live-subtitle-assam/`, v0.11). The 
 
 Open `caption-for-nei.html` (or the folder / `index.html`, which redirects) in Chrome over **https** or **localhost**. GitHub Pages works.
 
-**Pages (v0.17):** `caption-for-nei.html` is the normal page (phones: LED, Output, Start/Stop, level bar, Key, Clear, Log; Input fixed to Auto). `caption-for-nei_full.html` has every setting (Input, ABC, Model, Copy, Gain slider…). `caption-for-nei_lite.html` (old name of the normal page) redirects.
+**Page (v0.19):** `caption-for-nei.html` is the only page and has every setting (Input, ABC, Output, Model, Copy, Gain slider, LED, Start/Stop, level bar, Key, Clear, Log). `index.html` still redirects to it. The old `caption-for-nei_full.html` and `caption-for-nei_lite.html` URLs are removed.
 
-**Mic (v0.17):** `MIC_GAIN` (2.0, clamped 0.5–4) boosts the mic with a GainNode before audio goes to Google and to the level bar; the Full page slider changes it live and saves it. `MIC_NOISE_SUPPRESSION` false, `MIC_AUTO_GAIN` true, `MIC_ECHO_CANCEL` true.
+**Mic (v0.17):** `MIC_GAIN` (2.0, clamped 0.5–4) boosts the mic with a GainNode before audio goes to Google and to the level bar; the Gain slider changes it live and saves it. `MIC_NOISE_SUPPRESSION` false, `MIC_AUTO_GAIN` true, `MIC_ECHO_CANCEL` true.
 
-**Shared key (v0.17):** both pages load `../../script/api_keys.js` (optional; `window.SITES_KEYS.GEMINI`, template `script/api_keys.sample.js`). Key order: saved in this browser → shared key (non-empty, not `PASTE_YOUR_KEY_HERE`) → the Key row asks. That file is public: restrict the key in Google Cloud (referrers, Generative Language API only, no billing).
+**Shared key (v0.17):** the page loads `../../script/api_keys.js` (optional; `window.SITES_KEYS.GEMINI`, template `script/api_keys.sample.js`). Key order: saved in this browser → shared key (non-empty, not `PASTE_YOUR_KEY_HERE`) → the Key row asks. That file is public: restrict the key in Google Cloud (referrers, Generative Language API only, no billing).
 
 ```bash
 python3 -m http.server 8080
@@ -45,9 +45,7 @@ Key stays in `localStorage` (`cfn_gemini_api_key_v01`). Do not commit it.
 | File | Role |
 |---|---|
 | `index.html` | Redirect to `caption-for-nei.html` |
-| `caption-for-nei.html` | Normal page (compact top bar, markup only) |
-| `caption-for-nei_full.html` | Full page (all settings, markup only) |
-| `caption-for-nei_lite.html` | Redirect to `caption-for-nei.html` (old lite URL) |
+| `caption-for-nei.html` | The page (all settings, markup only) |
 | `caption-for-nei.css` | Styles |
 | `caption-for-nei_config.js` | Window, block colours, split, models, RPM/RPD, vocab list, languages, storage keys, UI text |
 | `caption-for-nei_logic.js` | Mic, Live captions, time windows / blocks, ABC line, chat translate, logs, storage migration |
@@ -181,6 +179,7 @@ TR: My name is Jor. How are you?
 
 ## Changelog
 
+- **v0.19 (5 Dec 2026):** one page only. The Full page is now `caption-for-nei.html`; `caption-for-nei_full.html` and `caption-for-nei_lite.html` are removed. `index.html` still redirects. (This version number was also reserved for a parked translation feature, which stays parked.)
+- **C-R4:** wider Start/Stop button (about 100px, same height) so it is easier to tap.
 - **C-R3 (v0.18, 3 Dec 2026):** cards keep the live transcript word for word. The server's final `inputTranscription` no longer replaces the card; it only ends the segment (and fills the card if that segment had no interim). Window length is 5 s. Output stays Off by default (choice remembered in `cfn_output_v1`); ABC stays Local by default (still `cfn_abc_mode_v1`).
 - **C-R1:** raw Verbatim transcript; duplicate text fixed. `TRANSCRIBE_MODE` is now `VERBATIM` (was `SMART`).
-- **C-R4:** wider Start/Stop button (about 100px, same height) so it is easier to tap.
