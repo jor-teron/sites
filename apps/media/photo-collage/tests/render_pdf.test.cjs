@@ -571,7 +571,8 @@ test('Optional Label & Stamp footer is OFF by default, persists labels, updates 
 
   assert.match(html, /<select id="slot-footer-select"[^>]*>[\s\S]*?<option value="off" selected>Off<\/option>[\s\S]*?<option value="on">On<\/option>/);
   assert.equal(PhotoCollage.getState().showSlotFooter, false);
-  assert.match(slotsCss, /\.slot-footer\s*\{/);
+  assert.match(slotsCss, /\.slot-footer\s*\{[\s\S]*?grid-template-columns:\s*1fr;[\s\S]*?grid-template-rows:\s*1fr 1\.5fr;/);
+  assert.match(printCss, /\.slot-footer\s*\{[\s\S]*?height:\s*22mm\s*!important;[\s\S]*?grid-template-rows:\s*8mm 1fr\s*!important;/);
   assert.match(slotsCss, /\.slot-stamp-area::after\s*\{[\s\S]*?content:\s*'Stamp';/);
   assert.match(printCss, /\.slot-stamp-area::after\s*\{[\s\S]*?content:\s*none\s*!important;/);
   assert.match(printCss, /\.slot-label-input::placeholder\s*\{[\s\S]*?color:\s*transparent\s*!important;/);

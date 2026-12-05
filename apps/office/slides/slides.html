@@ -12,9 +12,14 @@
   Ctrl+Z / Y / S / P, ✓ Saved; in the Hub title bar after hubTitleBarHello), the Hub bar bridge (slides_hub.js: hub-hello ->
   body.in-hub, tabs + deck name) and Print / Export PDF (slides_print.js: @page 10in x 5.625in, one slide per page, the
   browser's print window; PDF = "Save as PDF" there, with an in-app hint).
-  PN4 (this release): .hslides no longer opens. Only .hop is the native format
+  PN6 (this release): File → Close (and Delete deck) end on a "no presentation
+  open" panel. A failed #drive=&file= and a window with no last deck also land
+  there. Cache tags stay ?v=PN4.
+  Legacy (PN5): Hub Office opens slides.html. A failed #drive=&file= stayed on
+  a blank Untitled deck instead of restoring the last localStorage deck. Cache tags stay ?v=PN4.
+  Legacy (PN4): .hslides no longer opens. Only .hop is the native format
   (.pptx and .odp stay). Old .hslides files are the same JSON — rename to .hop to open.
-  Cache tags are ?v=PN4.
+  Cache tags were ?v=PN4.
   Legacy (PN2): File → Export .odp… writes a LibreOffice / OpenDocument presentation
   (slides, text, pictures, simple shapes, tables, notes, a solid background). Saving is still
   .hop. Cache tags were ?v=PN2.
@@ -55,9 +60,11 @@
   <!-- (before HOP1) <title>Slides SL10</title> -->
   <!-- (before SL11) <title>Presentation HOP1</title> -->
   <!-- (before PN4) <title>Presentation PN2</title> -->
+  <!-- (before PN6) <title>Presentation PN5</title> -->
+  <!-- (before PN5) <title>Presentation PN4</title> -->
   <!-- (before PN2) <title>Presentation PN1</title> -->
   <!-- (before PN1) <title>Presentation SL11</title> -->
-  <title>Presentation PN4</title><!-- legacy: <title>Presentation PN2</title> · <title>Presentation PN1</title> · <title>Presentation SL11</title> · <title>Presentation HOP1</title> · <title>Slides SL10</title> · <title>Slides SL9</title> · <title>Slides SL8</title> · <title>Slides SL7</title> · <title>Slides SL6</title> · <title>Slides SL5</title> · <title>Slides SL4</title> · <title>Slides SL3</title> · <title>Slides SL2</title> -->
+  <title>Presentation PN6</title><!-- legacy: <title>Presentation PN5</title> · <title>Presentation PN4</title> · <title>Presentation PN2</title> · <title>Presentation PN1</title> · <title>Presentation SL11</title> · <title>Presentation HOP1</title> · <title>Slides SL10</title> · <title>Slides SL9</title> · <title>Slides SL8</title> · <title>Slides SL7</title> · <title>Slides SL6</title> · <title>Slides SL5</title> · <title>Slides SL4</title> · <title>Slides SL3</title> · <title>Slides SL2</title> -->
   <link rel="icon" href="slides_icon.png">
   <link rel="stylesheet" href="../shared/office-ribbon.css">
   <link rel="stylesheet" href="../shared/office-quick.css">
@@ -68,6 +75,7 @@
   <!-- (before PN2) slides.css?v=PN1 and every script ?v=PN1 -->
   <!-- (before PN1) slides.css?v=SL11 and every script ?v=SL11 -->
   <link rel="stylesheet" href="slides.css?v=PN4">
+  <link rel="stylesheet" href="slides_empty.css?v=PN4">
   <script>try{var s=JSON.parse(localStorage.getItem('slides-settings-v1')||'{}'),m=s.theme||'dark',t=localStorage.getItem('sites-hub.theme');if(m==='dark'||(m==='system'&&(t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches))))document.documentElement.classList.add('dark')}catch(e){document.documentElement.classList.add('dark')}</script>
 </head>
 <body>
@@ -171,6 +179,19 @@
     <button type="button" class="sq" id="b-more" title="All slide actions" aria-label="All slide actions" aria-haspopup="menu" aria-expanded="false">⋯</button>
   </nav>
   <div id="warn" role="alert" hidden><span id="warn-t"></span><button type="button" class="x" id="warn-x" aria-label="Hide warning">×</button></div>
+  <section class="slides-empty-panel" id="empty-panel" aria-labelledby="empty-title" hidden>
+    <div class="slides-empty-card">
+      <span class="slides-empty-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h9l3 3v11H4z"/><path d="M13 5v4h4"/><path d="M8 13h6M8 16h4"/></svg></span>
+      <h2 class="slides-empty-title" id="empty-title">No presentation open</h2>
+      <p class="slides-empty-sub">Start a new presentation or open one.</p>
+      <div class="slides-empty-actions">
+        <button type="button" class="slides-empty-btn slides-empty-primary" id="empty-new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>New</span></button>
+        <button type="button" class="slides-empty-btn" id="empty-open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h6l2 2h10v10H3z"/></svg><span>Open...</span></button>
+      </div>
+      <div class="slides-empty-head" id="empty-recent-head">Recent</div>
+      <div class="slides-empty-recent" id="empty-recent"></div>
+    </div>
+  </section>
   <div id="main">
     <nav id="list" aria-label="Slides" tabindex="0"><ol id="list-in"></ol></nav>
     <div id="work">
@@ -281,6 +302,7 @@
     <!-- (before SL11) no Save / Save As; a .hop file was Export only -->
     <button type="button" role="menuitem" id="btn-save" data-a="save">💾 Save <small>Ctrl+S</small></button>
     <button type="button" role="menuitem" id="btn-save-as" data-a="saveas">💾 Save As…</button>
+    <button type="button" role="menuitem" data-a="close" id="btn-close">✕ Close</button>
     <div class="sep"></div>
     <!-- (before HOP1) Import .hslides… / Export .hslides -->
     <button type="button" role="menuitem" data-a="import">⬆ Import .hop…</button>
@@ -387,9 +409,11 @@
       <h3>About</h3>
       <div class="about">
         <img src="slides_icon.png" alt="" width="40" height="40">
-        <div><b>Hub Office Presentation</b><!-- (before HOP1) <b>Hub Office Slides</b> --> <!-- (before SL10) <span id="ver">SL9</span> --><!-- (before SL11) <span id="ver">HOP1</span> --><!-- (before PN2) <span id="ver">PN1</span> --><!-- (before PN1) <span id="ver">SL11</span> --><!-- (before PN4) <span id="ver">PN2</span> --><span id="ver">PN4</span><!-- legacy: PN2 · PN1 · SL11 · HOP1 · SL10 · SL9 · SL8 · SL7 · SL6 · SL5 · SL4 · SL3 · SL2 -->
+        <div><b>Hub Office Presentation</b><!-- (before HOP1) <b>Hub Office Slides</b> --> <!-- (before SL10) <span id="ver">SL9</span> --><!-- (before SL11) <span id="ver">HOP1</span> --><!-- (before PN2) <span id="ver">PN1</span> --><!-- (before PN1) <span id="ver">SL11</span> --><!-- (before PN4) <span id="ver">PN2</span> --><!-- (before PN6) <span id="ver">PN5</span> --><!-- (before PN5) <span id="ver">PN4</span> --><span id="ver">PN6</span><!-- legacy: PN5 · PN4 · PN2 · PN1 · SL11 · HOP1 · SL10 · SL9 · SL8 · SL7 · SL6 · SL5 · SL4 · SL3 · SL2 -->
           <p>Make simple slide decks: pick a layout for each slide, add titles, bullets and pictures, and give the deck a theme. Decks save on this device as you type, and you can keep several.
             File → Save / Save As and Ctrl+S write a .hop file (open JSON, pictures inside) to Documents in the Hub, a folder you choose, or a download on phones. Export .hop still downloads a fresh copy. Press ▶ Present to show it full screen. Nothing is uploaded.</p>
+          <p>PN6: File → Close (and Delete deck) end on a “no presentation open” panel. A failed #drive=&file= and a window with no last deck also land there. New while empty makes Untitled without asking. Cache tags stay ?v=PN4.</p>
+          <p>PN5: Hub Office opens slides.html. A failed #drive=&file= stays on a blank Untitled deck instead of restoring the last deck. Cache tags stay ?v=PN4.</p>
           <p>PN4: .hslides no longer opens. Only .hop is the native format (.pptx and .odp stay). Old .hslides files are the same JSON — rename to .hop to open.</p>
           <!-- (before PN4) Old .hslides files still open. -->
           <p>PN2: File → Export .odp… writes a LibreOffice presentation (slides, text, pictures, simple shapes, tables, notes, a solid background). Saving is still .hop. The JSON format is unchanged (hub-slides version 6).</p>
@@ -520,6 +544,7 @@
 <script src="slides_save.js?v=PN4"></script>
 <script src="slides_file.js?v=PN4"></script>
 <script src="slides_hop.js?v=PN4"></script>
+<script src="slides_empty.js?v=PN4"></script>
 <script src="slides_edit.js?v=PN4"></script>
 <script src="slides_show.js?v=PN4"></script>
 <script src="slides_list.js?v=PN4"></script>

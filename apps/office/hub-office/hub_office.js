@@ -1,4 +1,8 @@
 /* Hub Office Suite Start Center — hub_office.js */
+/* HO19: Presentation tile opens slides.html (no index.html redirect).
+   A failed Presentation #drive=&file= stays on Untitled (PN5).
+   HO18: failed #drive=&file= stays empty (shared OfficeNative); Hub Office
+   Open / drop / Recent route .xlsm to Spreadsheet; tab labels strip .xlsm. */
 /* HO15: the tiles open on tap; the duplicate '➕ Open <app>' and
    '⚙️ Open Settings' buttons and the tab-bar + are gone.
    HO14: closing a document goes to the nearest document tab to its
@@ -44,7 +48,9 @@
   /* (before HO13) const VERSION = 'HO12b'; */
   /* (before HO14) const VERSION = 'HO13'; */
   /* (before HO15) const VERSION = 'HO14'; */
-  const VERSION = 'HO15';
+  /* (before HO18) const VERSION = 'HO15'; */
+  /* (before HO19) const VERSION = 'HO18'; */
+  const VERSION = 'HO19';
 
   const SUITES = [
     {
@@ -75,7 +81,8 @@
       /* (before HO6) tagline: 'Presentations & Slide Decks' */
       desc: '16:9 slide decks with formatting and full-screen presentation.',
       icon: '../slides/slides_icon.png',
-      url: '../slides/',
+      /* (before HO19) url: '../slides/', (went through index.html redirect before opening slides.html) */
+      url: '../slides/slides.html',
       rootUrl: 'apps/office/slides/'
     },
     {
@@ -110,7 +117,8 @@
   const FORMAT_TABLE = [
     /* (before DW9) { id: 'writer', open: ['.how', '.docx', '.odt'], save: ['.how'], export: ['.docx', '.odt', '.pdf'] }, */
     { id: 'writer', open: ['.how', '.docx', '.odt', '.txt'], save: ['.how'], export: ['.docx', '.odt', '.pdf'] },
-    { id: 'spreadsheet', open: ['.hos', '.xlsx', '.xls', '.ods', '.csv'], save: ['.hos'], export: ['.xlsx', '.ods', '.csv'] },
+    /* (before HO18) { id: 'spreadsheet', open: ['.hos', '.xlsx', '.xls', '.ods', '.csv'], save: ['.hos'], export: ['.xlsx', '.ods', '.csv'] }, */
+    { id: 'spreadsheet', open: ['.hos', '.xlsx', '.xlsm', '.xls', '.ods', '.csv'], save: ['.hos'], export: ['.xlsx', '.ods', '.csv'] },
     /* (before PN4) { id: 'slides', open: ['.hop', '.hslides', '.pptx', '.odp'], save: ['.hop'], export: ['.pptx', '.odp', '.png', '.pdf'] }, */
     { id: 'slides', open: ['.hop', '.pptx', '.odp'], save: ['.hop'], export: ['.pptx', '.odp', '.png', '.pdf'] },
     /* (before BS14) { id: 'base', open: ['.hob', '.hbase', '.odb', '.csv', '.tsv', '.txt', '.xlsx', '.xls', '.json', '.sqlite', '.sqlite3', '.db'], save: ['.hob'], export: ['.odb', '.xlsx', '.csv'] }, */
@@ -127,6 +135,7 @@
     /* (before HO6) txt: 'writer', md: 'writer', markdown: 'writer' */
     hos: 'spreadsheet',
     xlsx: 'spreadsheet',
+    xlsm: 'spreadsheet',
     xls: 'spreadsheet',
     ods: 'spreadsheet',
     csv: 'spreadsheet',
@@ -535,7 +544,8 @@
   function stripDocExt(name) {
     if (typeof OfficeDocName !== 'undefined' && OfficeDocName.stripExt) return OfficeDocName.stripExt(name);
     const s = sanitizeDocName(name);
-    const t = s.replace(/\.(how|hos|hop|hob|hot|docx|odt|txt|xlsx|xls|ods|csv|tsv|pptx|odp|odb|json)$/i, '').trim();
+    /* (before HO18) xlsx|xls — .xlsm stayed on the fallback tab label. */
+    const t = s.replace(/\.(how|hos|hop|hob|hot|docx|odt|txt|xlsx|xlsm|xls|ods|csv|tsv|pptx|odp|odb|json)$/i, '').trim();
     return t || s;
   }
   function displayTabLabel(name) {

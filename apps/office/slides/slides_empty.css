@@ -1,0 +1,102 @@
+/* ============================================================
+   FILE: slides_empty.css
+   ROLE: PN6 "No presentation open" panel (slides_empty.js, Writer DW18 ui/empty.css).
+         body.slides-empty hides the stage and slide list and dims the
+         ribbon; the panel sits in the middle of the window.
+         Phone first; light and dark through the Presentation theme variables.
+   ============================================================ */
+
+body.slides-empty #main { display: none !important; }
+
+body.slides-empty #of-ribbon,
+body.slides-empty #of-tabs { opacity: 0.45; pointer-events: none; filter: grayscale(0.4); }
+
+body.slides-empty #b-name,
+body.slides-empty #saved { visibility: hidden; }
+
+.slides-empty-panel[hidden] { display: none; }
+.slides-empty-panel {
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  flex: 1;
+  min-height: 0;
+  padding: 24px 14px 40px;
+  overflow-y: auto;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.slides-empty-card {
+  width: 100%;
+  max-width: 420px;
+  box-sizing: border-box;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 6px 24px var(--shade);
+  padding: 22px 18px 16px;
+  text-align: center;
+}
+.slides-empty-mark {
+  display: inline-flex;
+  width: 48px; height: 48px;
+  align-items: center; justify-content: center;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #2563eb, #60a5fa);
+  margin-bottom: 8px;
+}
+.slides-empty-mark svg { width: 26px; height: 26px; fill: none; stroke: #fff; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.slides-empty-title { margin: 4px 0 2px; font-size: 18px; font-weight: 600; }
+.slides-empty-sub { margin: 0 0 16px; font-size: 13px; color: var(--mut); }
+
+.slides-empty-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 18px; }
+.slides-empty-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; min-width: 128px;       /* touch size */
+  padding: 0 18px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--fg);
+  font: 500 14px system-ui, -apple-system, "Segoe UI", sans-serif;
+  cursor: pointer;
+}
+.slides-empty-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.slides-empty-btn:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.slides-empty-btn:focus-visible, .slides-empty-item:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.slides-empty-primary { background: var(--acc); border-color: transparent; color: #fff; }
+.slides-empty-primary:hover { background: var(--acc); filter: brightness(1.08); }
+
+.slides-empty-head {
+  text-align: left;
+  font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--mut);
+  padding: 0 4px 6px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 4px;
+}
+.slides-empty-recent { display: flex; flex-direction: column; text-align: left; max-height: 40dvh; overflow-y: auto; }
+.slides-empty-item {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; min-height: 44px;
+  padding: 0 8px;
+  border: 0; border-radius: 8px;
+  background: transparent; color: var(--fg);
+  font: 14px system-ui, -apple-system, "Segoe UI", sans-serif; text-align: left; cursor: pointer;
+}
+.slides-empty-item:hover { background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.slides-empty-item svg { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--mut); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.slides-empty-item span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slides-empty-none { padding: 10px 4px; font-size: 13px; color: var(--mut); }
+
+/* Disabled File menu items while empty */
+#menu-deck button:disabled { opacity: 0.45; cursor: default; pointer-events: none; }
+
+@media (min-width: 700px) {
+  .slides-empty-panel { align-items: center; padding: 32px 24px 64px; }
+  .slides-empty-card { padding: 28px 28px 20px; }
+}
+
+@media print { .slides-empty-panel { display: none !important; } }

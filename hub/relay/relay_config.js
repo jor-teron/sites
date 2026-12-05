@@ -6,7 +6,7 @@ const DEFAULTS = {
   HOST: '127.0.0.1', PORT: 8787, MODULES: ['mcp', 'tcp', 'fetch'],
   CORS_ORIGINS: ['https://jor-teron.github.io', 'http://localhost:8787', 'http://127.0.0.1:8787'],
   PUBLIC_HOSTS: [], TOKEN: '', TLS_CERT: '', TLS_KEY: '',
-  TCP_ALLOWLIST: [], TCP_ALLOWLIST_FILE: '', FETCH_ALLOWLIST: [],
+  TCP_ALLOWLIST: [], TCP_ALLOWLIST_FILE: '', FETCH_ALLOWLIST: [], STDIO_MCP_SERVERS: {},
   MAX_BODY: 10 * 1024 * 1024, MAX_FRAME: 10 * 1024 * 1024, MAX_BUFFER: 20 * 1024 * 1024,
   MAX_CONNECTIONS: 64, RPC_MAX_PENDING: 128,
   RPC_TIMEOUT_MS: 60000, UPSTREAM_TIMEOUT_MS: 30000, IDLE_TIMEOUT_MS: 300000,
@@ -28,7 +28,13 @@ function validateConfig(input) {
     if (!Array.isArray(cfg[key]) || cfg[key].some(v => typeof v !== 'string')) throw new Error('Invalid ' + key);
     cfg[key] = [...new Set(cfg[key])];
   }
-  if (cfg.MODULES.some(name => !['mcp', 'tcp', 'fetch'].includes(name))) throw new Error('Unknown module');
+  if (cfg.MODULES.some(name => !['mcp', 'tcp', 'fetch', 'stdio_mcp'].includes(name))) throw new Error('Unknown module');
+  if (!cfg.STDIO_MCP_SERVERS || typeof cfg.STDIO_MCP_SERVERS !== 'object' || Array.isArray(cfg.STDIO_MCP_SERVERS)) throw new Error('Invalid STDIO_MCP_SERVERS');
+  for (const [slug, spec] of Object.entries(cfg.STDIO_MCP_SERVERS)) {
+    if (!/^[a-zA-Z0-9_-]{1,40}$/.test(slug) || !spec || typeof spec !== 'object' || typeof spec.command !== 'string' || !spec.command.trim()) throw new Error('Invalid STDIO_MCP_SERVERS entry: ' + slug);
+    if (spec.args !== undefined && (!Array.isArray(spec.args) || spec.args.some(a => typeof a !== 'string'))) throw new Error('Invalid STDIO_MCP_SERVERS args: ' + slug);
+    if (spec.cwd !== undefined && typeof spec.cwd !== 'string') throw new Error('Invalid STDIO_MCP_SERVERS cwd: ' + slug);
+  }
   if (typeof cfg.HOST !== 'string' || !cfg.HOST) throw new Error('HOST is required');
   for (const key of ['TOKEN', 'TLS_CERT', 'TLS_KEY', 'TCP_ALLOWLIST_FILE']) if (typeof cfg[key] !== 'string') throw new Error('Invalid ' + key);
   if (cfg.TOKEN && (cfg.TOKEN.length < 16 || cfg.TOKEN.length > 512)) throw new Error('TOKEN must be 16 to 512 characters');
@@ -55,7 +61,7 @@ function loadConfig(args = [], env = process.env) {
     if (flag === '--config' || key) {
       if (!args[i + 1] || args[i + 1].startsWith('--')) throw new Error('Missing value for ' + flag);
       if (flag === '--config') file = args[++i]; else flags[key] = args[++i];
-    } else if (/^--no-(mcp|tcp|fetch)$/.test(flag)) (flags.DISABLED ||= []).push(flag.slice(5));
+    } else if (/^--no-(mcp|tcp|fetch|stdio_mcp)$/.test(flag)) (flags.DISABLED ||= []).push(flag.slice(5));
     else throw new Error('Unknown option: ' + flag);
   }
   if (flags.HELP) return { HELP: true };

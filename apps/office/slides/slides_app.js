@@ -38,16 +38,24 @@
    PN4: .hslides no longer opens. Only .hop is the native format (.pptx and .odp stay).
      An old .hslides file is the same JSON — rename it to .hop to open it.
      A .hslides file (picker, drop, or Hub hash) gets the in-app
-     "This is not a Presentation file." dialog. */
+     "This is not a Presentation file." dialog.
+   PN5: Hub Office opens slides.html. If #drive=&file= names a file and that
+     open / .pptx / .odp import fails, boot stays on a blank Untitled deck
+     instead of restoring the last localStorage deck. ?new=1 is still Untitled.
+   PN6: File → Close and Delete deck end on a "no presentation open" panel.
+     A failed named hash and a window with no last localStorage deck also
+     land there. New while empty makes Untitled N without asking. */
 (function () {
   'use strict';
   /* (before SL10) var VERSION = 'SL9'; */
   /* (before HOP1) var VERSION = 'SL10'; */
   /* (before SL11) var VERSION = 'HOP1'; */
   /* (before PN4) var VERSION = 'PN2'; */
+  /* (before PN6) var VERSION = 'PN5'; */
+  /* (before PN5) var VERSION = 'PN4'; */
   /* (before PN2) var VERSION = 'PN1'; */
   /* (before PN1) var VERSION = 'SL11'; */
-  var VERSION = 'PN4';   /* legacy: 'PN2' · 'PN1' · 'SL11' · 'HOP1' · 'SL10' · 'SL9' · 'SL8' · 'SL7' · 'SL6' · 'SL5' · 'SL4' · 'SL3' · 'SL2' */
+  var VERSION = 'PN6';   /* legacy: 'PN5' · 'PN4' · 'PN2' · 'PN1' · 'SL11' · 'HOP1' · 'SL10' · 'SL9' · 'SL8' · 'SL7' · 'SL6' · 'SL5' · 'SL4' · 'SL3' · 'SL2' */
   var $ = function (id) { return document.getElementById(id); };
   var deck = null;
 
@@ -124,9 +132,10 @@
     return uniqueName('Untitled deck');
   }
   function markAutoName(name) { if (window.SLHop && SLHop.isAutoName) SLHop.autoName = name; }
+  function noDeck() { return !deck || (window.SLEmpty && SLEmpty.isEmpty()); }
   function saveHop(opts) {
     opts = opts || {};
-    if (!deck) return Promise.resolve(false);
+    if (noDeck()) return Promise.resolve({ wrote: false, empty: true });
     flushNotes(true);
     SLSave.saveDeck(deck);
     var localOk = SLSave.flush() !== false && !SLSave.memOnly;
@@ -148,6 +157,7 @@
     return write();
   }
   function autosaveHop() {
+    if (noDeck()) return;
     if (!window.SLHop || !SLHop.dest) return;
     if (window.SLPics && typeof SLPics.hydrate === 'function') {
       SLPics.hydrate(deck).then(function () { SLHop.autosave(); }, function () { SLHop.autosave(); });
@@ -191,7 +201,7 @@
   /* ---------- saving ---------- */
   var savedT = 0;
   function status(txt, warn) { var s = $('saved'); s.textContent = txt; s.classList.toggle('warn', !!warn); }
-  function dirty() { status('Saving…'); SLSave.saveDeck(deck); }
+  function dirty() { if (noDeck()) return; status('Saving…'); SLSave.saveDeck(deck); }
   SLSave.onSaved = function (ok) {
     clearTimeout(savedT);
     if (SLSave.memOnly) status('Not saved (memory only)', true); else status(ok ? 'Saved' : 'Not saved', !ok);
@@ -205,6 +215,7 @@
   var holdCurrent = false;
   function showDeck(d) {
     /* (before HO12) deck = d; SLSave.setCurrent(d.id); */
+    if (window.SLEmpty && SLEmpty.isEmpty()) SLEmpty.leave('open');
     deck = d;
     if (!holdCurrent) SLSave.setCurrent(d.id);
     holdCurrent = false;
@@ -293,6 +304,7 @@
     });
   } */
   function newDeck() {
+    if (window.SLEmpty && SLEmpty.isEmpty()) return newHere();
     var proposed = untitledDeckName();
     askName('New deck', proposed, 'Create').then(function (n) {
       if (n === null) return;
@@ -300,6 +312,17 @@
       /* An unchanged proposal is auto-made: its first .hop save never asks about a clash. */
       if (!n || n === proposed) markAutoName(proposed);
     });
+  }
+  /* PN6: New while empty — Untitled N in this window, no name dialog. */
+  function newHere() {
+    if (window.SLEmpty) SLEmpty.leave('new');
+    holdCurrent = true;
+    detachHop();
+    var n = untitledDeckName();
+    showDeck(SLSave.cleanDeck({ name: n, slides: [{}] }));
+    markAutoName(n);
+    status('Saved'); toast('New deck');
+    if (SLEdit.focusTitle) SLEdit.focusTitle();
   }
   function fmtDate(ms) { try { return new Date(ms).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (_) { return ''; } }
   function openDeck() {
@@ -322,14 +345,61 @@
     });
   }
   function deleteDeck() {
+    if (noDeck()) return;
     var n = deck.slides.length;
     confirmDanger('Delete deck “' + deck.name + '”?', 'All ' + n + (n === 1 ? ' slide' : ' slides') + ' in it will be deleted from this device. This can’t be undone (Export first to keep a copy).', 'Delete deck').then(function (ok) {
       if (!ok) return;
       var id = deck.id, name = deck.name; SLSave.deleteDeck(id);
-      var next = SLSave.list()[0], d = next && SLSave.load(next.id);
-      /* (before HO12b) detachHop(); showDeck(d || SLSave.newDeck('Untitled deck')); */
-      detachHop(); showDeck(d || SLSave.newDeck(untitledDeckName()));
+      /* (before PN6) var next = SLSave.list()[0], d = next && SLSave.load(next.id);
+         detachHop(); showDeck(d || SLSave.newDeck(untitledDeckName())); */
+      detachHop();
+      if (window.SLEmpty) SLEmpty.enter('delete');
       toast('Deleted “' + name + '”');
+    });
+  }
+  /* PN6: File → Close. Flush the in-browser copy; autosave a bound .hop if dest
+     exists (never create a new .hop). Then the empty panel. Not Delete. */
+  function closeDeck() {
+    if (window.SLEmpty && SLEmpty.isEmpty()) return Promise.resolve(false);
+    if (!deck) return Promise.resolve(false);
+    var name = deck.name || 'Untitled';
+    var dest = window.SLHop && SLHop.dest;
+    var destKind = dest && dest.kind;
+    var willWrite = window.SLEmpty ? SLEmpty.flushWrites({ destKind: destKind }) : !!(destKind === 'handle' || destKind === 'hub');
+    var blank = window.SLEmpty ? SLEmpty.deckBlank(deck) : false;
+    var dirtyClose = !blank;
+    var decision = window.SLEmpty && SLEmpty.closeDecision
+      ? SLEmpty.closeDecision({ dirty: dirtyClose, canSaveBack: willWrite })
+      : (dirtyClose && !willWrite ? 'confirm' : 'close');
+    function finish(discard) {
+      try { flushNotes(true); } catch (_) { /* */ }
+      SLSave.saveDeck(deck);
+      SLSave.flush();
+      var hop = (!discard && willWrite) ? saveHop({}) : Promise.resolve(false);
+      return Promise.resolve(hop).catch(function () { return false; }).then(function () {
+        if (window.SLEmpty) SLEmpty.enter('close');
+        toast(discard ? 'Closed without saving' : 'Closed');
+        return true;
+      });
+    }
+    if (decision !== 'confirm') return Promise.resolve(finish(false));
+    return dialog({
+      title: 'Close presentation?',
+      msg: '"' + name + '" has changes that cannot be saved back to its file. Save a copy with Save As, or discard the changes?',
+      buttons: [
+        { label: 'Cancel', v: 'cancel' },
+        { label: 'Discard', v: 'discard', cls: 'danger' },
+        { label: 'Save As...', v: 'saveas', cls: 'acc' }
+      ]
+    }).then(function (choice) {
+      if (!choice || choice === 'cancel') return false;
+      if (choice === 'saveas') {
+        return saveHop({ explicit: true, saveAs: true }).then(function (ok) {
+          if (!ok) return false;
+          return finish(false);
+        });
+      }
+      return finish(true);
     });
   }
   /* ---------- SL2 Present ---------- */
@@ -347,11 +417,13 @@
     dirty();
   }
   function present(fromStart) {
+    if (noDeck()) return;
     if (SLShow.on()) return;
     prepareShow();
     SLShow.enter(deck.slides, fromStart ? 0 : deck.cur, deck.theme || 'light', { master: deck.master, onKeep: keepInk });
   }
   function presentView(fromStart) {
+    if (noDeck()) return;
     if (SLShow.on()) return;
     prepareShow();
     var start = fromStart ? 0 : deck.cur, th = deck.theme || 'light';
@@ -944,6 +1016,7 @@
     if (a === 'new') newDeck(); else if (a === 'open') openDeck(); else if (a === 'rename') renameDeck();
     else if (a === 'save') saveHop({ explicit: true });
     else if (a === 'saveas') saveHop({ explicit: true, saveAs: true });
+    else if (a === 'close') closeDeck();
     else if (a === 'import') { $('file-in').value = ''; $('file-in').click(); }
     else if (a === 'importpptx') { $('pptx-in').value = ''; $('pptx-in').click(); }
     else if (a === 'export') exportDeck(); else if (a === 'pptx') exportPptx(); else if (a === 'odp') exportOdp(); else if (a === 'png') exportPng();
@@ -1207,7 +1280,7 @@
   /* ---------- SL4 Print / Export PDF (slides_print.js) ---------- */
   var printing = false;
   function printDeck(pdf, notes, hidden) {
-    if (printing || SLShow.on() || !deck) return Promise.resolve(false);
+    if (printing || SLShow.on() || noDeck()) return Promise.resolve(false);
     closeMenus(); flushNotes(true); SLSave.flush(); SLEdit.select('');
     var n = (deck.slides || []).filter(function (s) { return hidden || !s.hide; }).length;
     if (!n) n = deck.slides.length;
@@ -1348,7 +1421,7 @@
     canUndo: function () { return !!deck && undo.length > 0; }, canRedo: function () { return !!deck && redo.length > 0; },
     /* (before SL11) Save / Ctrl+S only flushed localStorage: SLSave.saveDeck(deck); return SLSave.flush() !== false && !SLSave.memOnly; */
     save: function () { return saveHop({ explicit: true }); },
-    canSave: function () { return !!deck; },
+    canSave: function () { return !noDeck(); },
     print: function () { if (!blocked()) printWithHidden(false, false); },
     /* Ctrl+Z / Y: the app undo outside the text boxes; inside them (and in dialogs) the browser's own text undo */
     undoKey: function (ev) { var t = ev.target; return !blocked() && !(t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT' || t.isContentEditable)); },
@@ -1358,7 +1431,7 @@
     mount: $('top'), before: $('b-deck'), fallback: $('of-ribbon')
   });
   SLHub.init({ tabs: TABS, activeTab: activeTab, selectTab: selectTab, openFile: openFile, openSettings: openSettings,
-    title: function () { return deck ? deck.name : 'Presentation'; } });   /* (before HOP1) fallback 'Slides' */
+    title: function () { return (window.SLEmpty && SLEmpty.isEmpty()) ? '' : (deck ? deck.name : 'Presentation'); } });   /* (before HOP1) fallback 'Slides' */
   wireFmt();
 
   /* ---------- start: the last deck, else the newest, else a first deck ---------- */
@@ -1387,18 +1460,12 @@
     var isNew = (typeof OfficeNewDoc !== 'undefined' && OfficeNewDoc.isNewDocLaunch)
       ? OfficeNewDoc.isNewDocLaunch(location.search)
       : (typeof URLSearchParams !== 'undefined' && new URLSearchParams(location.search).get('new') === '1');
-    var d;
-    if (isNew) {
-      holdCurrent = true;
-      /* (before HO12b) d = SLSave.cleanDeck({ name: 'Untitled deck', slides: [{}] }); */
-      d = SLSave.cleanDeck({ name: untitledDeckName([], typeof OfficeDocName !== 'undefined' && OfficeDocName.preferred ? OfficeDocName.preferred() : 0), slides: [{}] });
-    } else {
-      var id = SLSave.currentId();
-      d = id && SLSave.load(id);
-      if (!d) { var f = SLSave.list()[0]; d = f && SLSave.load(f.id); }
-      if (!d) d = SLSave.newDeck('My first deck', [{ title: 'Welcome to Presentation', body: 'Type a title above and bullets here\nOne bullet per line\n\tPress Tab to indent a line\nAdd slides with ＋ New slide' }]);   /* (before HOP1) title: 'Welcome to Slides' · legacy (SL1 – SL3): …Add slides with ＋ Slide */
-    }
-    showDeck(d); if (!isNew && !SLSave.memOnly) status('Saved');
+    var hashFile = (window.SlidesHop && typeof SlidesHop.hashNamesFile === 'function')
+      ? SlidesHop.hashNamesFile(location.hash, window.FsRef && window.FsRef.parse)
+      : false;
+    var restoreLast = !(window.SlidesHop && typeof SlidesHop.restoreLastOnBoot === 'function')
+      ? !isNew
+      : SlidesHop.restoreLastOnBoot({ officeNew: isNew, hashFile: hashFile });
     if (window.SlidesHop && !window.SLHop) {
       SlidesHop.install({
         capture: function () { return deck; },
@@ -1418,6 +1485,7 @@
         setName: function (name) {
           /* skip while a hash / File open is still applying (the new deck already has its name) */
           if (window.SLHop && SLHop.skipWrite) return;
+          if (window.SLEmpty && SLEmpty.isEmpty()) return;
           if (!deck || !name || name === deck.name) return;
           deck.name = name;
           $('deck-name').textContent = name;
@@ -1435,10 +1503,48 @@
         promptName: function (cur) { return askName('Save as', cur || (deck && deck.name) || '', 'Save'); }
       });
     }
+    if (window.SLHop) SLHop.bind();
+    if (window.SLEmpty) {
+      SLEmpty.bind({
+        newHere: newHere,
+        openFile: function () { var inp = $('file-in'); if (!inp) return; inp.value = ''; inp.click(); },
+        toast: function (m) { toast(m); },
+        dummy: function () {
+          deck = SLSave.cleanDeck({ name: '', slides: [{}] });
+          undo = []; redo = [];
+          $('deck-name').textContent = '';
+          document.title = 'Presentation ' + VERSION;
+          if ($('saved')) $('saved').textContent = '';
+          if (window.SLHub) SLHub.title();
+        }
+      });
+    }
+    var d;
+    /* (before PN5) if (isNew) { holdCurrent = true; d = SLSave.cleanDeck({ name: untitledDeckName([], …), slides: [{}] }); }
+       else { last localStorage deck / newest / My first deck — a failed #drive=&file= kept that deck. } */
+    /* (before PN6) if (!restoreLast) untitled; else last / newest / My first deck. A failed named hash stayed on Untitled. */
+    if (!restoreLast) {
+      if (hashFile && window.SLEmpty) {
+        SLEmpty.enter('boot-empty');
+      } else {
+        holdCurrent = true;
+        /* (before HO12b) d = SLSave.cleanDeck({ name: 'Untitled deck', slides: [{}] }); */
+        d = SLSave.cleanDeck({ name: untitledDeckName([], typeof OfficeDocName !== 'undefined' && OfficeDocName.preferred ? OfficeDocName.preferred() : 0), slides: [{}] });
+        showDeck(d);
+      }
+    } else {
+      var id = SLSave.currentId();
+      d = id && SLSave.load(id);
+      if (!d) { var f = SLSave.list()[0]; d = f && SLSave.load(f.id); }
+      if (!d) {
+        if (window.SLEmpty) SLEmpty.enter('boot-empty');
+      } else {
+        showDeck(d); if (!SLSave.memOnly) status('Saved');
+      }
+    }
     if (window.SLHop) {
-      SLHop.bind();
       /* HO12b: a new tab's deck is Untitled N; also skip names used by .hop files in Documents. */
-      if (isNew && deck) {
+      if (isNew && deck && !(window.SLEmpty && SLEmpty.isEmpty())) {
         markAutoName(deck.name);
         if (SLHop.list) SLHop.list().then(function (rows) {
           if (!deck || !SLHop.isAutoName || !SLHop.isAutoName(deck.name)) return;
@@ -1456,14 +1562,19 @@
       }
       /* (before PN1) SLHop.openFromHash(); */
       /* (before PN4) SLHop.openFromHash().then(function (ok) { if (!ok) return openImportFromHash(); }); */
+      /* (before PN5) a failed named hash still left the last localStorage deck on screen. */
+      /* (before PN6) a failed named hash stayed on a blank Untitled deck. */
       SLHop.openFromHash().then(function (ok) {
-        if (ok) return;
+        if (ok) return true;
         var ref = (window.FsRef && typeof window.FsRef.parse === 'function' && window.location) ? window.FsRef.parse(window.location.hash) : null;
         if (ref && ref.name && /\.hslides$/i.test(ref.name)) {
           dialog({ title: 'Could not import', msg: 'This is not a Presentation file.', buttons: [{ label: 'OK', v: true, cls: 'acc' }] });
-          return;
+          return false;
         }
         return openImportFromHash();
+      }).then(function (ok) {
+        if (!ok && hashFile && window.SLEmpty && SLEmpty.isEmpty() && SLEmpty.dropHash) SLEmpty.dropHash();
+        return ok;
       });
       addEventListener('pagehide', autosaveHop);
       document.addEventListener('visibilitychange', function () {
@@ -1471,7 +1582,7 @@
       });
     }
     /* SL3: a few seconds after start, drop stored pictures that no deck uses any more */
-    if (!SLSave.memOnly) setTimeout(function () { var keep = SLSave.picKeys(); deck.slides.forEach(function (s) { (s.pics || []).forEach(function (p) { if (p.key) keep[p.key] = 1; }); }); SLPics.gc(keep); }, 4000);
+    if (!SLSave.memOnly) setTimeout(function () { var keep = SLSave.picKeys(); if (deck && deck.slides) deck.slides.forEach(function (s) { (s.pics || []).forEach(function (p) { if (p.key) keep[p.key] = 1; }); }); SLPics.gc(keep); }, 4000);
   })();
 
   window.Slides = {
@@ -1486,6 +1597,7 @@
     undo: function () { return swap(undo, redo, 'Undo'); }, redo: function () { return swap(redo, undo, 'Redo'); },
     busy: function () { return busy; },
     /* SL4 */
-    tab: activeTab, selectTab: selectTab, print: printDeck, exportPdf: exportPdf, canUndo: function () { return undo.length > 0; }, canRedo: function () { return redo.length > 0; }
+    tab: activeTab, selectTab: selectTab, print: printDeck, exportPdf: exportPdf, canUndo: function () { return undo.length > 0; }, canRedo: function () { return redo.length > 0; },
+    empty: function () { return window.SLEmpty ? SLEmpty.isEmpty() : false; }, close: closeDeck, newHere: newHere
   };
 })();

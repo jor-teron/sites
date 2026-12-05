@@ -909,6 +909,15 @@
       /* (before HO12b) a new tab kept the name from fillNameIfEmpty:
       if (typeof OfficeNewDoc !== 'undefined' && OfficeNewDoc.isNewDocLaunch && OfficeNewDoc.isNewDocLaunch()) return false; */
       if (typeof OfficeNewDoc !== 'undefined' && OfficeNewDoc.isNewDocLaunch && OfficeNewDoc.isNewDocLaunch()) return How.nameNew().then(function () { return false; });
+      /* (before DW27) a failed #drive=&file= still opened the newest Documents .how:
+      if (!How.inHub() || !How.canLocal()) return false;
+      return How.list().then(function (rows) {
+        if (rows.length) return How.openName(rows[0].name, { quiet: true });
+        return false;
+      }); */
+      var S = D();
+      if (S.empty && S.empty.hashHasFile && typeof window !== 'undefined' &&
+          S.empty.hashHasFile(window.location.hash, window.FsRef && window.FsRef.parse)) return false;
       if (!How.inHub() || !How.canLocal()) return false;
       return How.list().then(function (rows) {
         if (rows.length) return How.openName(rows[0].name, { quiet: true });

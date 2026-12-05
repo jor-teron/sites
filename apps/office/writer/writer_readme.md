@@ -12,7 +12,8 @@ Formerly Draftly. Since DF25 the folder is `apps/office/writer/`, the files are 
 <!-- (before DW16) The page title and `Writer.config.release` are `DW14` (DW10 is kept for a later release). -->
 <!-- (before DW17) The page title and `Writer.config.release` are `DW16` (DW10 is kept for a later release). -->
 <!-- (before DW26) The page title and `Writer.config.release` are `DW17` (DW10 is kept for a later release). -->
-The page title and `Writer.config.release` are `DW26` (DW10 is kept for a later release).
+<!-- (before DW27) The page title and `Writer.config.release` are `DW26` (DW10 is kept for a later release). -->
+The page title and `Writer.config.release` are `DW27` (DW10 is kept for a later release).
 
 ## DW13c — letterhead header and footer (one full-width block, resizable picture, grows to fit)
 
@@ -462,3 +463,8 @@ IC6: icon redrawn plain without tile; old icon kept as *_icon_before_IC6.png
 - **First paint:** `writer.html` loads only the core stylesheets upfront (16 blocking stylesheets, `ui/print.css` as `media="print"`, 8 secondary stylesheets non-blocking via `media="print" onload="this.media='all'"`). All 51 core `<script>` tags use `defer` in dependency order so the toolbar, ribbon, blank page and status bar paint immediately, with a subtle `Loading…` hint and pre-ready button disabling + click queuing until `Writer.docs.load()` completes.
 - **On-demand extras (21 scripts + 5 stylesheets):** `modules/writer-vendor.js` loads export (`writer-export.js`, `writer-zip.js`, `writer-odtgen.js`, `writer-docxgen.js`, `writer-pdfgen.js`, `writer-pdf.js`), import/drag-drop (`writer-docxread.js`, `writer-odtread.js`, `writer-txt.js`, `writer-imgdrop.js`, `writer-docxopen.js`), mail merge (`writer-csv.js`, `writer-numfmt.js`, `writer-xlsx.js`, `writer-hos.js`, `writer-merge.js`, `writer-merge-ui.js`, `ui/merge.css`), header/footer images (`writer-hfimg.js`), Find & Replace (`writer-find.js`, `ui/find.css`), Review helpers (`writer-writetext.js`, `writer-write.js`, `ui/write.css`), custom margins CSS (`ui/margins.css`), and Settings panel (`../shared/office-settings.css` + lazy `OfficeSettings.create({ lazy: true })`) on first use. Word count and status bar stay in core (`writer-wordcount.js`).
 - **Hub Office:** `apps/office/hub-office/hub_office.js` opens `../writer/writer.html` directly instead of redirecting through `index.html`.
+
+## DW27 — a failed file link stays on the empty panel
+
+- If the URL hash names a Writer file (`#drive=&file=` with `.how` / `.docx` / `.odt` / `.txt`) and that open fails, Writer does not restore the newest Documents `.how`. The empty panel (New / Open / Recent) is shown instead. `?new=1` still starts a blank document; a Hub window with no file hash still restores the last `.how`.
+- Code: `modules/writer-how.js` (`How.start`), `modules/writer-docs.js` (`load`). Test: `node --test apps/office/writer/test/test-dw18-close.cjs`.

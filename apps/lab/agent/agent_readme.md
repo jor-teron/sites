@@ -615,3 +615,48 @@ The app icon is a robot head (`agent_icon.png`, with `agent_icon.svg` as the sou
 ### Legacy code notes — AG45
 - The previous flask lines stay in `agent.html`, `app/gui/bubbles.js` and `app/gui/chat.js`, commented with `(before AG45)`.
 - The service worker keeps `AG45 Legacy: VER = 'agent-ag44'`. The previous `VER = 'agent-ag44'` line is commented with `(before AG45)`.
+
+## AG46 — Connectors & MCP Phase 1
+
+Expands Settings → **Connectors &amp; MCP** (`#sc_mcp`, `#mcpDlg`) on top of `AG44` Streamable HTTP:
+
+- **Connector presets** (`app/core/connectors.js`, `HR.connectors`): `custom` (Custom HTTP MCP), `web_mcp` (Web MCP `/mcp/<PIN>`), `hub_relay` (Hub Relay RL1 `/mcp/<PIN>`), `bearer_api` (Hosted Bearer MCP), and `api_key_header` (Header-Key MCP). PIN-based presets build `/mcp/<PIN>` from a relay base URL and keep the PIN masked in the UI.
+- **Custom HTTP headers:** optional `Header: value` pairs per connector (`headers` in `agent.mcp`, sanitized against CRLF and reserved MCP/HTTP protocol headers) sent alongside optional `Authorization: Bearer`. Secrets stay in `localStorage['agent.mcp']` and are omitted from `HR.mcp.servers()`, tool schemas, and prompts.
+- **Granular approvals & per-tool toggles:** server approval mode supports `ask` (every call), `readonly` (auto-allows tools with `annotations.readOnlyHint`), and `always` (kept synced with `always`). Each discovered tool can be enabled/disabled (`setToolEnabled`) and given a per-tool override (`inherit` / `ask` / `always` via `setToolApproval`).
+- **Session recovery & prompt awareness:** `runTool()` automatically re-handshakes once and retries if a server rejects an expired `Mcp-Session-Id` (`404` or session error). `app/core/prompt.js` adds an active `Connected MCP / Connectors` summary line in `Current settings` when connected MCP tools are registered.
+- **Offline cache & tests:** `agent_sw.js` bumps `VER` to `'agent-ag46'` and precaches `app/core/connectors.js`. Tests in `tests/ag46_connectors.test.cjs`.
+
+## AG47 — MCP Resources, Prompts & Rich Outputs (Phase 2)
+
+Extends `HR.mcp` (`app/core/mcp.js`), tool rendering, and the composer with full MCP resource/prompt primitives:
+
+- **Resources & Prompts discovery:** `connect()` inspects `capabilities.resources` / `capabilities.prompts` from `initialize` and fetches paged `resources/list` and `prompts/list`. When a connected server exposes resources, `<slug>__read_resource` is registered automatically (read-only hint, auto-allowed in `readonly` mode).
+- **Composer picker (`app/gui/mcpattach.js`, `HR.mcpAttach`):** `#btnMcpCtx` appears beside `📷` whenever connected servers advertise resources or prompts, opening `#mcpCtxDlg` to attach resource contents as dismissible context chips (`#mcpCtxRow`) or insert resolved `prompts/get` templates (collecting arguments via `UiDialog.ask`) into the composer.
+- **Rich tool outputs (`resultOf`, `loop.js`, `bubbles.js`):** safe base64 images (`png`/`jpeg`/`webp`/`gif`) returned by `tools/call` or `resources/read` flow through `ctx.media()` onto tool messages and render inside `.tool-imgs` in chat.
+- **Offline cache & tests:** `agent_sw.js` bumps `VER` to `'agent-ag47'` and precaches `app/gui/mcpattach.js`. Tests in `tests/ag47_mcp_primitives.test.cjs`.
+
+## AG48 — Hub-Native Connectors & Local Stdio Bridge (Phase 3)
+
+Adds zero-server Hub connectors (`app/core/hubconn.js`) and an optional RL1 stdio MCP bridge (`hub/relay/mod_stdio_mcp.js`):
+
+- **Built-in Hub Connectors (`HR.hubConn`, `agent.hubconn`, off by default):**
+  - **Hub Local (OPFS / `FsDrives` 'local'):** `hub_local__list_dir`, `hub_local__read_file`, and opt-in `hub_local__write_file` (always asks via `HR.approve`).
+  - **Hub Relay Fetch:** `hub_relay__fetch` forwards `GET` requests through the user's RL1 `POST /fetch` endpoint (with optional `X-Relay-Token`) for zero-credit, allowlisted page reading.
+- **Local Stdio MCP Bridge (`hub/relay/mod_stdio_mcp.js` + `local_stdio` preset):**
+  - Opt-in RL1 module `stdio_mcp` bridges `POST /stdio-mcp/<slug>` (Streamable HTTP) to allowlisted commands in `STDIO_MCP_SERVERS` (fail-closed when empty, `shell: false`).
+  - `app/core/mcp.js` remains 100% Streamable HTTP (`ag44.test.cjs` invariant preserved).
+- **Offline cache & tests:** `agent_sw.js` bumps `VER` to `'agent-ag48'` and precaches `app/core/hubconn.js`. Tests in `tests/ag48_hub_connectors.test.cjs` and `hub/relay/tests/stdio_mcp.test.cjs`.
+
+## AG49 — MCP & Connector Module Refactoring
+
+Splits the two largest MCP files into single-purpose modules without changing any public `HR.*` API:
+
+- **`app/core/mcp_rpc.js` (`HR.mcpRpc`):** isolates Streamable HTTP + SSE JSON-RPC transport, session handshakes, expired-session retry (`rpcSession`), and paged list fetching (`listPaged`) from `app/core/mcp.js`.
+- **`app/gui/mcpdlg.js` (`HR.mcpDlg`) & `app/gui/hubconnset.js` (`HR.hubConnSet`):** isolate `#mcpDlg` modal form logic and `#hubConnBox` built-in Hub Connector controls from `app/gui/mcpset.js`.
+- **Offline cache & tests:** `agent_sw.js` bumps `VER` to `'agent-ag49'` and precaches `mcp_rpc.js`, `mcpdlg.js`, and `hubconnset.js`. Tests in `tests/ag49_refactor.test.cjs`.
+
+## AG50 — Pre-filled Hugging Face MCP Preset
+
+- Adds `huggingface` (`Hugging Face MCP`) preset in `app/core/connectors.js` with `defaultName: 'Hugging Face'` and `defaultUrl: 'https://hf.co/mcp'`.
+- `app/gui/mcpdlg.js` pre-fills both `#mcpName` and `#mcpUrl` when switching presets in Add mode (`defaultName` / `defaultUrl`).
+- `agent_sw.js` bumps `VER` to `'agent-ag50'`.

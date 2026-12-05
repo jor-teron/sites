@@ -133,6 +133,14 @@ HR.prompt = (function () {
     L.push(await part('prompt_memory.txt', have.memory_read ? 'on' : 'off'));
     if (have.memory_search) L.push(await part('prompt_memory.txt', 'search'));   /* AG33 */
     if (have.memory_semantic_search) L.push(await part('prompt_memory.txt', 'semantic'));   /* AG34 */
+    if (HR.mcp && HR.mcp.servers && HR.tools.list().some(function (t) { return !!(t && t.mcp); })) {
+      var mcpLine = (HR.connectors && HR.connectors.promptSummary) ? HR.connectors.promptSummary(HR.mcp.servers()) : '';
+      if (mcpLine) L.push(mcpLine);
+    }
+    if (HR.hubConn && HR.hubConn.promptSummary && HR.tools.list().some(function (t) { return !!(t && t.hubConn); })) {
+      var hcLine = HR.hubConn.promptSummary();
+      if (hcLine) L.push(hcLine);
+    }
     return L.join('\n');
   }
   /* AG35: stable-first order for provider prefix caching. Static parts first (system.md, settings/tool lines, the AG31

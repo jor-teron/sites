@@ -46,7 +46,7 @@ HR.chat = (function () {
   function toolStart(c) {
     var m = { role: 'tool', tool_name: c.name, args: c.args }, chip = HR.view.tool(m), step = HR.steps.tool(c), t = curTool = { auto: false };
     return { live: function (txt) { chip.live(txt); }, done: function (ok, text, ms, tm) {
-      if (curTool === t) curTool = null; if (tm && tm.undo) m.undo = tm.undo; m.ok = ok;
+      if (curTool === t) curTool = null; if (tm && tm.undo) m.undo = tm.undo; if (tm && tm.images) m.images = tm.images; m.ok = ok;
       chip.done(ok, text, ms, t.auto); HR.logs.tool(c.name, c.args, ok, text, ms, t.auto); step.finish(ok ? 'ok' : 'err', { result: text, ms: ms, auto: t.auto, undo: m.undo, msg: tm }); } };
   }
   function note(t) { HR.view.note(t); HR.steps.note(t); HR.logs.note(t); }
@@ -57,14 +57,16 @@ HR.chat = (function () {
   }
   function send() {
     if (ctrl) { ctrl.abort(); if (HR.summary) HR.summary.cancel(); if (HR.consol) HR.consol.cancel(); return; }   /* AG36 */
-    var text = input.value.trim(), pics = HR.attach ? HR.attach.peek() : [];
-    if (!text && !pics.length) return;
+    var text = input.value.trim(), pics = HR.attach ? HR.attach.peek() : [], ctxText = HR.mcpAttach ? HR.mcpAttach.peekText() : '';
+    if (!text && !pics.length && !ctxText) return;
     if (!HR.model.current()) { HR.model.load(); return; }
     if (pics.length && !HR.attach.ok()) { HR.view.infoCard('📷 ' + HR.models.current().label + ' can\'t see photos', 'Switch to Ollama (a vision model like gemma3 or llava), an OpenAI-compatible vision model, or Gemini — or remove the photo.'); return; }
     var h = log.querySelector('.hello'); if (h) h.remove();
     input.value = ''; grow();
-    var u = { role: 'user', content: text }; if (pics.length) { u.images = pics; HR.attach.clear(); }
-    u = HR.msgs.add(u); HR.view.bubble(u); HR.logs.user((pics.length ? '📷 ×' + pics.length + ' ' : '') + text);
+    var fullText = [ctxText, text].filter(Boolean).join('\n\n');
+    if (HR.mcpAttach && ctxText) HR.mcpAttach.clear();
+    var u = { role: 'user', content: fullText }; if (pics.length) { u.images = pics; HR.attach.clear(); }
+    u = HR.msgs.add(u); HR.view.bubble(u); HR.logs.user((pics.length ? '📷 ×' + pics.length + ' ' : '') + fullText);
     run();
   }
   /* AG5: re-run from a user message: retry (drop the reply after it) or edit (new text) */

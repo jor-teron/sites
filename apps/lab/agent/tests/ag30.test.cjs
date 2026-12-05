@@ -198,7 +198,7 @@ test('AG30 page, navigation, service worker and readme', () => {
   assert.equal(liveSource(read('app/gui/usageview.js')).includes('window.prompt'), false);
   assert.match(read('app/gui/usageview.js'), /AG30 Legacy:/);
   assert.match(read('app/storage/usage.js'), /AG30 Legacy:/);
-  assert.match(liveSw, /VER = 'agent-ag[34][0-9][a-z]?'/);   // AG31 bumped VER; AG40 reached 4x
+  assert.match(liveSw, /VER = 'agent-ag[3-9][0-9][a-z]?'/);   // AG31 bumped VER; AG40 reached 4x; AG50 reached 5x
   assert.equal(liveSw.includes("VER = 'agent-ag29'"), false);
   assert.equal(liveSw.includes("VER = 'agent-ag28'"), false);
   assert.match(sw, /AG30 Legacy: VER = 'agent-ag29'/);

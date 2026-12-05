@@ -436,8 +436,8 @@ function openXlsxFromHash() {
       /* (before SH32) importXlsxFile(file); */
       var dest = { kind: "hub", drive: ref.drive, path: ref.path || "", name: ref.name };   /* SH32: Save writes back here */
       if (isCsv) return SHEET_SAVEFMT.openCsvFile(file, { dest: dest });
-      importXlsxFile(file, { dest: dest });
-      return true;
+      /* (before SH59) importXlsxFile(file, { dest: dest }); return true; */
+      return importXlsxFile(file, { dest: dest });
     });
   }).catch(function (e) {
     xlsxHashKey = "";
@@ -454,6 +454,8 @@ if (typeof SHEET_INIT !== "undefined") {
       SHEET_HOS.start = function () {
         return openXlsxFromHash().then(function (ok) {
           if (ok) return true;
+          /* SH59 / HO18: a named hash that failed to import does not restore
+             the last .hos — OfficeNative.start skips restore when hashNamesFile(). */
           return start.call(SHEET_HOS);
         });
       };

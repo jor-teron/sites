@@ -293,7 +293,8 @@ test('html wiring: Review tab, status items, scripts, title', function () {
     /* (before DW9) 'src="modules/writer-writetext.js"', 'src="modules/writer-write.js"', 'href="ui/write.css"', '<title>Writer DW8</title>'] */
     /* (before DW11) 'src="modules/writer-writetext.js"', 'src="modules/writer-write.js"', 'href="ui/write.css"', '<title>Writer DW9</title>'] */
     /* (before DW26) 'src="modules/writer-writetext.js"', 'src="modules/writer-write.js"', 'href="ui/write.css"', '<title>Writer DW11a</title>' */
-    'src="modules/writer-vendor.js"', '<title>Writer DW26</title>']
+    /* (before DW27) 'src="modules/writer-vendor.js"', '<title>Writer DW26</title>' */
+    'src="modules/writer-vendor.js"', '<title>Writer DW27</title>']
     .forEach(function (s) { assert.ok(html.indexOf(s) !== -1, s); });
   var vendor = read('apps/office/writer/modules/writer-vendor.js');
   assert.ok(vendor.indexOf('ui/write.css') !== -1);

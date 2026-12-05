@@ -24,7 +24,7 @@
     'india-legal': { name: 'India Legal', portrait: [215, 345], landscape: [345, 215] }
   };
 
-  var SLOT_FOOTER_MM = 16;
+  var SLOT_FOOTER_MM = 22;
 
   function getSlotsPerPage(layoutKey) {
     var layout = LAYOUTS[layoutKey];

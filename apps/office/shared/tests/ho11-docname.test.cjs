@@ -53,6 +53,12 @@ test('sanitize trims, strips controls, and uses the basename', () => {
   assert.equal(D.sanitize(long).length, D.MAX_NAME);
 });
 
+test('stripExt drops .xlsm like the other office extensions (HO18)', () => {
+  const D = boot({ sameParent: true }).OfficeDocName;
+  assert.equal(D.stripExt('Macro.xlsm'), 'Macro');
+  assert.equal(D.stripExt('Macro.XLSM'), 'Macro');
+});
+
 test('displayLabel keeps short names and caps long ones at 40 with an ellipsis', () => {
   const D = boot({ sameParent: true }).OfficeDocName;
   assert.equal(D.displayLabel('Budget.hos'), 'Budget.hos');

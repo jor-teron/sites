@@ -317,11 +317,24 @@
          so an .xlsx / .ods / .csv link still opens first. */
       s.start = function () {
         var mode = E.bootDecision(win);
-        if (mode !== 'empty') return start.apply(s, arguments);
-        var m = M();
-        try { if (m && m.takeOpenNew) m.takeOpenNew(Date.now(), win.localStorage); } catch (e) {}   /* drop a stale flag */
-        E.enter('boot-empty');
-        return Promise.resolve(false);
+        if (mode === 'empty') {
+          var m = M();
+          try { if (m && m.takeOpenNew) m.takeOpenNew(Date.now(), win.localStorage); } catch (e) {}   /* drop a stale flag */
+          E.enter('boot-empty');
+          return Promise.resolve(false);
+        }
+        var out = start.apply(s, arguments);
+        /* SH59: a #drive=&file= link that did not open stays on the empty panel. */
+        if (mode === 'file' && out && typeof out.then === 'function') {
+          return out.then(function (ok) {
+            if (ok === false && !E.state.empty) E.enter('boot-empty');
+            return ok;
+          }, function () {
+            if (!E.state.empty) E.enter('boot-empty');
+            return false;
+          });
+        }
+        return out;
       };
     }
     if (f && !f._sh40 && typeof f.openCsvFile === 'function') {

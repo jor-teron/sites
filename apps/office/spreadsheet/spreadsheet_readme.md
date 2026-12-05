@@ -657,3 +657,9 @@ IC6: icon redrawn plain without tile; old icon kept as *_icon_before_IC6.png
 - **Startup cost (before -> after):** Blocking first-paint requests dropped from 70 (756.0 KB raw / 231.4 KB gzip) to 5 core CSS requests (31.2 KB raw / 9.2 KB gzip, 0 blocking JS); total CSS+JS startup requests dropped from 70 (13 CSS + 57 JS, 756.0 KB raw / 231.4 KB gzip) to 56 (10 CSS + 46 deferred JS, 614.0 KB raw / 185.4 KB gzip).
 - Old tags and version lines kept as `(before SH58)` comments. Title and `SHEET_VERSION` are `SH58`.
 - **Tests:** `node --test apps/office/spreadsheet/test-sh58-loading.cjs` (non-browser).
+
+## SH59 — wait for XLSX import; a failed file link stays empty
+
+- `openXlsxFromHash` now **returns** the `importXlsxFile` promise (SH40a `Promise<boolean>`). A Hub `#drive=&file=` XLSX / XLSM / XLS / ODS open no longer reports success before SheetJS finishes.
+- Combined with HO18 `OfficeNative.start`: if the hash names a file and that open fails, Spreadsheet does not restore the newest Documents `.hos`. The empty panel is shown instead. `?new=1` still starts a blank workbook.
+- Title and `SHEET_VERSION` are `SH59`. Script cache tokens stay `?v=SH58` (lazy XLSX loader). Tests: `node --test apps/office/spreadsheet/test-sh40-close.cjs`.

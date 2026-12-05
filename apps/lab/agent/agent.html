@@ -85,9 +85,11 @@
     <div id="log" class="log" aria-live="polite"></div>
     <div id="meter" class="meter" hidden><span class="mt-bar"><i id="meterFill"></i></span><span id="meterText" class="mt-t"></span></div>
     <button type="button" id="sumChip" class="sum-chip" hidden title="Earlier summary">🧾 Summary</button>
+    <div id="mcpCtxRow" class="photo-row" hidden></div>
     <div id="photoRow" class="photo-row" hidden></div>
     <div class="composer">
       <button type="button" class="hb pic" id="btnPhoto" title="Attach a photo" aria-label="Attach a photo">📷</button>
+      <button type="button" class="hb pic" id="btnMcpCtx" title="Insert MCP resource or prompt" aria-label="Insert MCP resource or prompt" hidden>🔌</button>
       <input type="file" id="photoFile" accept="image/*" multiple hidden>
       <textarea id="input" rows="1" placeholder="Message the model…  (Enter sends, Shift+Enter new line)" aria-label="Message"></textarea>
       <button type="button" class="hb send" id="btnSend" title="Send" aria-label="Send">➤</button>
@@ -201,11 +203,22 @@
     </div>
     <p class="hint">Start it in a terminal: <code>bash helper/agent-helper.sh</code> (127.0.0.1 only, needs socat or ncat). Every command asks first.</p>
   </div></details>
-  <details class="scard" id="sc_mcp"><summary><span class="sc-i">🔌</span>MCP Servers</summary><div class="sc-b">   <!-- AG44 -->
-    <p class="hint">Remote MCP servers over Streamable HTTP. Their tools join the agent while the server is on and reachable. Works with the Web MCP relay (<code>/mcp/&lt;PIN&gt;</code>). No local stdio.</p>
+  <details class="scard" id="sc_mcp"><summary><span class="sc-i">🔌</span>Connectors &amp; MCP</summary><div class="sc-b">   <!-- AG44, AG46 -->
+    <p class="hint">Connect Web MCP, Hub Relay, or remote MCP servers over Streamable HTTP. Tools join the agent while connected. No local stdio.</p>
     <div id="mcpList"></div>
-    <div class="ec-row start"><button type="button" class="hb wide" id="btnMcpAdd">Add server</button><button type="button" class="hb wide" id="btnMcpRefresh">Refresh</button></div>
+    <div class="ec-row start"><button type="button" class="hb wide" id="btnMcpAdd">Add connector</button><button type="button" class="hb wide" id="btnMcpRefresh">Refresh</button></div>
     <p class="hint" id="mcpStat"></p>
+    <div id="hubConnBox" class="hub-conn">
+      <h3>Built-in Hub Connectors</h3>
+      <div class="sw"><span>Hub Local (OPFS)<small>List and read files in browser Hub Local storage</small></span><button type="button" class="tg" id="hcLocalOpfs" role="switch" aria-checked="false" aria-label="Hub Local OPFS"></button></div>
+      <div class="sw" id="hcLocalWriteRow" hidden><span>Allow Hub Local writes<small>Always asks before writing to OPFS</small></span><button type="button" class="tg" id="hcLocalWrite" role="switch" aria-checked="false" aria-label="Allow Hub Local writes"></button></div>
+      <div class="sw"><span>Hub Relay Fetch<small>Fetch allowlisted pages via RL1 POST /fetch</small></span><button type="button" class="tg" id="hcRelayFetch" role="switch" aria-checked="false" aria-label="Hub Relay Fetch"></button></div>
+      <div id="hcRelayBox" hidden>
+        <input id="hcRelayUrl" class="inp gap" type="url" spellcheck="false" placeholder="http://127.0.0.1:8787" aria-label="Relay URL" autocomplete="off">
+        <input id="hcRelayTok" class="inp gap" type="password" spellcheck="false" placeholder="Relay token (optional)" aria-label="Relay token" autocomplete="off">
+      </div>
+      <p class="hint" id="hcStat"></p>
+    </div>
   </div></details>
   <details class="scard" id="sc_display"><summary><span class="sc-i">🎨</span>Display</summary><div class="sc-b">
     <h3>Theme</h3><div class="seg" id="setTheme" role="radiogroup" aria-label="Theme"></div>
@@ -245,17 +258,36 @@
   </div>
   </div>
 </dialog>
-<dialog id="mcpDlg" class="dlg" aria-labelledby="mcpTitle">   <!-- AG44: add / edit a remote MCP server. Delete uses HR.confirm. -->
-  <h2 id="mcpTitle">Add MCP server</h2>
+<dialog id="mcpDlg" class="dlg" aria-labelledby="mcpTitle">   <!-- AG44, AG46: add / edit a connector or remote MCP server. Delete uses HR.confirm. -->
+  <h2 id="mcpTitle">Add connector</h2>
   <form id="mcpForm">
+    <label class="lbl">Type <select id="mcpPreset" class="inp mcp-sel" aria-label="Connector type"></select></label>
+    <p class="hint" id="mcpPresetHint"></p>
     <input id="mcpName" class="inp gap" type="text" maxlength="80" spellcheck="false" placeholder="Name" aria-label="Server name" autocomplete="off">
     <input id="mcpUrl" class="inp gap" type="url" spellcheck="false" placeholder="https://example.com/mcp/PIN" aria-label="Server URL" autocomplete="off">
+    <div id="mcpPinRow" hidden>
+      <input id="mcpPin" class="inp gap" type="password" maxlength="128" spellcheck="false" placeholder="PIN" aria-label="Connector PIN" autocomplete="off">
+      <p class="hint" id="mcpUrlPreview"></p>
+    </div>
     <input id="mcpKey" class="inp gap" type="password" spellcheck="false" placeholder="Bearer key (optional)" aria-label="Bearer key" autocomplete="off">
+    <label class="lbl">Approval <select id="mcpMode" class="inp mcp-sel" aria-label="Approval rule">
+      <option value="ask">Ask every time</option>
+      <option value="readonly">Auto-allow read-only</option>
+      <option value="always">Always allow all</option>
+    </select></label>
     <div class="sw"><span>Always allow<small>Skip the Approve card for this server</small></span><button type="button" class="tg" id="mcpAlways" role="switch" aria-checked="false" aria-label="Always allow"></button></div>
+    <details class="mcp-adv" id="mcpHeadersBox"><summary>Custom headers (optional)</summary>
+      <textarea id="mcpHeaders" class="inp mcp-hdrs" rows="3" spellcheck="false" placeholder="X-API-Key: your-key" aria-label="Custom HTTP headers"></textarea>
+    </details>
     <p class="hint" id="mcpFormHint"></p>
-    <p class="hint">The key stays in this browser and is sent only to this server as Authorization: Bearer.</p>
+    <p class="hint">Keys, PINs, and custom headers stay in this browser and are sent only to this server.</p>
     <div class="ec-row"><button type="button" class="hb wide" id="mcpCancel">Cancel</button><button type="submit" class="hb wide" id="mcpSave">Save</button></div>
   </form>
+</dialog>
+<dialog id="mcpCtxDlg" class="dlg" aria-labelledby="mcpCtxTitle">   <!-- AG47: MCP resources & prompts picker -->
+  <div class="dlg-head"><h2 id="mcpCtxTitle">MCP Resources &amp; Prompts</h2><button type="button" class="hb" id="mcpCtxClose" aria-label="Close">✕</button></div>
+  <div id="mcpCtxList" class="mcp-ctx-list"></div>
+  <p class="hint" id="mcpCtxHint"></p>
 </dialog>
 <dialog id="pick" class="dlg pick" aria-labelledby="pickTitle">
   <div class="dlg-head"><h2 id="pickTitle">Model for this chat</h2><button type="button" class="hb" id="btnModels" title="Reload models" aria-label="Reload models">↻</button><button type="button" class="hb" id="pickClose" aria-label="Close">✕</button></div>
@@ -267,7 +299,10 @@
 <script src="app/core/migrate.js"></script>
 <script src="app/core/messages.js"></script>
 <script src="app/core/tools.js"></script>
-<script src="app/core/mcp.js"></script>   <!-- AG44: remote MCP client (Streamable HTTP) -->
+<script src="app/core/connectors.js"></script>   <!-- AG46: MCP connector presets and header normalization -->
+<script src="app/core/hubconn.js"></script>   <!-- AG48: built-in Hub Local OPFS & Relay Fetch connectors -->
+<script src="app/core/mcp_rpc.js"></script>   <!-- AG49: MCP Streamable HTTP + SSE JSON-RPC transport -->
+<script src="app/core/mcp.js"></script>   <!-- AG44, AG46, AG47, AG49: remote MCP client -->
 <script src="app/core/perms.js"></script>
 <script src="app/core/loop.js"></script>
 <script src="prompts/prompt_fallback.js"></script>   <!-- AG29: generated copy of prompts/prompt_*.txt; file:// and failed loads -->
@@ -339,7 +374,10 @@
 <script src="app/gui/meter.js"></script>
 <script src="app/gui/edit.js"></script>
 <script src="app/gui/usageview.js"></script>
-<script src="app/gui/mcpset.js"></script>   <!-- AG44: Settings › MCP Servers -->
+<script src="app/gui/mcpdlg.js"></script>   <!-- AG49: Add / Edit Connector & MCP dialog -->
+<script src="app/gui/hubconnset.js"></script>   <!-- AG49: Settings › Built-in Hub Connectors -->
+<script src="app/gui/mcpset.js"></script>   <!-- AG44, AG49: Settings › Connectors & MCP list -->
+<script src="app/gui/mcpattach.js"></script>   <!-- AG47: composer MCP resource & prompt picker -->
 <script src="app/main.js"></script>
 </body>
 </html>

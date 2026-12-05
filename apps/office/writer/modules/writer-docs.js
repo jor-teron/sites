@@ -108,9 +108,12 @@ Writer.docs.load = function load() {
     return Promise.resolve(false);
   }
   var start = (Writer.how && Writer.how.start) ? Writer.how.start() : Promise.resolve(false);
-  return start.then(function () {
+  return start.then(function (opened) {
+    /* DW27: a #drive=&file= link that did not open stays on the empty panel. */
+    if (boot === 'file' && opened === false && Writer.empty && Writer.empty.enter) Writer.empty.enter('boot-empty');
     Writer.app.ready = true;
   }, function () {
+    if (boot === 'file' && Writer.empty && Writer.empty.enter) Writer.empty.enter('boot-empty');
     Writer.app.ready = true;
   });
 };

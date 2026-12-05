@@ -17,7 +17,7 @@ HR.approve = function (info, signal) {
     var what = mcp ? ('call ' + (info.tool || 'tool') + ' on ' + (info.server || 'MCP')) : sh ? 'run command' : tr ? 'move ' + info.path + ' to trash' : rn ? 'rename ' + info.path + ' → ' + info.to : 'write ' + info.path;
     /* (before AG44) var c = el('div', 'acard'), t = el('div', 'ac-t', sh ? '💻 Run command?' : tr ? '🗑 Move to trash?' : rn ? '✏️ Rename file?' : '✍️ Write file?'), meta = el('div', 'ac-m'); */
     var c = el('div', 'acard'), t = el('div', 'ac-t', mcp ? '🔌 Call MCP tool?' : sh ? '💻 Run command?' : tr ? '🗑 Move to trash?' : rn ? '✏️ Rename file?' : '✍️ Write file?'), meta = el('div', 'ac-m');
-    if (mcp) meta.append(el('code', null, info.server || 'MCP'), ' · ', el('code', null, info.tool || 'tool'));
+    if (mcp) meta.append(el('code', null, info.server || 'MCP'), ' · ', el('code', null, info.tool || 'tool'), info.readOnly ? ' · read-only hint' : '');
     else if (tr) meta.append(el('code', null, info.path), ' · ' + info.size + ' bytes · goes to trash/ (not deleted; logged in trash/trash.md)');
     else if (rn) meta.append(el('code', null, info.path), ' → ', el('code', null, info.to), ' · ' + info.size + ' bytes · will not overwrite');
     else if (info.kind === 'write_user') meta.append(el('code', null, info.path), ' · ' + info.size + ' bytes · in user/ (your shared files) · ' + (info.exists ? 'replaces existing (' + info.oldSize + ' bytes)' : 'new file'));

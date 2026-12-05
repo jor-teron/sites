@@ -35,7 +35,7 @@ Files already on the Hub local drive (Documents) open through `#drive=…&file=�
 <!-- (before HO13) - `hub_office.html`: Document tab bar (with a standalone Home button), Start Page view (cards, Open/drop, Recent, Settings), dynamic document view container. -->
 - `hub_office.html`: Document tab bar (with a standalone Home button), Start Page view (cards, Open/drop, Recent; the old Settings section is commented out), HO13 Settings view (`#view-settings`, heading, `#btn-settings-close`, the same `#ho-settings` controls), dynamic document view container. Loads `../shared/office-hubbar.js`, `../shared/office-docname.js`, `../shared/office-newdoc.js` and `../shared/office-shared-settings.js`.
 - `hub_office.css`: Responsive design, Hub OS dark/light variables, tab strip styling, HO7 Start Page cards and Open/drop area, HO8 Home button and empty-row hide, HO9 Settings rows, HO11 tab-title ellipsis, HO13 Settings page, Close button and tile.
-- `hub_office.js`: Tab management (`createDocTab`, `switchTab`, `closeTab`), HO12 new-blank-tab URLs (`?new=1` via `office-newdoc.js`), HO11 document-name tab labels (`applyDocName`), H49 Home-button wiring (HO8a: labelled, left-aligned), HO10 title-bar relay for the active document's quick buttons, FORMAT_TABLE, formatChipGroups, extension router, recent files loader, and HO9 Settings form. HO13 Settings tile and tab (`openSettingsTab`, `closeSettingsTab`). HO14 close-tab rule. HO15 tile-only opening. Version constant: `HO15`. (before HO15) Version constant: `HO14`. (before HO14) Version constant: `HO13`. (before HO13) Version constant: `HO12b`. (before HO12b) Version constant: `HO12`.
+- `hub_office.js`: Tab management (`createDocTab`, `switchTab`, `closeTab`), HO12 new-blank-tab URLs (`?new=1` via `office-newdoc.js`), HO11 document-name tab labels (`applyDocName`), H49 Home-button wiring (HO8a: labelled, left-aligned), HO10 title-bar relay for the active document's quick buttons, FORMAT_TABLE, formatChipGroups, extension router, recent files loader, and HO9 Settings form. HO13 Settings tile and tab (`openSettingsTab`, `closeSettingsTab`). HO14 close-tab rule. HO15 tile-only opening. HO18 `.xlsm` Open routing. HO19 Presentation tile opens `slides.html`. Version constant: `HO19`. (before HO19) Version constant: `HO18`. (before HO18) Version constant: `HO15`. (before HO15) Version constant: `HO14`. (before HO14) Version constant: `HO13`. (before HO13) Version constant: `HO12b`. (before HO12b) Version constant: `HO12`.
 - `hub_office_icon.png`: 128x128 RGBA suite icon.
 - `tests/hub_office.test.cjs`: Test suite verifying FORMAT_TABLE, formatChipGroups, tab creation/switching/closing, Untitled/file-name labels, extension routing, and the Settings section.
 - `tests/ho15-tiles.test.cjs`: HO15 tiles with no Open buttons, no tab-bar +, tile click / Enter / Space open the right tab or Settings.
@@ -52,7 +52,8 @@ Files dropped or selected automatically open in a dedicated tab running the matc
   DW9: Writer opens `.txt` as a document (one paragraph per line). Saving still writes `.how` and does not overwrite the `.txt`. From Hub Office Open, `.txt` goes to Writer. Base can still import `.txt` from inside Base.
 <!-- (before SH27) - **Spreadsheet**: `.hos` (native), `.xlsx`, `.xls`, `.csv`, `.tsv` -->
 <!-- (before HO6) - **Spreadsheet**: `.hos` (native), `.xlsx`, `.xls`, `.ods`, `.csv`, `.tsv` -->
-- **Spreadsheet**: open `.hos` (native), `.xlsx`, `.xls`, `.ods`, `.csv`; save `.hos`; export `.xlsx`, `.ods`, `.csv`
+<!-- (before HO18) - **Spreadsheet**: open `.hos` (native), `.xlsx`, `.xls`, `.ods`, `.csv`; save `.hos`; export `.xlsx`, `.ods`, `.csv` -->
+- **Spreadsheet**: open `.hos` (native), `.xlsx`, `.xlsm`, `.xls`, `.ods`, `.csv`; save `.hos`; export `.xlsx`, `.ods`, `.csv`
 <!-- (before PN1) - **Presentation**: `.hop` (native; `.hslides` still opens), `.pptx`, `.ppt` -->
 <!-- (before HO6) - **Presentation**: `.hop` (native; `.hslides` still opens), `.pptx`, `.odp` -->
 <!-- (before PN4) - **Presentation**: open `.hop` (native; `.hslides` still opens), `.pptx`, `.odp`; save `.hop`; export `.pptx`, `.odp`, `.png`, `.pdf` -->
@@ -85,6 +86,18 @@ node --test apps/office/writer/test/test-ho12b-untitled.cjs
 - The tab-bar `+` (`#btn-add-tab`, new Writer document) is commented out in the HTML, its handler and `.ho-tab-add` CSS too. There was no keyboard shortcut for a new document; Ctrl+O (Open) is unchanged. Use the Writer tile for a new document.
 - Tiles look tappable: pointer cursor, hover, focus ring and a pressed (`:active`) state; on touch screens the hover colour is dropped so only the press shows. The bottom padding is even without the actions row.
 - Version constant and cache tokens: `HO15`. Tests: `tests/ho15-tiles.test.cjs`.
+
+## HO19 — Presentation tile opens `slides.html`
+
+- The Presentation card and Open/drop/Recent of `.hop` / `.pptx` / `.odp` load `../slides/slides.html` (no `index.html` redirect), the same way Writer and Spreadsheet load their html files. (before HO19) the URL was `../slides/`.
+- Presentation PN5: if `#drive=&file=` names a file and that open or `.pptx` / `.odp` import fails, the iframe stays on a blank Untitled deck. It no longer restores the last localStorage deck. `?new=1` is still Untitled.
+- Version constant and cache tokens: `HO19`. Tests: `apps/office/slides/test-pn5-hub.cjs`.
+
+## HO18 — failed hash open stays empty; Open routes `.xlsm`
+
+- If a suite iframe hash **names a file** (`#drive=&file=`) and that open fails, the suite stays on the empty panel. It no longer quietly restores the newest Documents file. `?new=1` still starts a blank tab; a Hub iframe with no file hash still restores the last native file. Shared `OfficeNative.start` (Spreadsheet, Presentation, Base, Tables) and Writer `How.start` both skip that restore. Tests: `apps/office/shared/tests/ho18-hash-start.test.cjs`.
+- Hub Office Open / drop / Recent route `.xlsm` to Spreadsheet (`FORMAT_TABLE` open list, `EXT_MAP`, file-input accept). Tab labels strip `.xlsm` (`office-docname.js` `KNOWN_EXT`).
+- Version constant and cache tokens: `HO18`.
 
 ## HO14 — closing a document never jumps to Settings
 - `nextTabAfterClose`: closing a document goes to the nearest document tab on its left; if there is none, it goes to the Start Page. It never returns the Settings tab for a closed document. Closing Settings still goes to the Start Page. (before HO14) a closed document went to whatever tab sat before it in the strip, which could be Settings.

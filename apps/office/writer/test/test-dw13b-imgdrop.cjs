@@ -254,7 +254,7 @@ test('release is DW13b; script loaded before writer-docxopen.js; no browser dial
   /* (before DW23) assert.ok(/<title>Writer DW(13b|13c|14|14a|15|16|17|18|19|22)<\/title>/.test(html.replace(/<!--[\s\S]*?-->/g, ''))); */
   /* (before DW24) assert.ok(/<title>Writer DW(13b|13c|14|14a|15|16|17|18|19|22|23)<\/title>/.test(html.replace(/<!--[\s\S]*?-->/g, ''))); */
   /* (before DW25) assert.ok(/<title>Writer DW(13b|13c|14|14a|15|16|17|18|19|22|23|24)<\/title>/.test(html.replace(/<!--[\s\S]*?-->/g, ''))); */
-  assert.ok(/<title>Writer DW(13b|13c|14|14a|15|16|17|18|19|22|23|24|25|26)<\/title>/.test(html.replace(/<!--[\s\S]*?-->/g, '')));
+  assert.ok(/<title>Writer DW(13b|13c|14|14a|15|16|17|18|19|22|23|24|25|26|27)<\/title>/.test(html.replace(/<!--[\s\S]*?-->/g, '')));
   assert.ok(html.indexOf('<!-- (before DW13b) <title>Writer DW13</title> -->') !== -1);
   /* (before DW26) writer-imgdrop.js and writer-docxopen.js were static script tags in writer.html. */
   const vendor = read('modules/writer-vendor.js');
@@ -272,7 +272,7 @@ test('release is DW13b; script loaded before writer-docxopen.js; no browser dial
   /* (before DW23) assert.ok(/release:\s*'DW(13b|13c|14|14a|15|16|17|18|19|22)'/.test(read('modules/writer-config.js').replace(/\/\*[\s\S]*?\*\//g, ''))); */
   /* (before DW24) assert.ok(/release:\s*'DW(13b|13c|14|14a|15|16|17|18|19|22|23)'/.test(read('modules/writer-config.js').replace(/\/\*[\s\S]*?\*\//g, ''))); */
   /* (before DW25) assert.ok(/release:\s*'DW(13b|13c|14|14a|15|16|17|18|19|22|23|24)'/.test(read('modules/writer-config.js').replace(/\/\*[\s\S]*?\*\//g, ''))); */
-  assert.ok(/release:\s*'DW(13b|13c|14|14a|15|16|17|18|19|22|23|24|25|26)'/.test(read('modules/writer-config.js').replace(/\/\*[\s\S]*?\*\//g, '')));
+  assert.ok(/release:\s*'DW(13b|13c|14|14a|15|16|17|18|19|22|23|24|25|26|27)'/.test(read('modules/writer-config.js').replace(/\/\*[\s\S]*?\*\//g, '')));
   const src = DROP.replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(!/\b(alert|confirm|prompt)\s*\(/.test(src));
   assert.ok(!/\bfetch\s*\(/.test(src));

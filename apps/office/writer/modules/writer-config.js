@@ -75,8 +75,9 @@ Writer.config = {
   /* (before DW24) release: 'DW23', */
   /* (before DW25) release: 'DW24', */
   /* (before DW26) release: 'DW25', */
-  /* DW26: release id (also in the page title, Writer DW26). DW10 is kept for later. DW20 and DW21 are reserved. */
-  release: 'DW26',
+  /* (before DW27) release: 'DW26', */
+  /* DW27: release id (also in the page title, Writer DW27). DW10 is kept for later. DW20 and DW21 are reserved. */
+  release: 'DW27',
 
   /* ----- Margins (cm) ----- */
   /* Top page margin. */

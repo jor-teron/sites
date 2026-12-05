@@ -53,14 +53,18 @@ function loadScript(customWindow = {}) {
 /* (before HO13) test('VERSION is HO12b and SUITES cover all 5 office applications', () => { */
 /* (before HO14) test('VERSION is HO13 and SUITES cover all 5 office applications', () => { */
 /* (before HO15) test('VERSION is HO14 and SUITES cover all 5 office applications', () => { */
-test('VERSION is HO15 and SUITES cover all 5 office applications', () => {
+/* (before HO18) test('VERSION is HO15 and SUITES cover all 5 office applications', () => { */
+/* (before HO19) test('VERSION is HO18 and SUITES cover all 5 office applications', () => { */
+test('VERSION is HO19 and SUITES cover all 5 office applications', () => {
   const HO = loadScript();
   assert.ok(HO, 'HubOffice exported');
   /* (before HO12b) assert.equal(HO.VERSION, 'HO12'); */
   /* (before HO13) assert.equal(HO.VERSION, 'HO12b'); */
   /* (before HO14) assert.equal(HO.VERSION, 'HO13'); */
   /* (before HO15) assert.equal(HO.VERSION, 'HO14'); */
-  assert.equal(HO.VERSION, 'HO15');
+  /* (before HO18) assert.equal(HO.VERSION, 'HO15'); */
+  /* (before HO19) assert.equal(HO.VERSION, 'HO18'); */
+  assert.equal(HO.VERSION, 'HO19');
   assert.equal(HO.SUITES.length, 5);
 
   const ids = JSON.parse(JSON.stringify(HO.SUITES.map((s) => s.id)));
@@ -75,6 +79,8 @@ test('VERSION is HO15 and SUITES cover all 5 office applications', () => {
 
   const slides = HO.SUITES.find((s) => s.id === 'slides');
   assert.equal(slides.name, 'Presentation');
+  /* (before HO19) assert.equal(slides.url, '../slides/'); */
+  assert.equal(slides.url, '../slides/slides.html');
 });
 
 test('FORMAT_TABLE lists truthful open, save and export formats', () => {
@@ -91,7 +97,8 @@ test('FORMAT_TABLE lists truthful open, save and export formats', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(byId.writer.export)), ['.docx', '.odt', '.pdf']);
 
   /* (before HO6 / SH27) Spreadsheet open included .tsv, which the file picker does not accept */
-  assert.deepEqual(JSON.parse(JSON.stringify(byId.spreadsheet.open)), ['.hos', '.xlsx', '.xls', '.ods', '.csv']);
+  /* (before HO18) assert.deepEqual(..., ['.hos', '.xlsx', '.xls', '.ods', '.csv']); */
+  assert.deepEqual(JSON.parse(JSON.stringify(byId.spreadsheet.open)), ['.hos', '.xlsx', '.xlsm', '.xls', '.ods', '.csv']);
   assert.deepEqual(JSON.parse(JSON.stringify(byId.spreadsheet.save)), ['.hos']);
   assert.deepEqual(JSON.parse(JSON.stringify(byId.spreadsheet.export)), ['.xlsx', '.ods', '.csv']);
 
@@ -143,6 +150,7 @@ test('EXT_MAP routes all expected extensions to matching suites', () => {
 
   assert.equal(HO.EXT_MAP.hos, 'spreadsheet');
   assert.equal(HO.EXT_MAP.xlsx, 'spreadsheet');
+  assert.equal(HO.EXT_MAP.xlsm, 'spreadsheet');
   assert.equal(HO.EXT_MAP.xls, 'spreadsheet');
   assert.equal(HO.EXT_MAP.ods, 'spreadsheet');
   assert.equal(HO.EXT_MAP.csv, 'spreadsheet');
@@ -178,6 +186,7 @@ test('routeByFilename maps known names and rejects unknown extensions', () => {
   assert.equal(HO.routeByFilename('Notes.how'), 'writer');
   assert.equal(HO.routeByFilename('notes.txt'), 'writer');
   assert.equal(HO.routeByFilename('budget.HOS'), 'spreadsheet');
+  assert.equal(HO.routeByFilename('Macro.xlsm'), 'spreadsheet');
   assert.equal(HO.routeByFilename('deck.ppt'), null);
   assert.equal(HO.routeByFilename('readme.md'), null);
   assert.equal(HO.routeByFilename('noext'), null);
@@ -242,6 +251,22 @@ test('createDocTab opens new tab and switches active view', () => {
   /* (before HO12b) assert.equal(tab.url, '../writer/?new=1'); — a named tab has no Untitled number */
   /* (before DW26) assert.equal(tab.url, '../writer/?new=1'); */
   assert.equal(tab.url, '../writer/writer.html?new=1');
+  assert.equal(HO.openTabs.length, 2);
+  assert.equal(HO.getActiveTabId(), tab.id);
+
+  HO.switchTab('start');
+  assert.equal(HO.getActiveTabId(), 'start');
+
+  HO.switchTab(tab.id);
+  assert.equal(HO.getActiveTabId(), tab.id);
+});
+
+test('createDocTab for Presentation opens slides.html with ?new=1', () => {
+  const HO = loadScript();
+  const tab = HO.createDocTab('slides');
+  assert.ok(tab);
+  /* (before HO19) assert.equal(tab.url, '../slides/?new=1'); */
+  assert.equal(tab.url, '../slides/slides.html?new=1&untitled=1');
   assert.equal(HO.openTabs.length, 2);
   assert.equal(HO.getActiveTabId(), tab.id);
 

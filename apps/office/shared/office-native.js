@@ -432,6 +432,14 @@
         return !!ok;
       });
     };
+    /* HO18: true when the URL hash names a file (drive + file). A failed
+       open of that name must not fall through to the newest Documents file. */
+    N.hashNamesFile = function hashNamesFile() {
+      if (typeof window === 'undefined' || !window.FsRef || typeof window.FsRef.parse !== 'function' || !window.location) return false;
+      var ref = null;
+      try { ref = window.FsRef.parse(window.location.hash); } catch (e) { return false; }
+      return !!(ref && ref.name);
+    };
     N.list = function list() {
       if (!N.inHub() || !N.canLocal() || !window.FsOps) return Promise.resolve([]);
       return window.FsDrives.handle('local').then(function (dir) {
@@ -466,6 +474,13 @@
           return N.newName().then(function () { return false; }, function () { return false; });
         }
         if (typeof OfficeNewDoc !== 'undefined' && OfficeNewDoc.isNewDocLaunch && OfficeNewDoc.isNewDocLaunch()) return blank();
+        /* (before HO18) a failed #drive=&file= still opened the newest Documents file:
+        if (!N.inHub() || !N.canLocal()) return false;
+        return N.list().then(function (rows) {
+          if (rows.length) return N.openName(rows[0].name, { quiet: true });
+          return blank();
+        }); */
+        if (N.hashNamesFile()) return false;
         if (!N.inHub() || !N.canLocal()) return false;
         return N.list().then(function (rows) {
           if (rows.length) return N.openName(rows[0].name, { quiet: true });
