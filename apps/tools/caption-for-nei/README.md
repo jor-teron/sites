@@ -180,3 +180,4 @@ TR: My name is Jor. How are you?
 ## Changelog
 
 - **C-R1:** raw Verbatim transcript; duplicate text fixed. `TRANSCRIBE_MODE` is now `VERBATIM` (was `SMART`).
+- **C-R4:** wider Start/Stop button (about 100px, same height) so it is easier to tap.
