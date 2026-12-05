@@ -1,6 +1,6 @@
 /**
  * Caption for NEI (Caption for North East India) — caption-for-nei_logic.js
- * Version: 0.21
+ * Version: 0.22
  * First release: 27 Sep 2026
  * Last edit: 5 Dec 2026
  * Credit: personal project (Karbi Anglong / Assam)
@@ -33,6 +33,7 @@
  *   renderAbc() fills each line's romanized sub-line (ABC Off / Local / AI).
  *   v0.20: Settings button toggles #settingsPanel (starts closed).
  *   v0.21: About modal (#aboutBtn / #aboutModal); Settings button is a square.
+ *   v0.22: Settings button fills 95% of the top bar; scrollbars hidden.
  *
  * Does not name the cloud vendor in the UI.
  */
@@ -206,6 +207,7 @@ const keyToggleBtn = document.getElementById("keyToggleBtn");
 const keyPanel = document.getElementById("keyPanel");
 const settingsBtn = document.getElementById("settingsBtn");
 const settingsPanel = document.getElementById("settingsPanel");
+const settingsSlot = document.getElementById("settingsSlot");
 const aboutBtn = document.getElementById("aboutBtn");
 const aboutModal = document.getElementById("aboutModal");
 const aboutCloseBtn = document.getElementById("aboutCloseBtn");
@@ -1613,6 +1615,17 @@ function setSettingsOpen(on) {
 }
 
 /**
+ * Make .settings-slot a reserved square: width equals its used height
+ * (stretched to the top bar / its wrap line). Needed because a percentage
+ * height + aspect-ratio on #settingsBtn cannot size the parent.
+ */
+function syncSettingsSlot() {
+  if (!settingsSlot) return;
+  const h = settingsSlot.getBoundingClientRect().height;
+  if (h > 0) settingsSlot.style.width = h + "px";
+}
+
+/**
  * Show or hide the Settings panel.
  */
 function toggleSettingsPanel() {
@@ -2458,6 +2471,8 @@ if (settingsBtn) {
     toggleSettingsPanel();
   });
 }
+syncSettingsSlot();
+window.addEventListener("resize", syncSettingsSlot);
 document.addEventListener("click", function (ev) {
   if (!settingsPanel || !settingsPanel.classList.contains("open")) return;
   const t = ev.target;

@@ -1,6 +1,6 @@
 /**
  * Caption for NEI (Caption for North East India) — caption-for-nei_config.js
- * Version: 0.21
+ * Version: 0.22
  * First release: 27 Sep 2026
  * Last edit: 5 Dec 2026
  * Credit: personal project (Karbi Anglong / Assam)

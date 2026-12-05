@@ -6,7 +6,7 @@ Formerly **Live Subtitle for Assam** (`tools/live-subtitle-assam/`, v0.11). The 
 
 | | |
 |---|---|
-| Version | **0.21** (API Edition) |
+| Version | **0.22** (API Edition) |
 | First release | 27 Sep 2026 |
 | Last edit | 5 Dec 2026 |
 | Credit | Personal project (Karbi Anglong / Assam) |
@@ -21,7 +21,7 @@ Formerly **Live Subtitle for Assam** (`tools/live-subtitle-assam/`, v0.11). The 
 
 Open `caption-for-nei.html` (or the folder / `index.html`, which redirects) in Chrome over **https** or **localhost**. GitHub Pages works.
 
-**Page (v0.21):** `caption-for-nei.html` is the only page. The top row shows Start/Stop, the status LED, the gain meter, the Gain slider, and a square Settings button (⚙, 95% of the top-row height). Input, ABC, Output, Model, Copy, Clear, Log, Key, the requests-left note and About are in the Settings panel, which starts closed. About opens a modal on this page (`about.html` is removed). `index.html` still redirects to it. The old `caption-for-nei_full.html` and `caption-for-nei_lite.html` URLs are removed.
+**Page (v0.22):** `caption-for-nei.html` is the only page. The top row shows Start/Stop, the status LED, the gain meter, the Gain slider, and a square Settings button (⚙, 95% of the full top-bar height, 15px in from the right edge). Input, ABC, Output, Model, Copy, Clear, Log, Key, the requests-left note and About are in the Settings panel, which starts closed. About opens a modal on this page (`about.html` is removed). Scrollbars are hidden; the page still scrolls. `index.html` still redirects to it. The old `caption-for-nei_full.html` and `caption-for-nei_lite.html` URLs are removed.
 
 **Mic (v0.17):** `MIC_GAIN` (2.0, clamped 0.5–4) boosts the mic with a GainNode before audio goes to Google and to the level bar; the Gain slider changes it live and saves it. `MIC_NOISE_SUPPRESSION` false, `MIC_AUTO_GAIN` true, `MIC_ECHO_CANCEL` true.
 
@@ -178,6 +178,7 @@ TR: My name is Jor. How are you?
 
 ## Changelog
 
+- **v0.22 (5 Dec 2026):** top-bar vertical padding is 4px, so the Settings button can be 95% of the full bar height (on a wrapped phone row, 95% of its own line). The button sits 15px in from the right edge. Scrollbars are hidden everywhere; scrolling still works.
 - **v0.21 (5 Dec 2026):** larger Settings button (a square, 95% of the top-row height, with the ⚙ filling most of it). About moves into a modal on the page, opened from Settings; `about.html` is removed. The modal starts closed and is not remembered.
 - **v0.20 (5 Dec 2026):** tidy top bar. Start/Stop, the status LED, the gain meter and the Gain slider stay visible; other controls move into a Settings panel (starts closed). The parked translation feature (C-R2) still needs its own future version number.
 - **v0.20:** every user setting is remembered: Input (`cfn_input_v1`) and Model (`cfn_model_v1`) join ABC, Output, Gain and the API key. A saved value that is no longer a valid option falls back to the default. Settings, Log and Key panels start closed and are not saved. Pressing Start with no API key opens Settings; a page load does not.
