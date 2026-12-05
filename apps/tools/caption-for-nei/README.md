@@ -6,7 +6,7 @@ Formerly **Live Subtitle for Assam** (`tools/live-subtitle-assam/`, v0.11). The 
 
 | | |
 |---|---|
-| Version | **0.19** (API Edition) |
+| Version | **0.20** (API Edition) |
 | First release | 27 Sep 2026 |
 | Last edit | 5 Dec 2026 |
 | Credit | Personal project (Karbi Anglong / Assam) |
@@ -21,7 +21,7 @@ Formerly **Live Subtitle for Assam** (`tools/live-subtitle-assam/`, v0.11). The 
 
 Open `caption-for-nei.html` (or the folder / `index.html`, which redirects) in Chrome over **https** or **localhost**. GitHub Pages works.
 
-**Page (v0.19):** `caption-for-nei.html` is the only page and has every setting (Input, ABC, Output, Model, Copy, Gain slider, LED, Start/Stop, level bar, Key, Clear, Log). `index.html` still redirects to it. The old `caption-for-nei_full.html` and `caption-for-nei_lite.html` URLs are removed.
+**Page (v0.20):** `caption-for-nei.html` is the only page. The top row shows Start/Stop, the status LED, the gain meter, the Gain slider, and a Settings button (⚙). Input, ABC, Output, Model, Copy, Clear, Log, Key and the requests-left note are in the Settings panel, which starts closed. `index.html` still redirects to it. The old `caption-for-nei_full.html` and `caption-for-nei_lite.html` URLs are removed.
 
 **Mic (v0.17):** `MIC_GAIN` (2.0, clamped 0.5–4) boosts the mic with a GainNode before audio goes to Google and to the level bar; the Gain slider changes it live and saves it. `MIC_NOISE_SUPPRESSION` false, `MIC_AUTO_GAIN` true, `MIC_ECHO_CANCEL` true.
 
@@ -45,7 +45,7 @@ Key stays in `localStorage` (`cfn_gemini_api_key_v01`). Do not commit it.
 | File | Role |
 |---|---|
 | `index.html` | Redirect to `caption-for-nei.html` |
-| `caption-for-nei.html` | The page (all settings, markup only) |
+| `caption-for-nei.html` | The page (tidy top bar + Settings panel, markup only) |
 | `caption-for-nei.css` | Styles |
 | `caption-for-nei_config.js` | Window, block colours, split, models, RPM/RPD, vocab list, languages, storage keys, UI text |
 | `caption-for-nei_logic.js` | Mic, Live captions, time windows / blocks, ABC line, chat translate, logs, storage migration |
@@ -179,6 +179,7 @@ TR: My name is Jor. How are you?
 
 ## Changelog
 
+- **v0.20 (5 Dec 2026):** tidy top bar. Start/Stop, the status LED, the gain meter and the Gain slider stay visible; other controls move into a Settings panel (starts closed). The parked translation feature (C-R2) still needs its own future version number.
 - **v0.19 (5 Dec 2026):** one page only. The Full page is now `caption-for-nei.html`; `caption-for-nei_full.html` and `caption-for-nei_lite.html` are removed. `index.html` still redirects. (This version number was also reserved for a parked translation feature, which stays parked.)
 - **C-R4:** wider Start/Stop button (about 100px, same height) so it is easier to tap.
 - **C-R3 (v0.18, 3 Dec 2026):** cards keep the live transcript word for word. The server's final `inputTranscription` no longer replaces the card; it only ends the segment (and fills the card if that segment had no interim). Window length is 5 s. Output stays Off by default (choice remembered in `cfn_output_v1`); ABC stays Local by default (still `cfn_abc_mode_v1`).

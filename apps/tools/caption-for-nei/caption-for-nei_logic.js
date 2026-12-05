@@ -1,6 +1,6 @@
 /**
  * Caption for NEI (Caption for North East India) — caption-for-nei_logic.js
- * Version: 0.19
+ * Version: 0.20
  * First release: 27 Sep 2026
  * Last edit: 5 Dec 2026
  * Credit: personal project (Karbi Anglong / Assam)
@@ -31,6 +31,7 @@
  *   (translateWindow / Translation engine), unless Input and Output are the
  *   same language.
  *   renderAbc() fills each line's romanized sub-line (ABC Off / Local / AI).
+ *   v0.20: Settings button toggles #settingsPanel (starts closed).
  *
  * Does not name the cloud vendor in the UI.
  */
@@ -201,6 +202,8 @@ const saveKeyBtn = document.getElementById("saveKeyBtn");
 const clearKeyBtn = document.getElementById("clearKeyBtn");
 const keyToggleBtn = document.getElementById("keyToggleBtn");
 const keyPanel = document.getElementById("keyPanel");
+const settingsBtn = document.getElementById("settingsBtn");
+const settingsPanel = document.getElementById("settingsPanel");
 const listenSelect = document.getElementById("listenSelect");
 const abcSelect = document.getElementById("abcSelect");
 const translateSelect = document.getElementById("translateSelect");
@@ -1545,6 +1548,35 @@ function clearKey() {
 }
 
 /**
+ * Show or hide the Settings panel (Input, ABC, Output, Model, Copy, Clear,
+ * Log, Key, requests-left). Starts closed; not remembered.
+ */
+function setSettingsOpen(on) {
+  if (!settingsPanel) return;
+  settingsPanel.classList.toggle("open", !!on);
+  if (settingsBtn) {
+    settingsBtn.setAttribute("aria-expanded", on ? "true" : "false");
+    settingsBtn.classList.toggle("open", !!on);
+  }
+}
+
+/**
+ * Show or hide the Settings panel.
+ */
+function toggleSettingsPanel() {
+  if (!settingsPanel) return;
+  setSettingsOpen(!settingsPanel.classList.contains("open"));
+}
+
+/**
+ * Open the Key row. Also opens Settings so the row is visible (v0.20).
+ */
+function openKeyPanel() {
+  keyPanel.classList.add("open");
+  setSettingsOpen(true);
+}
+
+/**
  * Show or hide the Key row under the top bar.
  */
 function toggleKeyPanel() {
@@ -1923,7 +1955,7 @@ async function startSession() {
   if (wantRunning) return;
   const apiKey = getApiKey();
   if (!apiKey) {
-    keyPanel.classList.add("open");
+    openKeyPanel();
     setStatus(TEXT.addKeyFirst, "bad");
     return;
   }
@@ -1992,7 +2024,7 @@ function openSocket() {
   if (!apiKey) {
     wantRunning = false;
     setToggleUi(false);
-    keyPanel.classList.add("open");
+    openKeyPanel();
     setStatus(TEXT.addKeyFirst, "bad");
     return;
   }
@@ -2342,6 +2374,22 @@ setMicGain(micGain, false);
 saveKeyBtn.addEventListener("click", saveKey);
 clearKeyBtn.addEventListener("click", clearKey);
 keyToggleBtn.addEventListener("click", toggleKeyPanel);
+if (settingsBtn) {
+  settingsBtn.addEventListener("click", function (ev) {
+    ev.stopPropagation();
+    toggleSettingsPanel();
+  });
+}
+document.addEventListener("click", function (ev) {
+  if (!settingsPanel || !settingsPanel.classList.contains("open")) return;
+  const t = ev.target;
+  if (settingsPanel.contains(t)) return;
+  if (settingsBtn && (t === settingsBtn || settingsBtn.contains(t))) return;
+  setSettingsOpen(false);
+});
+document.addEventListener("keydown", function (ev) {
+  if (ev.key === "Escape") setSettingsOpen(false);
+});
 listenSelect.addEventListener("change", onListenChange);
 abcSelect.addEventListener("change", onAbcChange);
 translateSelect.addEventListener("change", onTranslateChange);
