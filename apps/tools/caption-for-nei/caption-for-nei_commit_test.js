@@ -312,6 +312,11 @@ check("defaults: WINDOW_SEC and SPLIT_SECONDS are 5, Output off, ABC local", fun
   assert.strictEqual(cfg.TRANSCRIBE_MODE, "VERBATIM");
   assert.strictEqual(cfg.STORAGE.ABC_MODE, "cfn_abc_mode_v1");
   assert.strictEqual(cfg.STORAGE.OUTPUT, "cfn_output_v1");
+  assert.strictEqual(cfg.STORAGE.INPUT, "cfn_input_v1");
+  assert.strictEqual(cfg.STORAGE.MODEL, "cfn_model_v1");
+  assert.strictEqual(cfg.STORAGE.MIC_GAIN, "cfn_mic_gain_v1");
+  assert.strictEqual(cfg.DEFAULT_INPUT, "auto");
+  assert.strictEqual(cfg.PINNED_MODEL, "auto");
 });
 
 console.log("");

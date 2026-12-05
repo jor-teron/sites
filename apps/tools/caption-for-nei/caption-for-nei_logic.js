@@ -1,6 +1,6 @@
 /**
  * Caption for NEI (Caption for North East India) — caption-for-nei_logic.js
- * Version: 0.19
+ * Version: 0.20
  * First release: 27 Sep 2026
  * Last edit: 5 Dec 2026
  * Credit: personal project (Karbi Anglong / Assam)
@@ -31,6 +31,7 @@
  *   (translateWindow / Translation engine), unless Input and Output are the
  *   same language.
  *   renderAbc() fills each line's romanized sub-line (ABC Off / Local / AI).
+ *   v0.20: Settings button toggles #settingsPanel (starts closed).
  *
  * Does not name the cloud vendor in the UI.
  */
@@ -103,16 +104,17 @@ let pendingSince = 0;
 /* Bias phrases loaded from VOCAB_FILES */
 let CUSTOM_VOCAB = [];
 
-/* Pinned chat model id or "auto" */
-let pinnedModel = "auto";
+/* Pinned chat model id or "auto". Saved in STORAGE.MODEL (cfn_model_v1). */
+let pinnedModel = loadPinnedModel();
 
 const RPD_STORE = STORAGE.RPD;
 /* Hour logs: cfn_hour_YYYY-MM-DD_HH (IST) */
 const HOUR_PREFIX = STORAGE.HOUR_PREFIX;
 let lastTeeSlot = "";
 
-/* Input language: auto or BCP-47 (CONFIG.INPUT_LANGUAGES) */
-let selectedLang = CONFIG.DEFAULT_INPUT || "auto";
+/* Input language: auto or BCP-47 (CONFIG.INPUT_LANGUAGES).
+   Saved in STORAGE.INPUT (cfn_input_v1); default is CONFIG.DEFAULT_INPUT. */
+let selectedLang = loadInputLang();
 
 /* Output target: off | en | hi | as | bn | ne (CONFIG.OUTPUT_LANGUAGES).
    Saved in STORAGE.OUTPUT (cfn_output_v1); default is CONFIG.DEFAULT_OUTPUT. */
@@ -201,6 +203,8 @@ const saveKeyBtn = document.getElementById("saveKeyBtn");
 const clearKeyBtn = document.getElementById("clearKeyBtn");
 const keyToggleBtn = document.getElementById("keyToggleBtn");
 const keyPanel = document.getElementById("keyPanel");
+const settingsBtn = document.getElementById("settingsBtn");
+const settingsPanel = document.getElementById("settingsPanel");
 const listenSelect = document.getElementById("listenSelect");
 const abcSelect = document.getElementById("abcSelect");
 const translateSelect = document.getElementById("translateSelect");
@@ -299,6 +303,49 @@ function loadOutputTarget() {
   });
   if (saved && codes.indexOf(saved) !== -1) return saved;
   return CONFIG.DEFAULT_OUTPUT || "off";
+}
+
+/**
+ * Saved Input language, else CONFIG.DEFAULT_INPUT, else "auto".
+ * Falls back if the saved code is no longer in INPUT_LANGUAGES.
+ */
+function loadInputLang() {
+  let saved = null;
+  try {
+    if (STORAGE.INPUT) saved = localStorage.getItem(STORAGE.INPUT);
+  } catch (err) {}
+  const codes = (CONFIG.INPUT_LANGUAGES || []).map(function (l) {
+    return l.code;
+  });
+  if (saved && codes.indexOf(saved) !== -1) return saved;
+  const fallback = CONFIG.DEFAULT_INPUT || "auto";
+  return codes.indexOf(fallback) !== -1 ? fallback : "auto";
+}
+
+/**
+ * Model ids the dropdown may pin: "auto" plus every MODELS entry that is On.
+ */
+function allowedModelIds() {
+  const ids = ["auto"];
+  (CONFIG.MODELS || []).forEach(function (m) {
+    if (m && m.on && m.id) ids.push(m.id);
+  });
+  return ids;
+}
+
+/**
+ * Saved Model pin, else CONFIG.PINNED_MODEL, else "auto".
+ * Falls back if the saved id is missing or that model is now Off.
+ */
+function loadPinnedModel() {
+  let saved = null;
+  try {
+    if (STORAGE.MODEL) saved = localStorage.getItem(STORAGE.MODEL);
+  } catch (err) {}
+  const allowed = allowedModelIds();
+  if (saved && allowed.indexOf(saved) !== -1) return saved;
+  const fallback = CONFIG.PINNED_MODEL || "auto";
+  return allowed.indexOf(fallback) !== -1 ? fallback : "auto";
 }
 
 /** Clamp a gain value to CONFIG.MIC_GAIN_MIN … MIC_GAIN_MAX. */
@@ -638,13 +685,13 @@ function fillModelSelect() {
     opt.textContent = m.label || m.id;
     modelSelect.appendChild(opt);
   });
-  pinnedModel = CONFIG.PINNED_MODEL || "auto";
+  pinnedModel = loadPinnedModel();
   modelSelect.value = pinnedModel;
 }
 
 /**
  * Fill #listenSelect from CONFIG.INPUT_LANGUAGES and #translateSelect from
- * CONFIG.OUTPUT_LANGUAGES, then select DEFAULT_INPUT / DEFAULT_OUTPUT.
+ * CONFIG.OUTPUT_LANGUAGES, then select the saved (or default) Input / Output.
  * Connects to: onListenChange, onTranslateChange, boot block at bottom
  */
 function fillLanguageSelects() {
@@ -677,7 +724,11 @@ function outputLangName(code) {
  * Model dropdown changed. Sets pinnedModel for pickChatModel().
  */
 function onModelChange() {
-  pinnedModel = modelSelect.value;
+  const allowed = allowedModelIds();
+  pinnedModel = allowed.indexOf(modelSelect.value) !== -1 ? modelSelect.value : "auto";
+  try {
+    if (STORAGE.MODEL) localStorage.setItem(STORAGE.MODEL, pinnedModel);
+  } catch (err) {}
 }
 
 /**
@@ -1545,6 +1596,36 @@ function clearKey() {
 }
 
 /**
+ * Show or hide the Settings panel (Input, ABC, Output, Model, Copy, Clear,
+ * Log, Key, requests-left). Starts closed; not remembered.
+ */
+function setSettingsOpen(on) {
+  if (!settingsPanel) return;
+  settingsPanel.classList.toggle("open", !!on);
+  if (settingsBtn) {
+    settingsBtn.setAttribute("aria-expanded", on ? "true" : "false");
+    settingsBtn.classList.toggle("open", !!on);
+  }
+}
+
+/**
+ * Show or hide the Settings panel.
+ */
+function toggleSettingsPanel() {
+  if (!settingsPanel) return;
+  setSettingsOpen(!settingsPanel.classList.contains("open"));
+}
+
+/**
+ * Open the Key row. Also opens Settings so the row is visible (v0.20).
+ * Only called when the user presses Start with no key, not on page load.
+ */
+function openKeyPanel() {
+  keyPanel.classList.add("open");
+  setSettingsOpen(true);
+}
+
+/**
  * Show or hide the Key row under the top bar.
  */
 function toggleKeyPanel() {
@@ -1555,7 +1636,13 @@ function toggleKeyPanel() {
  * Input language changed. Restarts the live session if one is running.
  */
 function onListenChange() {
-  selectedLang = listenSelect.value;
+  const codes = (CONFIG.INPUT_LANGUAGES || []).map(function (l) {
+    return l.code;
+  });
+  selectedLang = codes.indexOf(listenSelect.value) !== -1 ? listenSelect.value : (CONFIG.DEFAULT_INPUT || "auto");
+  try {
+    if (STORAGE.INPUT) localStorage.setItem(STORAGE.INPUT, selectedLang);
+  } catch (err) {}
   if (isRunning) {
     stopSession().then(function () {
       startSession();
@@ -1919,11 +2006,13 @@ function sendSetup() {
  * Mic + AudioContext + Transcribe Live socket (user Start / auto start).
  * Connects to: startMeter, ensureAudioGraph, openSocket
  */
-async function startSession() {
+async function startSession(opts) {
   if (wantRunning) return;
   const apiKey = getApiKey();
   if (!apiKey) {
-    keyPanel.classList.add("open");
+    /* promptKey is only set from the Start button, never from AUTO_START
+       on page load, so the app opens on the captions screen with panels closed. */
+    if (opts && opts.promptKey) openKeyPanel();
     setStatus(TEXT.addKeyFirst, "bad");
     return;
   }
@@ -1992,7 +2081,7 @@ function openSocket() {
   if (!apiKey) {
     wantRunning = false;
     setToggleUi(false);
-    keyPanel.classList.add("open");
+    openKeyPanel();
     setStatus(TEXT.addKeyFirst, "bad");
     return;
   }
@@ -2237,7 +2326,7 @@ async function stopSession() {
  */
 function onToggleClick() {
   if (isRunning) stopSession();
-  else startSession();
+  else startSession({ promptKey: true });
 }
 
 /**
@@ -2342,6 +2431,22 @@ setMicGain(micGain, false);
 saveKeyBtn.addEventListener("click", saveKey);
 clearKeyBtn.addEventListener("click", clearKey);
 keyToggleBtn.addEventListener("click", toggleKeyPanel);
+if (settingsBtn) {
+  settingsBtn.addEventListener("click", function (ev) {
+    ev.stopPropagation();
+    toggleSettingsPanel();
+  });
+}
+document.addEventListener("click", function (ev) {
+  if (!settingsPanel || !settingsPanel.classList.contains("open")) return;
+  const t = ev.target;
+  if (settingsPanel.contains(t)) return;
+  if (settingsBtn && (t === settingsBtn || settingsBtn.contains(t))) return;
+  setSettingsOpen(false);
+});
+document.addEventListener("keydown", function (ev) {
+  if (ev.key === "Escape") setSettingsOpen(false);
+});
 listenSelect.addEventListener("change", onListenChange);
 abcSelect.addEventListener("change", onAbcChange);
 translateSelect.addEventListener("change", onTranslateChange);

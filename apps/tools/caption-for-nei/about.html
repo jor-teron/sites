@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <!--
   Caption for NEI (Caption for North East India) — about.html
-  Version: 0.19 | First release: 27 Sep 2026 | Last edit: 5 Dec 2026
+  Version: 0.20 | First release: 27 Sep 2026 | Last edit: 5 Dec 2026
   Credit: personal project (Karbi Anglong / Assam)
 -->
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>About — Caption for North East India v0.19</title>
+  <title>About — Caption for North East India v0.20</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <style>
     :root {
@@ -82,7 +82,7 @@
   <main>
     <h1>About Caption for North East India</h1>
     <p class="meta">
-      Version <strong>0.19</strong> · API Edition · personal use<br />
+      Version <strong>0.20</strong> · API Edition · personal use<br />
       First release: 27 Sep 2026<br />
       Last edit: 5 Dec 2026<br />
       Formerly “Live Subtitle for Assam”
@@ -103,7 +103,7 @@
         <li>ABC: Off / Local (rule-based romanizer on this device, with word lists roman_hi / roman_ne / roman_as / roman_bn .csv) / AI (chat model, falls back to Local). Default Local, remembered in this browser</li>
         <li>Output Off = transcript only. English / Hindi / Assamese / Bengali / Nepali = chat translate, one request per window (only that window’s text). Silent windows send nothing. Output = the Input language sends nothing (“same language, no translation”); English Input never shows an ABC line</li><li>A window closes at once on a sentence end; mid-sentence it waits up to 1.25 s for a pause, then moves the unfinished sentence into the next block. The card keeps the live-row transcript word for word; a later server final does not replace it</li>
         <li>Model: Auto rotate or pin 3.5 Lite / 3.1 Lite</li>
-        <li>Mic bar shows loudness. LED green = caption session ready, amber = connecting / reconnecting. If the browser holds audio back, the bar says “Tap anywhere to start audio”</li><li>Drops are reconnected automatically (1 s, 2 s, 4 s … up to 15 s, 20 tries; “Reconnecting… (n)”), before the ~10-minute cut too (server GoAway), without asking for the mic again and without losing the open caption block. Stop cancels it</li>
+        <li>Mic bar shows loudness. LED green = caption session ready, amber = connecting / reconnecting. If the browser holds audio back, the bar says “Tap anywhere to start audio”</li><li>The top row keeps Start/Stop, the status LED, the gain meter and the Gain slider. Input, ABC, Output, Model, Copy, Clear, Log, Key and the requests-left note are in Settings (⚙), which starts closed</li><li>Drops are reconnected automatically (1 s, 2 s, 4 s … up to 15 s, 20 tries; “Reconnecting… (n)”), before the ~10-minute cut too (server GoAway), without asking for the mic again and without losing the open caption block. Stop cancels it</li>
         <li>RPD counters reset 00:00 UTC (set limits in caption-for-nei_config.js)</li>
         <li>Vocab files: city.csv, town.csv, surname.csv, vocab.csv</li>
         <li>Hour logs keep one entry per window: original lines, ABC lines and the translation</li>
