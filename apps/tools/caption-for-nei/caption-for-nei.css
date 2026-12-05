@@ -229,3 +229,8 @@ body.normal .blk-row.lvl0,
 body.normal .blk-row.lvl1,
 body.normal .blk-row.lvl2 { padding-left: 0; }
 body.normal .blk-row::before { content: none; }
+
+/* C-R4: wider Start/Stop button so it is easy to tap. Same height as before;
+   fixed width so it does not jump when the label flips Start <-> Stop.
+   Applies to the normal and Full pages. */
+#toggleBtn { min-width: 100px; padding-left: 18px; padding-right: 18px; flex: none; }
