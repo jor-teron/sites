@@ -57,7 +57,7 @@ test('AG46 files pass syntax checks and agent.html / agent_sw.js wire connectors
   assert.match(html, /id="mcpPin"/);
   assert.match(html, /id="mcpMode"/);
   assert.match(html, /id="mcpHeaders"/);
-  assert.match(sw, /VER = 'agent-ag49'/);
+  assert.match(sw, /VER = 'agent-ag50'/);
   assert.match(sw, /AG46 Legacy: VER = 'agent-ag45'/);
   assert.match(sw, /app\/core\/connectors\.js/);
   assert.match(read('agent_readme.md'), /## AG46 — Connectors/);
@@ -66,7 +66,11 @@ test('AG46 files pass syntax checks and agent.html / agent_sw.js wire connectors
 test('connector presets build PIN URLs and sanitize custom headers', () => {
   const ctx = boot(async () => { throw new Error('unused'); });
   const c = ctx.HR.connectors;
-  assert.ok(c.list().length >= 5);
+  assert.ok(c.list().length >= 6);
+  const hf = c.get('huggingface');
+  assert.equal(hf.defaultName, 'Hugging Face');
+  assert.equal(hf.defaultUrl, 'https://hf.co/mcp');
+  assert.equal(c.buildUrl('huggingface', hf.defaultUrl, '').url, 'https://hf.co/mcp');
 
   const web = c.buildUrl('web_mcp', 'https://debian.tail94ffdb.ts.net/mcp/', '42ab');
   assert.equal(web.error, '');

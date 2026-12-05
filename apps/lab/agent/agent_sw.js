@@ -17,8 +17,11 @@
    AG47: VER agent-ag47 so install precaches app/gui/mcpattach.js (Phase 2 MCP resources & prompts).
    AG48: VER agent-ag48 so install precaches app/core/hubconn.js (Phase 3 Hub-native & stdio bridge).
    AG49: VER agent-ag49 so install precaches mcp_rpc.js, mcpdlg.js, and hubconnset.js (MCP refactor).
+   AG50: VER agent-ag50 so install picks up pre-filled Hugging Face MCP preset.
    Never cached: non-GET, anything cross-origin, and same-origin paths outside this folder except the shell list. */
-var FILES = 'agent-files', VER = 'agent-ag49', PAGES = ['agent.html', 'image.html', 'usage.html', 'providers.html'];   /* AG15: VER bump re-installs; image.html and usage.html files precached too */
+var FILES = 'agent-files', VER = 'agent-ag50', PAGES = ['agent.html', 'image.html', 'usage.html', 'providers.html'];   /* AG15: VER bump re-installs; image.html and usage.html files precached too */
+/* AG50 Legacy: VER = 'agent-ag49'. AG50 adds the pre-filled Hugging Face MCP preset. */
+// (before AG50) var FILES = 'agent-files', VER = 'agent-ag49', PAGES = ['agent.html', 'image.html', 'usage.html', 'providers.html'];
 /* AG49 Legacy: VER = 'agent-ag48'. AG49 splits mcp_rpc.js, mcpdlg.js, and hubconnset.js out of mcp.js/mcpset.js. */
 // (before AG49) var FILES = 'agent-files', VER = 'agent-ag48', PAGES = ['agent.html', 'image.html', 'usage.html', 'providers.html'];
 /* AG48 Legacy: VER = 'agent-ag47'. AG48 adds app/core/hubconn.js and Local Stdio Bridge preset. */

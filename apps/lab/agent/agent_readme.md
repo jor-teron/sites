@@ -654,3 +654,9 @@ Splits the two largest MCP files into single-purpose modules without changing an
 - **`app/core/mcp_rpc.js` (`HR.mcpRpc`):** isolates Streamable HTTP + SSE JSON-RPC transport, session handshakes, expired-session retry (`rpcSession`), and paged list fetching (`listPaged`) from `app/core/mcp.js`.
 - **`app/gui/mcpdlg.js` (`HR.mcpDlg`) & `app/gui/hubconnset.js` (`HR.hubConnSet`):** isolate `#mcpDlg` modal form logic and `#hubConnBox` built-in Hub Connector controls from `app/gui/mcpset.js`.
 - **Offline cache & tests:** `agent_sw.js` bumps `VER` to `'agent-ag49'` and precaches `mcp_rpc.js`, `mcpdlg.js`, and `hubconnset.js`. Tests in `tests/ag49_refactor.test.cjs`.
+
+## AG50 — Pre-filled Hugging Face MCP Preset
+
+- Adds `huggingface` (`Hugging Face MCP`) preset in `app/core/connectors.js` with `defaultName: 'Hugging Face'` and `defaultUrl: 'https://hf.co/mcp'`.
+- `app/gui/mcpdlg.js` pre-fills both `#mcpName` and `#mcpUrl` when switching presets in Add mode (`defaultName` / `defaultUrl`).
+- `agent_sw.js` bumps `VER` to `'agent-ag50'`.

@@ -43,7 +43,7 @@ test('AG47 wiring, syntax, SW precache and readme', () => {
   assert.match(html, /id="mcpCtxRow"/);
   assert.match(html, /id="mcpCtxDlg"/);
   assert.ok(html.indexOf('src="app/gui/mcpattach.js"') < html.indexOf('src="app/main.js"'));
-  assert.match(sw, /VER = 'agent-ag49'/);
+  assert.match(sw, /VER = 'agent-ag50'/);
   assert.match(sw, /AG47 Legacy: VER = 'agent-ag46'/);
   assert.match(sw, /app\/gui\/mcpattach\.js/);
   assert.match(read('agent_readme.md'), /## AG47 — MCP Resources/);

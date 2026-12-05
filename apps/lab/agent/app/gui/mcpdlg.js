@@ -2,7 +2,7 @@
    Handles preset selection, relay base + PIN URL assembly, masked preview, approval mode / Always allow sync,
    custom headers, validation, and saving via HR.mcp.upsert(). */
 HR.mcpDlg = (function () {
-  var editing = '', lastDefUrl = '';
+  var editing = '', lastDefUrl = '', lastDefName = '';
   function conn() { return HR.connectors || null; }
   function $(id) { return document.getElementById(id); }
   function close() {
@@ -27,16 +27,21 @@ HR.mcpDlg = (function () {
     } else prevEl.textContent = res.error || '';
   }
   function applyPresetUi(fillDefault) {
-    var pEl = $('mcpPreset'), urlEl = $('mcpUrl'), pinRow = $('mcpPinRow');
+    var pEl = $('mcpPreset'), nameEl = $('mcpName'), urlEl = $('mcpUrl'), pinRow = $('mcpPinRow');
     var pinEl = $('mcpPin'), hintEl = $('mcpPresetHint'), hdrEl = $('mcpHeaders');
     if (!pEl || !conn()) return;
     var p = conn().get(pEl.value);
     if (hintEl) hintEl.textContent = p.hint || '';
+    if (nameEl) {
+      var curName = nameEl.value.trim();
+      if (fillDefault && (!curName || curName === lastDefName)) nameEl.value = p.defaultName || '';
+      lastDefName = p.defaultName || '';
+    }
     if (urlEl) {
       urlEl.placeholder = p.placeholderUrl || 'https://example.com/mcp';
       urlEl.setAttribute('aria-label', p.urlLabel || 'Server URL');
       var cur = urlEl.value.trim();
-      if (fillDefault && (!cur || cur === lastDefUrl) && p.defaultUrl) urlEl.value = p.defaultUrl;
+      if (fillDefault && (!cur || cur === lastDefUrl)) urlEl.value = p.defaultUrl || '';
       lastDefUrl = p.defaultUrl || '';
     }
     if (pinEl) {
@@ -86,6 +91,7 @@ HR.mcpDlg = (function () {
     syncAlwaysUi((full && full.mode) || (full && full.always ? 'always' : 'ask'));
     $('mcpFormHint').textContent = '';
     lastDefUrl = conn() ? (conn().get(presetId).defaultUrl || '') : '';
+    lastDefName = conn() ? (conn().get(presetId).defaultName || '') : '';
     applyPresetUi(!s);
     d.showModal();
     $('mcpName').focus();

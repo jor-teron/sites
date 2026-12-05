@@ -82,7 +82,7 @@ test('AG48 files, SW precache, readme, and local_stdio preset URL building', () 
   assert.ok(html.indexOf('src="app/core/connectors.js"') < html.indexOf('src="app/core/hubconn.js"'));
   assert.match(html, /id="hcLocalOpfs"/);
   assert.match(html, /id="hcRelayFetch"/);
-  assert.match(sw, /VER = 'agent-ag49'/);
+  assert.match(sw, /VER = 'agent-ag50'/);
   assert.match(sw, /AG48 Legacy: VER = 'agent-ag47'/);
   assert.match(sw, /app\/core\/hubconn\.js/);
   assert.match(read('agent_readme.md'), /## AG48 — Hub-Native Connectors/);

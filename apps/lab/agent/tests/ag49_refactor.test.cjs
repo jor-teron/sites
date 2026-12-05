@@ -15,7 +15,8 @@ test('AG49 refactored modules pass syntax, wiring, SW precache, and size checks'
   assert.ok(html.indexOf('src="app/gui/mcpdlg.js"') < html.indexOf('src="app/gui/mcpset.js"'));
   assert.ok(html.indexOf('src="app/gui/hubconnset.js"') < html.indexOf('src="app/gui/mcpset.js"'));
 
-  assert.match(sw, /VER = 'agent-ag49'/);
+  assert.match(sw, /VER = 'agent-ag50'/);
+  assert.match(sw, /AG50 Legacy: VER = 'agent-ag49'/);
   assert.match(sw, /AG49 Legacy: VER = 'agent-ag48'/);
   assert.match(sw, /app\/core\/mcp_rpc\.js/);
   assert.match(sw, /app\/gui\/mcpdlg\.js/);

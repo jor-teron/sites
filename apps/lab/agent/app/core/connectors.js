@@ -14,6 +14,13 @@ HR.connectors = (function () {
       defaultUrl: '', needsPin: false, needsKey: false, defaultHeader: '', pathPrefix: ''
     },
     {
+      id: 'huggingface', label: 'Hugging Face MCP',
+      hint: 'Official Hugging Face Hub MCP (works anonymously or with an HF Bearer token).',
+      defaultName: 'Hugging Face',
+      urlLabel: 'Server URL', placeholderUrl: 'https://hf.co/mcp',
+      defaultUrl: 'https://hf.co/mcp', needsPin: false, needsKey: false, defaultHeader: '', pathPrefix: ''
+    },
+    {
       id: 'web_mcp', label: 'Web MCP (Browser Folder)',
       hint: 'Connects to a Hub Web MCP tab through /mcp/<PIN>.',
       urlLabel: 'Relay base URL', placeholderUrl: 'https://debian.tail94ffdb.ts.net',
