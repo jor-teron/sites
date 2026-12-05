@@ -615,3 +615,13 @@ The app icon is a robot head (`agent_icon.png`, with `agent_icon.svg` as the sou
 ### Legacy code notes — AG45
 - The previous flask lines stay in `agent.html`, `app/gui/bubbles.js` and `app/gui/chat.js`, commented with `(before AG45)`.
 - The service worker keeps `AG45 Legacy: VER = 'agent-ag44'`. The previous `VER = 'agent-ag44'` line is commented with `(before AG45)`.
+
+## AG46 — Connectors & MCP Phase 1
+
+Expands Settings → **Connectors &amp; MCP** (`#sc_mcp`, `#mcpDlg`) on top of `AG44` Streamable HTTP:
+
+- **Connector presets** (`app/core/connectors.js`, `HR.connectors`): `custom` (Custom HTTP MCP), `web_mcp` (Web MCP `/mcp/<PIN>`), `hub_relay` (Hub Relay RL1 `/mcp/<PIN>`), `bearer_api` (Hosted Bearer MCP), and `api_key_header` (Header-Key MCP). PIN-based presets build `/mcp/<PIN>` from a relay base URL and keep the PIN masked in the UI.
+- **Custom HTTP headers:** optional `Header: value` pairs per connector (`headers` in `agent.mcp`, sanitized against CRLF and reserved MCP/HTTP protocol headers) sent alongside optional `Authorization: Bearer`. Secrets stay in `localStorage['agent.mcp']` and are omitted from `HR.mcp.servers()`, tool schemas, and prompts.
+- **Granular approvals & per-tool toggles:** server approval mode supports `ask` (every call), `readonly` (auto-allows tools with `annotations.readOnlyHint`), and `always` (kept synced with `always`). Each discovered tool can be enabled/disabled (`setToolEnabled`) and given a per-tool override (`inherit` / `ask` / `always` via `setToolApproval`).
+- **Session recovery & prompt awareness:** `runTool()` automatically re-handshakes once and retries if a server rejects an expired `Mcp-Session-Id` (`404` or session error). `app/core/prompt.js` adds an active `Connected MCP / Connectors` summary line in `Current settings` when connected MCP tools are registered.
+- **Offline cache & tests:** `agent_sw.js` bumps `VER` to `'agent-ag46'` and precaches `app/core/connectors.js`. Tests in `tests/ag46_connectors.test.cjs`.

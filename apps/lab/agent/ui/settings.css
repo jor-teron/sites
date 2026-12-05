@@ -45,7 +45,15 @@
 .mcp-sub{font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mcp-dot{width:10px;height:10px;border-radius:50%;background:var(--mut);flex:none;display:inline-block}
 .mcp-dot.ok{background:var(--ok)}.mcp-dot.err{background:var(--err)}
-.mcp-tools{margin:0 0 4px 18px}.mcp-tools ul{margin:4px 0;padding-left:18px}.mcp-tools li{margin:3px 0;font-size:13px;overflow-wrap:anywhere}
+.mcp-tools{margin:0 0 4px 18px}.mcp-tools ul{margin:4px 0;padding-left:0;list-style:none}.mcp-tools li{margin:4px 0;font-size:13px;overflow-wrap:anywhere}
+.mcp-trow{display:flex;align-items:flex-start;gap:8px;padding:4px 0;border-top:1px dashed var(--line)}.mcp-trow:first-child{border-top:0}
+.mcp-tchk{margin-top:3px;flex:none;width:16px;height:16px;accent-color:var(--acc)}
+.mcp-tbody{flex:1 1 auto;min-width:0}
+.mcp-tmode{flex:none;height:28px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:inherit;font:inherit;font-size:12px;padding:0 6px}
+.mcp-badge{display:inline-block;margin-left:6px;padding:1px 6px;border:1px solid var(--line);border-radius:999px;font-size:11px;color:var(--mut)}
+.mcp-sel{width:auto;min-width:170px;height:32px;font-family:inherit}
+.mcp-adv{margin-top:10px;border:1px solid var(--line);border-radius:10px;padding:4px 10px}.mcp-adv summary{cursor:pointer;font-size:13px;color:var(--mut);padding:4px 0}
+.mcp-hdrs{height:auto;min-height:68px;padding:8px 10px;margin:6px 0;resize:vertical;font-size:12.5px}
 #mcpDlg .sw{margin-top:12px}
 @media (max-width:759px){
   .set-wrap{grid-template-columns:1fr}.set-nav{border-right:0}

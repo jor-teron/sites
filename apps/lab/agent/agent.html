@@ -201,10 +201,10 @@
     </div>
     <p class="hint">Start it in a terminal: <code>bash helper/agent-helper.sh</code> (127.0.0.1 only, needs socat or ncat). Every command asks first.</p>
   </div></details>
-  <details class="scard" id="sc_mcp"><summary><span class="sc-i">🔌</span>MCP Servers</summary><div class="sc-b">   <!-- AG44 -->
-    <p class="hint">Remote MCP servers over Streamable HTTP. Their tools join the agent while the server is on and reachable. Works with the Web MCP relay (<code>/mcp/&lt;PIN&gt;</code>). No local stdio.</p>
+  <details class="scard" id="sc_mcp"><summary><span class="sc-i">🔌</span>Connectors &amp; MCP</summary><div class="sc-b">   <!-- AG44, AG46 -->
+    <p class="hint">Connect Web MCP, Hub Relay, or remote MCP servers over Streamable HTTP. Tools join the agent while connected. No local stdio.</p>
     <div id="mcpList"></div>
-    <div class="ec-row start"><button type="button" class="hb wide" id="btnMcpAdd">Add server</button><button type="button" class="hb wide" id="btnMcpRefresh">Refresh</button></div>
+    <div class="ec-row start"><button type="button" class="hb wide" id="btnMcpAdd">Add connector</button><button type="button" class="hb wide" id="btnMcpRefresh">Refresh</button></div>
     <p class="hint" id="mcpStat"></p>
   </div></details>
   <details class="scard" id="sc_display"><summary><span class="sc-i">🎨</span>Display</summary><div class="sc-b">
@@ -245,15 +245,29 @@
   </div>
   </div>
 </dialog>
-<dialog id="mcpDlg" class="dlg" aria-labelledby="mcpTitle">   <!-- AG44: add / edit a remote MCP server. Delete uses HR.confirm. -->
-  <h2 id="mcpTitle">Add MCP server</h2>
+<dialog id="mcpDlg" class="dlg" aria-labelledby="mcpTitle">   <!-- AG44, AG46: add / edit a connector or remote MCP server. Delete uses HR.confirm. -->
+  <h2 id="mcpTitle">Add connector</h2>
   <form id="mcpForm">
+    <label class="lbl">Type <select id="mcpPreset" class="inp mcp-sel" aria-label="Connector type"></select></label>
+    <p class="hint" id="mcpPresetHint"></p>
     <input id="mcpName" class="inp gap" type="text" maxlength="80" spellcheck="false" placeholder="Name" aria-label="Server name" autocomplete="off">
     <input id="mcpUrl" class="inp gap" type="url" spellcheck="false" placeholder="https://example.com/mcp/PIN" aria-label="Server URL" autocomplete="off">
+    <div id="mcpPinRow" hidden>
+      <input id="mcpPin" class="inp gap" type="password" maxlength="128" spellcheck="false" placeholder="PIN" aria-label="Connector PIN" autocomplete="off">
+      <p class="hint" id="mcpUrlPreview"></p>
+    </div>
     <input id="mcpKey" class="inp gap" type="password" spellcheck="false" placeholder="Bearer key (optional)" aria-label="Bearer key" autocomplete="off">
+    <label class="lbl">Approval <select id="mcpMode" class="inp mcp-sel" aria-label="Approval rule">
+      <option value="ask">Ask every time</option>
+      <option value="readonly">Auto-allow read-only</option>
+      <option value="always">Always allow all</option>
+    </select></label>
     <div class="sw"><span>Always allow<small>Skip the Approve card for this server</small></span><button type="button" class="tg" id="mcpAlways" role="switch" aria-checked="false" aria-label="Always allow"></button></div>
+    <details class="mcp-adv" id="mcpHeadersBox"><summary>Custom headers (optional)</summary>
+      <textarea id="mcpHeaders" class="inp mcp-hdrs" rows="3" spellcheck="false" placeholder="X-API-Key: your-key" aria-label="Custom HTTP headers"></textarea>
+    </details>
     <p class="hint" id="mcpFormHint"></p>
-    <p class="hint">The key stays in this browser and is sent only to this server as Authorization: Bearer.</p>
+    <p class="hint">Keys, PINs, and custom headers stay in this browser and are sent only to this server.</p>
     <div class="ec-row"><button type="button" class="hb wide" id="mcpCancel">Cancel</button><button type="submit" class="hb wide" id="mcpSave">Save</button></div>
   </form>
 </dialog>
@@ -267,7 +281,8 @@
 <script src="app/core/migrate.js"></script>
 <script src="app/core/messages.js"></script>
 <script src="app/core/tools.js"></script>
-<script src="app/core/mcp.js"></script>   <!-- AG44: remote MCP client (Streamable HTTP) -->
+<script src="app/core/connectors.js"></script>   <!-- AG46: MCP connector presets and header normalization -->
+<script src="app/core/mcp.js"></script>   <!-- AG44, AG46: remote MCP client (Streamable HTTP) -->
 <script src="app/core/perms.js"></script>
 <script src="app/core/loop.js"></script>
 <script src="prompts/prompt_fallback.js"></script>   <!-- AG29: generated copy of prompts/prompt_*.txt; file:// and failed loads -->

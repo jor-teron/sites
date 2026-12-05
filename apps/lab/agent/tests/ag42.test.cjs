@@ -210,10 +210,12 @@ test('pages load confirm.js, the worker version is agent-ag45, and the old lines
     while ((m = re.exec(html))) urls.push(m[1]);
     assert.ok(urls.includes('app/gui/confirm.js'), html.slice(0, 20));
   }
-  assert.match(swLive, /VER = 'agent-ag45'/);
+  assert.match(swLive, /VER = 'agent-ag46'/);
+  assert.equal(swLive.includes("VER = 'agent-ag45'"), false);
   assert.equal(swLive.includes("VER = 'agent-ag44'"), false);
   assert.equal(swLive.includes("VER = 'agent-ag42'"), false);
   assert.equal(swLive.includes("VER = 'agent-ag40'"), false);
+  assert.match(sw, /AG46 Legacy: VER = 'agent-ag45'/);
   assert.match(sw, /AG45 Legacy: VER = 'agent-ag44'/);
   assert.match(sw, /AG44 Legacy: VER = 'agent-ag42'/);
   assert.match(sw, /AG42 Legacy: VER = 'agent-ag40'/);

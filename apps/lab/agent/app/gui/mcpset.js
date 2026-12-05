@@ -1,31 +1,59 @@
-/* Agent — app/gui/mcpset.js: Settings → MCP Servers (AG44). HR.mcpSet.
-   Add / edit / delete a remote server (name, URL, optional bearer key), an on/off switch, a status dot
-   (connected / error with a short reason / off) and a tap that shows that server's tools.
+/* Agent — app/gui/mcpset.js: Settings → Connectors & MCP (AG44, AG46). HR.mcpSet.
+   Add / edit / delete a connector or remote MCP server (preset, URL/PIN, optional bearer key & custom headers),
+   an on/off switch, a status dot, server approval mode (ask / read-only / always), and per-tool enable + approval.
    Refresh and the on/off switch call HR.mcp.sync(). Delete asks with HR.confirm (app/gui/confirm.js).
-   The key is a password field and is saved only in localStorage with the server list. No browser alert,
-   confirm or prompt. Missing markup (image.html) makes init a no-op. */
+   Keys, PINs, and headers stay only in localStorage with the server list. No browser alert, confirm or prompt. */
 HR.mcpSet = (function () {
-  var listEl, editing = '', openId = '';
+  var listEl, editing = '', openId = '', lastDefUrl = '';
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+  function conn() { return HR.connectors || null; }
+  function modeLabel(s) {
+    if (conn() && conn().modeLabel) return conn().modeLabel(s.mode, s.always);
+    return s.always ? 'always allow' : s.mode === 'readonly' ? 'auto read-only' : 'ask';
+  }
   function subText(s) {
     if (!s.on || s.state === 'off') return 'Off';
     if (s.state === 'wait') return 'Checking…';
     if (s.state === 'err') return s.reason || 'Not connected';
-    var n = (s.tools && s.tools.length) || 0;
-    return 'Connected · ' + n + ' tool' + (n === 1 ? '' : 's') + (s.always ? ' · always allow' : '');
+    var total = (s.tools && s.tools.length) || 0;
+    var active = (s.tools || []).filter(function (t) { return t && t.enabled !== false; }).length;
+    var countText = active === total ? (total + ' tool' + (total === 1 ? '' : 's')) : (active + '/' + total + ' tools');
+    var extra = [modeLabel(s)];
+    if (s.hasHeaders) extra.push('custom headers');
+    return 'Connected · ' + countText + ' · ' + extra.join(' · ');
   }
   function toolsBox(s) {
     var box = el('div', 'mcp-tools');
     if (!s.tools || !s.tools.length) {
-      box.appendChild(el('p', 'hint', s.state === 'ok' ? 'This server has no tools.' : 'No tool list yet.'));
+      box.appendChild(el('p', 'hint', s.state === 'ok' ? 'This connector has no tools.' : 'No tool list yet.'));
       return box;
     }
     var ul = document.createElement('ul');
     s.tools.forEach(function (t) {
-      var li = document.createElement('li'), b = document.createElement('b');
+      var li = el('li', 'mcp-trow');
+      var cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.className = 'mcp-tchk';
+      cb.checked = t.enabled !== false;
+      cb.setAttribute('aria-label', 'Enable ' + (t.name || 'tool'));
+      cb.onchange = function () { if (HR.mcp.setToolEnabled) HR.mcp.setToolEnabled(s.id, t.name, cb.checked); };
+      var body = el('div', 'mcp-tbody');
+      var b = document.createElement('b');
       b.textContent = t.name || '';
-      li.appendChild(b);
-      if (t.description) li.appendChild(document.createTextNode(' — ' + t.description));
+      body.appendChild(b);
+      if (t.readOnly) body.appendChild(el('span', 'mcp-badge', 'read-only'));
+      if (t.description) body.appendChild(document.createTextNode(' — ' + t.description));
+      var sel = el('select', 'mcp-tmode');
+      sel.setAttribute('aria-label', 'Approval for ' + (t.name || 'tool'));
+      [['inherit', 'Inherit'], ['ask', 'Ask'], ['always', 'Auto']].forEach(function (pair) {
+        var opt = document.createElement('option');
+        opt.value = pair[0];
+        opt.textContent = pair[1];
+        sel.appendChild(opt);
+      });
+      sel.value = (t.allow === 'ask' || t.allow === 'always') ? t.allow : 'inherit';
+      sel.onchange = function () { if (HR.mcp.setToolApproval) HR.mcp.setToolApproval(s.id, t.name, sel.value); };
+      li.append(cb, body, sel);
       ul.appendChild(li);
     });
     box.appendChild(ul);
@@ -33,7 +61,7 @@ HR.mcpSet = (function () {
   }
   function askDel(s) {
     if (!HR.confirm) return;
-    HR.confirm('Delete MCP server "' + s.name + '"?', { danger: true, okText: 'Delete' }).then(function (yes) {
+    HR.confirm('Delete connector "' + s.name + '"?', { danger: true, okText: 'Delete' }).then(function (yes) {
       if (!yes) return;
       if (openId === s.id) openId = '';
       HR.mcp.remove(s.id);
@@ -62,7 +90,7 @@ HR.mcpSet = (function () {
     var del = el('button', 'hb', 'Delete');
     del.type = 'button';
     del.onclick = function () { askDel(s); };
-    line.appendChild(dot); line.appendChild(main); line.appendChild(sw); line.appendChild(edit); line.appendChild(del);
+    line.append(dot, main, sw, edit, del);
     wrap.appendChild(line);
     if (openId === s.id) wrap.appendChild(toolsBox(s));
     return wrap;
@@ -73,50 +101,138 @@ HR.mcpSet = (function () {
     while (listEl.firstChild) listEl.removeChild(listEl.firstChild);
     var stat = document.getElementById('mcpStat');
     if (!rows.length) {
-      if (stat) stat.textContent = 'No MCP servers. Add one to use its tools. Chat works normally with none.';
+      if (stat) stat.textContent = 'No connectors yet. Add Web MCP, Hub Relay, or a remote MCP server. Chat works normally with none.';
       return;
     }
-    if (stat) stat.textContent = 'Tools join the agent while the server is on and connected. Each call asks first, unless Always allow is on for that server.';
+    if (stat) stat.textContent = 'Enabled tools join the agent while connected. Expand a connector to toggle tools or set per-tool approval.';
     rows.forEach(function (s) { listEl.appendChild(row(s)); });
   }
   function close() {
     var d = document.getElementById('mcpDlg');
     try { if (d && d.open) d.close(); } catch (e) {}
   }
+  function syncAlwaysUi(mode) {
+    var sw = document.getElementById('mcpAlways'), sel = document.getElementById('mcpMode');
+    if (sel && sel.value !== mode) sel.value = mode;
+    if (sw) sw.setAttribute('aria-checked', mode === 'always' ? 'true' : 'false');
+  }
+  function updateUrlPreview() {
+    var pEl = document.getElementById('mcpPreset'), urlEl = document.getElementById('mcpUrl'), pinEl = document.getElementById('mcpPin'), prevEl = document.getElementById('mcpUrlPreview');
+    if (!pEl || !urlEl || !prevEl || !conn()) return;
+    var p = conn().get(pEl.value);
+    if (!p.needsPin) { prevEl.textContent = ''; return; }
+    var res = conn().buildUrl(p.id, urlEl.value, pinEl ? pinEl.value : '');
+    if (res.url) {
+      var masked = res.pin ? res.url.replace('/mcp/' + encodeURIComponent(res.pin), '/mcp/••••') : res.url;
+      prevEl.textContent = 'Endpoint: ' + masked;
+    } else prevEl.textContent = res.error || '';
+  }
+  function applyPresetUi(fillDefault) {
+    var pEl = document.getElementById('mcpPreset'), urlEl = document.getElementById('mcpUrl'), pinRow = document.getElementById('mcpPinRow');
+    var hintEl = document.getElementById('mcpPresetHint'), hdrEl = document.getElementById('mcpHeaders');
+    if (!pEl || !conn()) return;
+    var p = conn().get(pEl.value);
+    if (hintEl) hintEl.textContent = p.hint || '';
+    if (urlEl) {
+      urlEl.placeholder = p.placeholderUrl || 'https://example.com/mcp';
+      urlEl.setAttribute('aria-label', p.urlLabel || 'Server URL');
+      var cur = urlEl.value.trim();
+      if (fillDefault && (!cur || cur === lastDefUrl) && p.defaultUrl) urlEl.value = p.defaultUrl;
+      lastDefUrl = p.defaultUrl || '';
+    }
+    if (pinRow) pinRow.hidden = !p.needsPin;
+    if (hdrEl && !hdrEl.value.trim() && p.defaultHeader) hdrEl.placeholder = p.defaultHeader + ': your-key';
+    updateUrlPreview();
+  }
+  function populatePresets() {
+    var pEl = document.getElementById('mcpPreset');
+    if (!pEl || pEl.options.length || !conn()) return;
+    conn().list().forEach(function (p) {
+      var opt = document.createElement('option');
+      opt.value = p.id;
+      opt.textContent = p.label;
+      pEl.appendChild(opt);
+    });
+  }
   function openForm(s) {
     var d = document.getElementById('mcpDlg'); if (!d) return;
+    populatePresets();
     editing = s ? s.id : '';
-    document.getElementById('mcpTitle').textContent = s ? 'Edit MCP server' : 'Add MCP server';
-    document.getElementById('mcpName').value = s ? s.name : '';
-    document.getElementById('mcpUrl').value = s ? s.url : '';
     var full = s && HR.mcp.get ? HR.mcp.get(s.id) : null;
+    var presetId = (full && full.preset) || (s && s.preset) || 'custom';
+    var pEl = document.getElementById('mcpPreset');
+    if (pEl) pEl.value = conn() ? conn().get(presetId).id : 'custom';
+    document.getElementById('mcpTitle').textContent = s ? 'Edit connector' : 'Add connector';
+    document.getElementById('mcpName').value = s ? s.name : '';
+    var urlVal = full ? full.url : (s ? s.url : '');
+    var pinVal = full && full.pin ? full.pin : '';
+    if (conn() && conn().get(presetId).needsPin && urlVal) {
+      var parsed = conn().buildUrl(presetId, urlVal, pinVal);
+      if (parsed.baseUrl) urlVal = parsed.baseUrl;
+      if (parsed.pin && !pinVal) pinVal = parsed.pin;
+    }
+    document.getElementById('mcpUrl').value = urlVal;
+    var pinEl = document.getElementById('mcpPin');
+    if (pinEl) pinEl.value = pinVal;
     document.getElementById('mcpKey').value = full && full.key ? full.key : '';
-    document.getElementById('mcpAlways').setAttribute('aria-checked', full && full.always ? 'true' : 'false');
+    var hdrEl = document.getElementById('mcpHeaders');
+    var hdrBox = document.getElementById('mcpHeadersBox');
+    var hdrText = full && full.headers && conn() ? conn().formatHeaders(full.headers) : '';
+    if (hdrEl) hdrEl.value = hdrText;
+    if (hdrBox) hdrBox.open = !!hdrText;
+    var mode = (full && full.mode) || (full && full.always ? 'always' : 'ask');
+    syncAlwaysUi(mode);
     document.getElementById('mcpFormHint').textContent = '';
+    lastDefUrl = conn() ? (conn().get(presetId).defaultUrl || '') : '';
+    applyPresetUi(!s);
     d.showModal();
     document.getElementById('mcpName').focus();
   }
   function save(e) {
     if (e && e.preventDefault) e.preventDefault();
+    var pEl = document.getElementById('mcpPreset');
+    var presetId = pEl ? pEl.value : 'custom';
     var name = document.getElementById('mcpName').value.trim();
-    var url = document.getElementById('mcpUrl').value.trim();
+    var rawUrl = document.getElementById('mcpUrl').value.trim();
+    var pinEl = document.getElementById('mcpPin');
+    var rawPin = pinEl ? pinEl.value.trim() : '';
     var key = document.getElementById('mcpKey').value.trim();
+    var hdrEl = document.getElementById('mcpHeaders');
     var hint = document.getElementById('mcpFormHint');
     if (!name) { hint.textContent = 'Add a name.'; return; }
-    if (!/^https?:\/\//i.test(url)) { hint.textContent = 'URL must start with http:// or https://.'; return; }
-    try {
-      var u = new URL(url);
-      if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error('bad');
-    } catch (err) { hint.textContent = 'That URL is not valid.'; return; }
+    var url = rawUrl, savedPin = '';
+    if (conn()) {
+      var built = conn().buildUrl(presetId, rawUrl, rawPin);
+      if (built.error) { hint.textContent = built.error; return; }
+      url = built.url;
+      savedPin = built.pin || '';
+    } else {
+      if (!/^https?:\/\//i.test(url)) { hint.textContent = 'URL must start with http:// or https://.'; return; }
+      try {
+        var u = new URL(url);
+        if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error('bad');
+      } catch (err) { hint.textContent = 'That URL is not valid.'; return; }
+    }
     var prev = editing && HR.mcp.get ? HR.mcp.get(editing) : null;
+    var modeEl = document.getElementById('mcpMode');
     var always = document.getElementById('mcpAlways').getAttribute('aria-checked') === 'true';
-    HR.mcp.upsert({ id: editing || '', name: name, url: url, key: key, on: prev ? prev.on : true, always: always });
+    var mode = modeEl ? modeEl.value : (always ? 'always' : 'ask');
+    if (mode !== 'always' && always) mode = 'always';
+    var headers = hdrEl && conn() ? conn().normalizeHeaders(hdrEl.value) : (prev && prev.headers) || {};
+    HR.mcp.upsert({
+      id: editing || '', name: name, url: url, preset: presetId, pin: savedPin,
+      key: key, headers: headers, on: prev ? prev.on : true,
+      always: mode === 'always', mode: mode,
+      disabledTools: prev ? prev.disabledTools : [],
+      toolAllow: prev ? prev.toolAllow : {}
+    });
     close();
     HR.mcp.sync();
   }
   function init() {
     listEl = document.getElementById('mcpList');
     if (!listEl || !HR.mcp) return;
+    populatePresets();
     document.getElementById('btnMcpAdd').onclick = function () { openForm(null); };
     document.getElementById('btnMcpRefresh').onclick = function () {
       var b = document.getElementById('btnMcpRefresh');
@@ -125,9 +241,17 @@ HR.mcpSet = (function () {
     };
     document.getElementById('mcpForm').onsubmit = save;
     document.getElementById('mcpCancel').onclick = close;
+    var pEl = document.getElementById('mcpPreset');
+    if (pEl) pEl.onchange = function () { applyPresetUi(true); };
+    var urlEl = document.getElementById('mcpUrl'), pinEl = document.getElementById('mcpPin');
+    if (urlEl) urlEl.oninput = updateUrlPreview;
+    if (pinEl) pinEl.oninput = updateUrlPreview;
+    var modeEl = document.getElementById('mcpMode');
+    if (modeEl) modeEl.onchange = function () { syncAlwaysUi(modeEl.value); };
     document.getElementById('mcpAlways').onclick = function () {
       var b = document.getElementById('mcpAlways');
-      b.setAttribute('aria-checked', b.getAttribute('aria-checked') === 'true' ? 'false' : 'true');
+      var next = b.getAttribute('aria-checked') === 'true' ? 'ask' : 'always';
+      syncAlwaysUi(next);
     };
     var dlg = document.getElementById('mcpDlg');
     dlg.addEventListener('click', function (ev) { if (ev.target === dlg) close(); });
