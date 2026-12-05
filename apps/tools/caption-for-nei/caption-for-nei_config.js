@@ -134,7 +134,8 @@ window.CFN_CONFIG = {
   TRANSLATE_MODEL: "gemini-3.5-live-translate-preview",
   /* chat = translateLine(). live = unused Live Translate path */
   OUTPUT_ENGINE: "chat",
-  /* Model dropdown default: "auto" or a MODELS[].id */
+  /* Model dropdown default: "auto" or a MODELS[].id.
+     The user's choice is remembered in localStorage (STORAGE.MODEL). */
   PINNED_MODEL: "auto",
   /* loadVocabCsv() fetches these into CUSTOM_VOCAB */
   VOCAB_FILES: ["city.csv", "town.csv", "surname.csv", "vocab.csv"],
@@ -235,7 +236,8 @@ window.CFN_CONFIG = {
     { code: "bn-IN", label: "Bengali", script: "Bengali" },
     { code: "ne-NP", label: "Nepali", script: "Devanagari" },
   ],
-  /* Input dropdown default ("auto" or an INPUT_LANGUAGES code) */
+  /* Input dropdown default ("auto" or an INPUT_LANGUAGES code).
+     The user's choice is remembered in localStorage (STORAGE.INPUT). */
   DEFAULT_INPUT: "auto",
 
   /*
@@ -271,6 +273,10 @@ window.CFN_CONFIG = {
     OUTPUT: "cfn_output_v1",
     /* Mic gain from the Gain slider (v0.17) */
     MIC_GAIN: "cfn_mic_gain_v1",
+    /* Input language: auto or an INPUT_LANGUAGES code */
+    INPUT: "cfn_input_v1",
+    /* Model dropdown: auto or a MODELS[].id that is On */
+    MODEL: "cfn_model_v1",
   },
   /* Rough browser quota shown in the Log panel */
   STORAGE_QUOTA_KB: 5000,

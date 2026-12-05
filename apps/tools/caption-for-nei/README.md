@@ -36,9 +36,9 @@ python3 -m http.server 8080
 3. Input language (Auto, English, Assamese, Hindi, Bengali, Nepali) → Start  
 4. Allow microphone  
 5. Output (English, Hindi, Assamese, Bengali, Nepali) only when you need translation (uses Flash-Lite quota)
-6. ABC: Off / Local / AI (default Local; remembered in this browser)
+6. ABC: Off / Local / AI (default Local)
 
-Key stays in `localStorage` (`cfn_gemini_api_key_v01`). Do not commit it.
+Every user setting is remembered in this browser: Input (`cfn_input_v1`), ABC (`cfn_abc_mode_v1`), Output (`cfn_output_v1`), Model (`cfn_model_v1`), Gain (`cfn_mic_gain_v1`), and the API key (`cfn_gemini_api_key_v01`). A saved Input or Model that is no longer a valid option (for example a model now turned Off) falls back to the default. The Settings, Log and Key panels start closed and are not remembered. Pressing Start with no key opens Settings so you can paste one; a page load does not. Do not commit a real key.
 
 ## Files
 
@@ -180,6 +180,7 @@ TR: My name is Jor. How are you?
 ## Changelog
 
 - **v0.20 (5 Dec 2026):** tidy top bar. Start/Stop, the status LED, the gain meter and the Gain slider stay visible; other controls move into a Settings panel (starts closed). The parked translation feature (C-R2) still needs its own future version number.
+- **v0.20:** every user setting is remembered: Input (`cfn_input_v1`) and Model (`cfn_model_v1`) join ABC, Output, Gain and the API key. A saved value that is no longer a valid option falls back to the default. Settings, Log and Key panels start closed and are not saved. Pressing Start with no API key opens Settings; a page load does not.
 - **v0.19 (5 Dec 2026):** one page only. The Full page is now `caption-for-nei.html`; `caption-for-nei_full.html` and `caption-for-nei_lite.html` are removed. `index.html` still redirects. (This version number was also reserved for a parked translation feature, which stays parked.)
 - **C-R4:** wider Start/Stop button (about 100px, same height) so it is easier to tap.
 - **C-R3 (v0.18, 3 Dec 2026):** cards keep the live transcript word for word. The server's final `inputTranscription` no longer replaces the card; it only ends the segment (and fills the card if that segment had no interim). Window length is 5 s. Output stays Off by default (choice remembered in `cfn_output_v1`); ABC stays Local by default (still `cfn_abc_mode_v1`).
