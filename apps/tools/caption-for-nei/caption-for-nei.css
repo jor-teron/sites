@@ -1,9 +1,10 @@
 /*
  * Caption for NEI — caption-for-nei.css
- * Version: 0.20 | First release: 27 Sep 2026 | Last edit: 5 Dec 2026
+ * Version: 0.21 | First release: 27 Sep 2026 | Last edit: 5 Dec 2026
  * Credit: personal project (Karbi Anglong / Assam)
  * Styles for caption-for-nei.html (moved from the inline <style> block).
  * v0.20: tidy top bar + Settings panel.
+ * v0.21: square Settings button (95% of the top row); About modal.
  */
 /* Compact caption tool: top bar in normal page flow (scrolls away with the page);
    the whole page scrolls, newest caption lines at the top, scrollbar hidden */
@@ -215,19 +216,44 @@ main { padding: 12px 12px 16px; max-width: 900px; margin: 0 auto; }
 #gainSlider { width: 90px; accent-color: var(--accent); }
 #gainValue { min-width: 2.6em; font-variant-numeric: tabular-nums; }
 
-/* Settings (v0.20): extra controls live in a panel, same open class as #keyPanel */
-#settingsBtn {
+/* Settings (v0.20): extra controls live in a panel, same open class as #keyPanel.
+   v0.21: the button is a square, 95% of the top-row height, ⚙ at 90% of the button. */
+.settings-slot {
   margin-left: auto;
-  min-width: 44px;
-  min-height: 36px;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex: none;
-  font-size: 1.05rem;
+  aspect-ratio: 1 / 1;
+  min-width: 0;
+  min-height: 0;
+}
+#settingsBtn {
+  align-self: center;
+  aspect-ratio: 1 / 1;
+  height: 95%;
+  width: auto;
+  padding: 0;
+  flex: none;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   line-height: 1;
-  padding-left: 10px;
-  padding-right: 10px;
+  overflow: hidden;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
 }
 #settingsBtn.open {
   border-color: var(--accent);
+}
+#settingsBtn .settings-glyph {
+  display: block;
+  line-height: 1;
+  font-size: 1.6em;
+  font-size: 90cqh;
 }
 #settingsPanel {
   display: none;
@@ -245,7 +271,8 @@ main { padding: 12px 12px 16px; max-width: 900px; margin: 0 auto; }
    Applies to the page. */
 #toggleBtn { min-width: 100px; padding-left: 18px; padding-right: 18px; flex: none; }
 
-/* Narrow screens (v0.20): compact top row; Settings panel wraps the rest. */
+/* Narrow screens: compact top row; Settings panel wraps the rest.
+   #settingsBtn stays a square (95% of the row) on phones too. */
 @media (max-width: 640px) {
   .topbar { gap: 6px; padding: 8px; }
   .topbar-main,
@@ -255,7 +282,63 @@ main { padding: 12px 12px 16px; max-width: 900px; margin: 0 auto; }
   .topbar input[type="password"] { padding: 6px 8px; font-size: 0.85rem; }
   .brand { font-size: 0.85rem; }
   #gainSlider { width: 70px; }
-  #settingsBtn { min-width: 44px; min-height: 36px; }
+  #settingsBtn {
+    height: 95%;
+    width: auto;
+    padding: 0;
+    aspect-ratio: 1 / 1;
+    min-width: 0;
+    min-height: 0;
+    font-size: inherit;
+  }
+  #settingsBtn .settings-glyph { font-size: 1.6em; font-size: 90cqh; }
   main { padding: 8px 8px 12px; }
   .captions { padding: 12px; font-size: 1.2rem; }
 }
+
+/* About modal (v0.21): starts closed, not remembered */
+#aboutModal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.55);
+}
+#aboutModal.open { display: flex; }
+#aboutDialog {
+  position: relative;
+  width: min(720px, 100%);
+  max-height: min(88vh, 100%);
+  overflow: auto;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 18px 18px 16px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+}
+#aboutCloseBtn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  line-height: 1;
+  font-size: 1.1rem;
+}
+#aboutTitle { font-size: 1.2rem; margin: 0 36px 8px 0; }
+.about-meta { color: var(--muted); font-size: 0.9rem; line-height: 1.6; margin: 0 0 8px; }
+.about-card {
+  background: var(--bg);
+  border-radius: 12px;
+  padding: 16px 18px;
+  margin: 16px 0 0;
+}
+#aboutDialog p,
+#aboutDialog li { color: #b7c3d4; line-height: 1.55; }
+#aboutDialog ul { padding-left: 1.2rem; margin: 0.4em 0 0; }
+#aboutDialog .about-card p { margin: 0; }

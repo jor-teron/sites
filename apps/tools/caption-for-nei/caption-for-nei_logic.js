@@ -1,6 +1,6 @@
 /**
  * Caption for NEI (Caption for North East India) — caption-for-nei_logic.js
- * Version: 0.20
+ * Version: 0.21
  * First release: 27 Sep 2026
  * Last edit: 5 Dec 2026
  * Credit: personal project (Karbi Anglong / Assam)
@@ -32,6 +32,7 @@
  *   same language.
  *   renderAbc() fills each line's romanized sub-line (ABC Off / Local / AI).
  *   v0.20: Settings button toggles #settingsPanel (starts closed).
+ *   v0.21: About modal (#aboutBtn / #aboutModal); Settings button is a square.
  *
  * Does not name the cloud vendor in the UI.
  */
@@ -205,6 +206,9 @@ const keyToggleBtn = document.getElementById("keyToggleBtn");
 const keyPanel = document.getElementById("keyPanel");
 const settingsBtn = document.getElementById("settingsBtn");
 const settingsPanel = document.getElementById("settingsPanel");
+const aboutBtn = document.getElementById("aboutBtn");
+const aboutModal = document.getElementById("aboutModal");
+const aboutCloseBtn = document.getElementById("aboutCloseBtn");
 const listenSelect = document.getElementById("listenSelect");
 const abcSelect = document.getElementById("abcSelect");
 const translateSelect = document.getElementById("translateSelect");
@@ -1617,6 +1621,23 @@ function toggleSettingsPanel() {
 }
 
 /**
+ * Show or hide the About modal. Starts closed; not remembered.
+ * Focus moves to #aboutCloseBtn on open and back to #aboutBtn on close.
+ */
+function setAboutOpen(on) {
+  if (!aboutModal) return;
+  if (on) {
+    aboutModal.classList.add("open");
+    aboutModal.hidden = false;
+    if (aboutCloseBtn && aboutCloseBtn.focus) aboutCloseBtn.focus();
+  } else {
+    aboutModal.classList.remove("open");
+    aboutModal.hidden = true;
+    if (aboutBtn && aboutBtn.focus) aboutBtn.focus();
+  }
+}
+
+/**
  * Open the Key row. Also opens Settings so the row is visible (v0.20).
  * Only called when the user presses Start with no key, not on page load.
  */
@@ -2442,11 +2463,32 @@ document.addEventListener("click", function (ev) {
   const t = ev.target;
   if (settingsPanel.contains(t)) return;
   if (settingsBtn && (t === settingsBtn || settingsBtn.contains(t))) return;
+  if (aboutModal && (t === aboutModal || aboutModal.contains(t))) return;
   setSettingsOpen(false);
 });
 document.addEventListener("keydown", function (ev) {
-  if (ev.key === "Escape") setSettingsOpen(false);
+  if (ev.key !== "Escape") return;
+  if (aboutModal && aboutModal.classList.contains("open")) {
+    setAboutOpen(false);
+    return;
+  }
+  setSettingsOpen(false);
 });
+if (aboutBtn) {
+  aboutBtn.addEventListener("click", function () {
+    setAboutOpen(true);
+  });
+}
+if (aboutCloseBtn) {
+  aboutCloseBtn.addEventListener("click", function () {
+    setAboutOpen(false);
+  });
+}
+if (aboutModal) {
+  aboutModal.addEventListener("click", function (ev) {
+    if (ev.target === aboutModal) setAboutOpen(false);
+  });
+}
 listenSelect.addEventListener("change", onListenChange);
 abcSelect.addEventListener("change", onAbcChange);
 translateSelect.addEventListener("change", onTranslateChange);
