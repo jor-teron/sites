@@ -208,6 +208,17 @@
     <div id="mcpList"></div>
     <div class="ec-row start"><button type="button" class="hb wide" id="btnMcpAdd">Add connector</button><button type="button" class="hb wide" id="btnMcpRefresh">Refresh</button></div>
     <p class="hint" id="mcpStat"></p>
+    <div id="hubConnBox" class="hub-conn">
+      <h3>Built-in Hub Connectors</h3>
+      <div class="sw"><span>Hub Local (OPFS)<small>List and read files in browser Hub Local storage</small></span><button type="button" class="tg" id="hcLocalOpfs" role="switch" aria-checked="false" aria-label="Hub Local OPFS"></button></div>
+      <div class="sw" id="hcLocalWriteRow" hidden><span>Allow Hub Local writes<small>Always asks before writing to OPFS</small></span><button type="button" class="tg" id="hcLocalWrite" role="switch" aria-checked="false" aria-label="Allow Hub Local writes"></button></div>
+      <div class="sw"><span>Hub Relay Fetch<small>Fetch allowlisted pages via RL1 POST /fetch</small></span><button type="button" class="tg" id="hcRelayFetch" role="switch" aria-checked="false" aria-label="Hub Relay Fetch"></button></div>
+      <div id="hcRelayBox" hidden>
+        <input id="hcRelayUrl" class="inp gap" type="url" spellcheck="false" placeholder="http://127.0.0.1:8787" aria-label="Relay URL" autocomplete="off">
+        <input id="hcRelayTok" class="inp gap" type="password" spellcheck="false" placeholder="Relay token (optional)" aria-label="Relay token" autocomplete="off">
+      </div>
+      <p class="hint" id="hcStat"></p>
+    </div>
   </div></details>
   <details class="scard" id="sc_display"><summary><span class="sc-i">🎨</span>Display</summary><div class="sc-b">
     <h3>Theme</h3><div class="seg" id="setTheme" role="radiogroup" aria-label="Theme"></div>
@@ -289,7 +300,8 @@
 <script src="app/core/messages.js"></script>
 <script src="app/core/tools.js"></script>
 <script src="app/core/connectors.js"></script>   <!-- AG46: MCP connector presets and header normalization -->
-<script src="app/core/mcp.js"></script>   <!-- AG44, AG46: remote MCP client (Streamable HTTP) -->
+<script src="app/core/hubconn.js"></script>   <!-- AG48: built-in Hub Local OPFS & Relay Fetch connectors -->
+<script src="app/core/mcp.js"></script>   <!-- AG44, AG46, AG47: remote MCP client (Streamable HTTP) -->
 <script src="app/core/perms.js"></script>
 <script src="app/core/loop.js"></script>
 <script src="prompts/prompt_fallback.js"></script>   <!-- AG29: generated copy of prompts/prompt_*.txt; file:// and failed loads -->

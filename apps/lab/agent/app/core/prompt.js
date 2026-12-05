@@ -137,6 +137,10 @@ HR.prompt = (function () {
       var mcpLine = (HR.connectors && HR.connectors.promptSummary) ? HR.connectors.promptSummary(HR.mcp.servers()) : '';
       if (mcpLine) L.push(mcpLine);
     }
+    if (HR.hubConn && HR.hubConn.promptSummary && HR.tools.list().some(function (t) { return !!(t && t.hubConn); })) {
+      var hcLine = HR.hubConn.promptSummary();
+      if (hcLine) L.push(hcLine);
+    }
     return L.join('\n');
   }
   /* AG35: stable-first order for provider prefix caching. Static parts first (system.md, settings/tool lines, the AG31

@@ -9,7 +9,8 @@ async function startServer(overrides = {}) {
   const factories = {
     mcp: () => require('./mod_mcp.js').createMcpModule(),
     tcp: () => require('./mod_tcp.js').createTcpModule(),
-    fetch: () => require('./mod_fetch.js').createFetchModule()
+    fetch: () => require('./mod_fetch.js').createFetchModule(),
+    stdio_mcp: () => require('./mod_stdio_mcp.js').createStdioMcpModule()
   };
   for (const name of cfg.MODULES) relay.register(factories[name]());
   return relay.listen();

@@ -11,7 +11,7 @@ node -e 'if (Number(process.versions.node.split(".")[0]) < 18) process.exit(1)' 
 command -v curl >/dev/null 2>&1 || { echo "curl is required." >&2; exit 1; }
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/sites-hub-relay.XXXXXX")"
 trap 'rm -rf -- "$TMP"' EXIT
-FILES=(hub-relay.js relay_config.js relay_core.js relay_security.js relay_ws.js mod_mcp.js mod_tcp.js mod_fetch.js start-relay.sh start-relay.ps1 config.example.json tcp_allowlist.example.txt README.md)
+FILES=(hub-relay.js relay_config.js relay_core.js relay_security.js relay_ws.js mod_mcp.js mod_tcp.js mod_fetch.js mod_stdio_mcp.js start-relay.sh start-relay.ps1 config.example.json tcp_allowlist.example.txt README.md)
 echo "Downloading RL1 from jor-teron/sites main..."
 for NAME in "${FILES[@]}"; do
   curl --proto '=https' --proto-redir '=https' --tlsv1.2 -fsSL --retry 2 --connect-timeout 15 --max-time 60 "$BASE/$NAME" -o "$TMP/$NAME"

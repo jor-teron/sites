@@ -1,4 +1,4 @@
-/* Agent — app/core/connectors.js: MCP connector presets, custom header sanitization, and prompt summary (AG46). HR.connectors.
+/* Agent — app/core/connectors.js: MCP connector presets, custom header sanitization, and prompt summary (AG46, AG48). HR.connectors.
    Pure browser JS, no network calls, no secrets emitted into summaries or logs. */
 HR.connectors = (function () {
   var MAX_HEADERS = 16;
@@ -11,31 +11,40 @@ HR.connectors = (function () {
       id: 'custom', label: 'Custom HTTP MCP',
       hint: 'Any remote MCP server over Streamable HTTP.',
       urlLabel: 'Server URL', placeholderUrl: 'https://example.com/mcp',
-      defaultUrl: '', needsPin: false, needsKey: false, defaultHeader: ''
+      defaultUrl: '', needsPin: false, needsKey: false, defaultHeader: '', pathPrefix: ''
     },
     {
       id: 'web_mcp', label: 'Web MCP (Browser Folder)',
       hint: 'Connects to a Hub Web MCP tab through /mcp/<PIN>.',
       urlLabel: 'Relay base URL', placeholderUrl: 'https://debian.tail94ffdb.ts.net',
-      defaultUrl: 'https://debian.tail94ffdb.ts.net', needsPin: true, needsKey: false, defaultHeader: ''
+      defaultUrl: 'https://debian.tail94ffdb.ts.net', needsPin: true, pinLabel: 'PIN', pinPlaceholder: 'PIN',
+      needsKey: false, defaultHeader: '', pathPrefix: '/mcp/'
     },
     {
       id: 'hub_relay', label: 'Hub Relay (RL1)',
       hint: 'Local or Tailscale RL1 relay exposing /mcp/<PIN>.',
       urlLabel: 'Relay base URL', placeholderUrl: 'http://127.0.0.1:8787',
-      defaultUrl: 'http://127.0.0.1:8787', needsPin: true, needsKey: false, defaultHeader: ''
+      defaultUrl: 'http://127.0.0.1:8787', needsPin: true, pinLabel: 'PIN', pinPlaceholder: 'PIN',
+      needsKey: false, defaultHeader: '', pathPrefix: '/mcp/'
+    },
+    {
+      id: 'local_stdio', label: 'Local Stdio Bridge (RL1)',
+      hint: 'Connects to a local CLI MCP server bridged by RL1 (/stdio-mcp/<name>).',
+      urlLabel: 'Relay base URL', placeholderUrl: 'http://127.0.0.1:8787',
+      defaultUrl: 'http://127.0.0.1:8787', needsPin: true, pinLabel: 'Server slug', pinPlaceholder: 'Server slug (e.g. fs)',
+      needsKey: false, defaultHeader: '', pathPrefix: '/stdio-mcp/'
     },
     {
       id: 'bearer_api', label: 'Hosted MCP (Bearer token)',
       hint: 'Remote MCP server authenticating with Authorization: Bearer.',
       urlLabel: 'Server URL', placeholderUrl: 'https://api.example.com/mcp',
-      defaultUrl: '', needsPin: false, needsKey: true, defaultHeader: ''
+      defaultUrl: '', needsPin: false, needsKey: true, defaultHeader: '', pathPrefix: ''
     },
     {
       id: 'api_key_header', label: 'Header-Key MCP',
       hint: 'Remote MCP server authenticating with a custom header (for example X-API-Key).',
       urlLabel: 'Server URL', placeholderUrl: 'https://api.example.com/mcp',
-      defaultUrl: '', needsPin: false, needsKey: false, defaultHeader: 'X-API-Key'
+      defaultUrl: '', needsPin: false, needsKey: false, defaultHeader: 'X-API-Key', pathPrefix: ''
     }
   ];
 
@@ -54,22 +63,25 @@ HR.connectors = (function () {
       return u.protocol === 'http:' || u.protocol === 'https:';
     } catch (e) { return false; }
   }
+  function escRe(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
   function buildUrl(presetId, urlOrBase, pin) {
     var p = get(presetId), rawUrl = String(urlOrBase || '').trim().slice(0, 2000), rawPin = String(pin || '').trim().slice(0, 128);
     if (!rawUrl) return { url: '', baseUrl: '', pin: rawPin, error: p.needsPin ? 'Add a relay base URL.' : 'URL must start with http:// or https://.' };
     if (!validHttp(rawUrl)) return { url: '', baseUrl: rawUrl, pin: rawPin, error: 'URL must start with http:// or https://.' };
     if (!p.needsPin) return { url: rawUrl, baseUrl: rawUrl, pin: '', error: '' };
-    var u = new URL(rawUrl);
-    var path = u.pathname.replace(/\/+$/, '');
-    if (/\/mcp\/[^/]+$/.test(path)) {
-      if (!rawPin) return { url: u.origin + path, baseUrl: u.origin + path.replace(/\/mcp\/[^/]+$/, ''), pin: decodeURIComponent(path.split('/').pop()), error: '' };
-      path = path.replace(/\/mcp\/[^/]+$/, '');
-    } else if (/\/mcp$/.test(path)) {
-      path = path.slice(0, -4);
+    var prefix = p.pathPrefix || '/mcp/', stem = prefix.slice(0, -1);
+    var u = new URL(rawUrl), path = u.pathname.replace(/\/+$/, '');
+    var fullRe = new RegExp(escRe(prefix) + '[^/]+$'), stemRe = new RegExp(escRe(stem) + '$');
+    if (fullRe.test(path)) {
+      if (!rawPin) return { url: u.origin + path, baseUrl: u.origin + path.replace(fullRe, ''), pin: decodeURIComponent(path.split('/').pop()), error: '' };
+      path = path.replace(fullRe, '');
+    } else if (stemRe.test(path)) {
+      path = path.slice(0, -stem.length);
     }
-    if (!rawPin) return { url: '', baseUrl: u.origin + path, pin: '', error: 'Add a PIN.' };
-    if (/[\r\n\s]/.test(rawPin)) return { url: '', baseUrl: u.origin + path, pin: rawPin, error: 'PIN cannot contain spaces.' };
-    var built = u.origin + path + '/mcp/' + encodeURIComponent(rawPin);
+    var missMsg = prefix === '/stdio-mcp/' ? 'Add a server slug.' : 'Add a PIN.';
+    if (!rawPin) return { url: '', baseUrl: u.origin + path, pin: '', error: missMsg };
+    if (/[\r\n\s/]/.test(rawPin)) return { url: '', baseUrl: u.origin + path, pin: rawPin, error: (prefix === '/stdio-mcp/' ? 'Server slug' : 'PIN') + ' cannot contain spaces or slashes.' };
+    var built = u.origin + path + prefix + encodeURIComponent(rawPin);
     if (!validHttp(built)) return { url: '', baseUrl: u.origin + path, pin: rawPin, error: 'That URL is not valid.' };
     return { url: built, baseUrl: u.origin + path, pin: rawPin, error: '' };
   }

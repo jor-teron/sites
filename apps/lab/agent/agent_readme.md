@@ -634,3 +634,15 @@ Extends `HR.mcp` (`app/core/mcp.js`), tool rendering, and the composer with full
 - **Composer picker (`app/gui/mcpattach.js`, `HR.mcpAttach`):** `#btnMcpCtx` appears beside `📷` whenever connected servers advertise resources or prompts, opening `#mcpCtxDlg` to attach resource contents as dismissible context chips (`#mcpCtxRow`) or insert resolved `prompts/get` templates (collecting arguments via `UiDialog.ask`) into the composer.
 - **Rich tool outputs (`resultOf`, `loop.js`, `bubbles.js`):** safe base64 images (`png`/`jpeg`/`webp`/`gif`) returned by `tools/call` or `resources/read` flow through `ctx.media()` onto tool messages and render inside `.tool-imgs` in chat.
 - **Offline cache & tests:** `agent_sw.js` bumps `VER` to `'agent-ag47'` and precaches `app/gui/mcpattach.js`. Tests in `tests/ag47_mcp_primitives.test.cjs`.
+
+## AG48 — Hub-Native Connectors & Local Stdio Bridge (Phase 3)
+
+Adds zero-server Hub connectors (`app/core/hubconn.js`) and an optional RL1 stdio MCP bridge (`hub/relay/mod_stdio_mcp.js`):
+
+- **Built-in Hub Connectors (`HR.hubConn`, `agent.hubconn`, off by default):**
+  - **Hub Local (OPFS / `FsDrives` 'local'):** `hub_local__list_dir`, `hub_local__read_file`, and opt-in `hub_local__write_file` (always asks via `HR.approve`).
+  - **Hub Relay Fetch:** `hub_relay__fetch` forwards `GET` requests through the user's RL1 `POST /fetch` endpoint (with optional `X-Relay-Token`) for zero-credit, allowlisted page reading.
+- **Local Stdio MCP Bridge (`hub/relay/mod_stdio_mcp.js` + `local_stdio` preset):**
+  - Opt-in RL1 module `stdio_mcp` bridges `POST /stdio-mcp/<slug>` (Streamable HTTP) to allowlisted commands in `STDIO_MCP_SERVERS` (fail-closed when empty, `shell: false`).
+  - `app/core/mcp.js` remains 100% Streamable HTTP (`ag44.test.cjs` invariant preserved).
+- **Offline cache & tests:** `agent_sw.js` bumps `VER` to `'agent-ag48'` and precaches `app/core/hubconn.js`. Tests in `tests/ag48_hub_connectors.test.cjs` and `hub/relay/tests/stdio_mcp.test.cjs`.

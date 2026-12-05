@@ -132,13 +132,14 @@ HR.mcpSet = (function () {
     if (!p.needsPin) { prevEl.textContent = ''; return; }
     var res = conn().buildUrl(p.id, urlEl.value, pinEl ? pinEl.value : '');
     if (res.url) {
-      var masked = res.pin ? res.url.replace('/mcp/' + encodeURIComponent(res.pin), '/mcp/••••') : res.url;
+      var prefix = p.pathPrefix || '/mcp/';
+      var masked = prefix === '/mcp/' && res.pin ? res.url.replace('/mcp/' + encodeURIComponent(res.pin), '/mcp/••••') : res.url;
       prevEl.textContent = 'Endpoint: ' + masked;
     } else prevEl.textContent = res.error || '';
   }
   function applyPresetUi(fillDefault) {
     var pEl = document.getElementById('mcpPreset'), urlEl = document.getElementById('mcpUrl'), pinRow = document.getElementById('mcpPinRow');
-    var hintEl = document.getElementById('mcpPresetHint'), hdrEl = document.getElementById('mcpHeaders');
+    var pinEl = document.getElementById('mcpPin'), hintEl = document.getElementById('mcpPresetHint'), hdrEl = document.getElementById('mcpHeaders');
     if (!pEl || !conn()) return;
     var p = conn().get(pEl.value);
     if (hintEl) hintEl.textContent = p.hint || '';
@@ -148,6 +149,11 @@ HR.mcpSet = (function () {
       var cur = urlEl.value.trim();
       if (fillDefault && (!cur || cur === lastDefUrl) && p.defaultUrl) urlEl.value = p.defaultUrl;
       lastDefUrl = p.defaultUrl || '';
+    }
+    if (pinEl) {
+      pinEl.placeholder = p.pinPlaceholder || 'PIN';
+      pinEl.setAttribute('aria-label', p.pinLabel || 'Connector PIN');
+      pinEl.type = p.pathPrefix === '/stdio-mcp/' ? 'text' : 'password';
     }
     if (pinRow) pinRow.hidden = !p.needsPin;
     if (hdrEl && !hdrEl.value.trim() && p.defaultHeader) hdrEl.placeholder = p.defaultHeader + ': your-key';
@@ -238,10 +244,37 @@ HR.mcpSet = (function () {
     close();
     HR.mcp.sync();
   }
+  function paintHubConn() {
+    if (!HR.hubConn) return;
+    var st = HR.hubConn.status();
+    var opfsBtn = document.getElementById('hcLocalOpfs'), wrBtn = document.getElementById('hcLocalWrite'), wrRow = document.getElementById('hcLocalWriteRow');
+    var rfBtn = document.getElementById('hcRelayFetch'), rfBox = document.getElementById('hcRelayBox');
+    var rfUrl = document.getElementById('hcRelayUrl'), rfTok = document.getElementById('hcRelayTok'), stat = document.getElementById('hcStat');
+    if (opfsBtn) { opfsBtn.setAttribute('aria-checked', st.localOpfs ? 'true' : 'false'); opfsBtn.disabled = !st.hasOpfs; }
+    if (wrRow) wrRow.hidden = !st.localOpfs || !st.hasOpfs;
+    if (wrBtn) wrBtn.setAttribute('aria-checked', st.localWrite ? 'true' : 'false');
+    if (rfBtn) rfBtn.setAttribute('aria-checked', st.relayFetch ? 'true' : 'false');
+    if (rfBox) rfBox.hidden = !st.relayFetch;
+    if (rfUrl && rfUrl.value !== st.relayUrl) rfUrl.value = st.relayUrl;
+    if (rfTok && !rfTok.value && st.hasRelayToken) rfTok.placeholder = 'Saved (type to replace)';
+    if (stat) stat.textContent = st.hasOpfs ? (HR.hubConn.promptSummary() || 'Off by default. Toggle on to expose Hub Local OPFS or RL1 Relay Fetch tools.') : 'Hub Local OPFS is unavailable in this browser.';
+  }
+  function initHubConn() {
+    if (!HR.hubConn) return;
+    var opfsBtn = document.getElementById('hcLocalOpfs'), wrBtn = document.getElementById('hcLocalWrite');
+    var rfBtn = document.getElementById('hcRelayFetch'), rfUrl = document.getElementById('hcRelayUrl'), rfTok = document.getElementById('hcRelayTok');
+    if (opfsBtn) opfsBtn.onclick = function () { HR.hubConn.save({ localOpfs: !HR.hubConn.status().localOpfs }); paintHubConn(); };
+    if (wrBtn) wrBtn.onclick = function () { HR.hubConn.save({ localWrite: !HR.hubConn.status().localWrite }); paintHubConn(); };
+    if (rfBtn) rfBtn.onclick = function () { HR.hubConn.save({ relayFetch: !HR.hubConn.status().relayFetch }); paintHubConn(); };
+    if (rfUrl) rfUrl.oninput = function () { HR.hubConn.save({ relayUrl: rfUrl.value }); paintHubConn(); };
+    if (rfTok) rfTok.oninput = function () { HR.hubConn.save({ relayToken: rfTok.value }); paintHubConn(); };
+    paintHubConn();
+  }
   function init() {
     listEl = document.getElementById('mcpList');
     if (!listEl || !HR.mcp) return;
     populatePresets();
+    initHubConn();
     document.getElementById('btnMcpAdd').onclick = function () { openForm(null); };
     document.getElementById('btnMcpRefresh').onclick = function () {
       var b = document.getElementById('btnMcpRefresh');

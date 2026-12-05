@@ -11,7 +11,7 @@
     $dir = if ($env:HUB_RELAY_DIR) { $env:HUB_RELAY_DIR } else { Join-Path $root 'sites-hub-relay' }
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ('sites-hub-relay-' + [Guid]::NewGuid().ToString('N'))
     $files = @('hub-relay.js', 'relay_config.js', 'relay_core.js', 'relay_security.js', 'relay_ws.js',
-        'mod_mcp.js', 'mod_tcp.js', 'mod_fetch.js', 'start-relay.sh', 'start-relay.ps1',
+        'mod_mcp.js', 'mod_tcp.js', 'mod_fetch.js', 'mod_stdio_mcp.js', 'start-relay.sh', 'start-relay.ps1',
         'config.example.json', 'tcp_allowlist.example.txt', 'README.md')
     New-Item -ItemType Directory -Path $tmp | Out-Null
     try {
