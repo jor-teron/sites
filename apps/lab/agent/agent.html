@@ -301,7 +301,8 @@
 <script src="app/core/tools.js"></script>
 <script src="app/core/connectors.js"></script>   <!-- AG46: MCP connector presets and header normalization -->
 <script src="app/core/hubconn.js"></script>   <!-- AG48: built-in Hub Local OPFS & Relay Fetch connectors -->
-<script src="app/core/mcp.js"></script>   <!-- AG44, AG46, AG47: remote MCP client (Streamable HTTP) -->
+<script src="app/core/mcp_rpc.js"></script>   <!-- AG49: MCP Streamable HTTP + SSE JSON-RPC transport -->
+<script src="app/core/mcp.js"></script>   <!-- AG44, AG46, AG47, AG49: remote MCP client -->
 <script src="app/core/perms.js"></script>
 <script src="app/core/loop.js"></script>
 <script src="prompts/prompt_fallback.js"></script>   <!-- AG29: generated copy of prompts/prompt_*.txt; file:// and failed loads -->
@@ -373,7 +374,9 @@
 <script src="app/gui/meter.js"></script>
 <script src="app/gui/edit.js"></script>
 <script src="app/gui/usageview.js"></script>
-<script src="app/gui/mcpset.js"></script>   <!-- AG44: Settings › MCP Servers -->
+<script src="app/gui/mcpdlg.js"></script>   <!-- AG49: Add / Edit Connector & MCP dialog -->
+<script src="app/gui/hubconnset.js"></script>   <!-- AG49: Settings › Built-in Hub Connectors -->
+<script src="app/gui/mcpset.js"></script>   <!-- AG44, AG49: Settings › Connectors & MCP list -->
 <script src="app/gui/mcpattach.js"></script>   <!-- AG47: composer MCP resource & prompt picker -->
 <script src="app/main.js"></script>
 </body>

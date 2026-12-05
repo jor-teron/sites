@@ -29,6 +29,7 @@ function boot(fetchImpl, extra) {
   };
   vm.createContext(ctx);
   vm.runInContext(read('app/core/tools.js'), ctx, { filename: 'tools.js' });
+  vm.runInContext(read('app/core/mcp_rpc.js'), ctx, { filename: 'mcp_rpc.js' });
   vm.runInContext(read('app/core/mcp.js'), ctx, { filename: 'mcp.js' });
   ctx.mem = mem;
   return ctx;
@@ -43,7 +44,8 @@ test('syntax, shell version, settings card and no local stdio bridge', () => {
   assert.match(html, /id="sc_mcp"/);
   assert.match(html, /id="mcpDlg"/);
   assert.match(html, /id="btnMcpRefresh"/);
-  assert.match(sw, /VER = 'agent-ag48'/);
+  assert.match(sw, /VER = 'agent-ag49'/);
+  assert.match(sw, /AG49 Legacy: VER = 'agent-ag48'/);
   assert.match(sw, /AG48 Legacy: VER = 'agent-ag47'/);
   assert.match(sw, /AG47 Legacy: VER = 'agent-ag46'/);
   assert.match(sw, /AG46 Legacy: VER = 'agent-ag45'/);

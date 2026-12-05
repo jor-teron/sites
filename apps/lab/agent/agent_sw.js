@@ -16,8 +16,11 @@
    AG46: VER agent-ag46 so install precaches app/core/connectors.js (Phase 1 MCP connectors).
    AG47: VER agent-ag47 so install precaches app/gui/mcpattach.js (Phase 2 MCP resources & prompts).
    AG48: VER agent-ag48 so install precaches app/core/hubconn.js (Phase 3 Hub-native & stdio bridge).
+   AG49: VER agent-ag49 so install precaches mcp_rpc.js, mcpdlg.js, and hubconnset.js (MCP refactor).
    Never cached: non-GET, anything cross-origin, and same-origin paths outside this folder except the shell list. */
-var FILES = 'agent-files', VER = 'agent-ag48', PAGES = ['agent.html', 'image.html', 'usage.html', 'providers.html'];   /* AG15: VER bump re-installs; image.html and usage.html files precached too */
+var FILES = 'agent-files', VER = 'agent-ag49', PAGES = ['agent.html', 'image.html', 'usage.html', 'providers.html'];   /* AG15: VER bump re-installs; image.html and usage.html files precached too */
+/* AG49 Legacy: VER = 'agent-ag48'. AG49 splits mcp_rpc.js, mcpdlg.js, and hubconnset.js out of mcp.js/mcpset.js. */
+// (before AG49) var FILES = 'agent-files', VER = 'agent-ag48', PAGES = ['agent.html', 'image.html', 'usage.html', 'providers.html'];
 /* AG48 Legacy: VER = 'agent-ag47'. AG48 adds app/core/hubconn.js and Local Stdio Bridge preset. */
 // (before AG48) var FILES = 'agent-files', VER = 'agent-ag47', PAGES = ['agent.html', 'image.html', 'usage.html', 'providers.html'];
 /* AG47 Legacy: VER = 'agent-ag46'. AG47 adds app/gui/mcpattach.js and MCP resources/prompts/image outputs. */
@@ -51,7 +54,7 @@ function shellList() {
     var urls = PAGES.concat(['index.html', 'agent_icon.png']), re = /\s(?:src|href)="([^"#:]+)"/g, m, h = hs.join('\n');
     while ((m = re.exec(h))) if (!/^(\/\/|data:|mailto:)/.test(m[1])) urls.push(m[1]);
     urls = urls.concat(PROMPTS);
-    urls = urls.concat(['app/core/connectors.js', 'app/core/hubconn.js', 'app/core/mcp.js', 'app/gui/mcpset.js', 'app/gui/mcpattach.js']);   /* AG44-AG48: shell list, also linked from agent.html */
+    urls = urls.concat(['app/core/connectors.js', 'app/core/hubconn.js', 'app/core/mcp_rpc.js', 'app/core/mcp.js', 'app/gui/mcpdlg.js', 'app/gui/hubconnset.js', 'app/gui/mcpset.js', 'app/gui/mcpattach.js']);   /* AG44-AG49: shell list, also linked from agent.html */
     return urls.map(function (u) { return bare(new URL(u, BASE).href); }).filter(function (u, i, a) { return a.indexOf(u) === i; });
   });
 }

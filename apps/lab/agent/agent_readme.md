@@ -646,3 +646,11 @@ Adds zero-server Hub connectors (`app/core/hubconn.js`) and an optional RL1 stdi
   - Opt-in RL1 module `stdio_mcp` bridges `POST /stdio-mcp/<slug>` (Streamable HTTP) to allowlisted commands in `STDIO_MCP_SERVERS` (fail-closed when empty, `shell: false`).
   - `app/core/mcp.js` remains 100% Streamable HTTP (`ag44.test.cjs` invariant preserved).
 - **Offline cache & tests:** `agent_sw.js` bumps `VER` to `'agent-ag48'` and precaches `app/core/hubconn.js`. Tests in `tests/ag48_hub_connectors.test.cjs` and `hub/relay/tests/stdio_mcp.test.cjs`.
+
+## AG49 — MCP & Connector Module Refactoring
+
+Splits the two largest MCP files into single-purpose modules without changing any public `HR.*` API:
+
+- **`app/core/mcp_rpc.js` (`HR.mcpRpc`):** isolates Streamable HTTP + SSE JSON-RPC transport, session handshakes, expired-session retry (`rpcSession`), and paged list fetching (`listPaged`) from `app/core/mcp.js`.
+- **`app/gui/mcpdlg.js` (`HR.mcpDlg`) & `app/gui/hubconnset.js` (`HR.hubConnSet`):** isolate `#mcpDlg` modal form logic and `#hubConnBox` built-in Hub Connector controls from `app/gui/mcpset.js`.
+- **Offline cache & tests:** `agent_sw.js` bumps `VER` to `'agent-ag49'` and precaches `mcp_rpc.js`, `mcpdlg.js`, and `hubconnset.js`. Tests in `tests/ag49_refactor.test.cjs`.
