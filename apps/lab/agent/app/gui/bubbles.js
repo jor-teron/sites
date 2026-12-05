@@ -53,17 +53,30 @@ HR.view = (function () {
     return { paint: paint, el: b };
   }
   function tool(m) {
-    var d = el('details', 'tool run'), s = el('summary', null, '🔧 ' + m.tool_name + ' · running…'), pre = el('pre', 'tool-body');
-    d.append(s, pre); log.appendChild(d);
+    var d = el('details', 'tool run'), s = el('summary', null, '🔧 ' + m.tool_name + ' · running…'), pre = el('pre', 'tool-body'), imgs = el('div', 'tool-imgs');
+    imgs.hidden = true; d.append(s, pre, imgs); log.appendChild(d);
+    function paintImages() {
+      imgs.innerHTML = '';
+      var arr = Array.isArray(m.images) ? m.images : [];
+      imgs.hidden = !arr.length;
+      arr.forEach(function (x, i) {
+        if (!x || !x.data || !x.mimeType) return;
+        var im = new Image(); im.className = 'tool-img';
+        im.src = 'data:' + x.mimeType + ';base64,' + x.data;
+        im.alt = 'Tool output image ' + (i + 1);
+        imgs.appendChild(im);
+      });
+    }
     function live(text) {   /* AG7 live shell output */
       var t = String(text || ''), lastLine = t.trimEnd().split('\n').pop() || '';
       s.textContent = '🔧 ' + m.tool_name + ' · running… ' + short(lastLine, 60); pre.textContent = t.length > 4000 ? '…' + t.slice(-4000) : t; d.classList.add('live');
       if (!d.open && t) d.open = true; pre.scrollTop = pre.scrollHeight; bottom();
     }
     function done(ok, text, ms, auto) {
-      d.className = 'tool ' + (ok ? 'ok' : 'err'); d.open = false;
+      d.className = 'tool ' + (ok ? 'ok' : 'err'); d.open = !!(m.images && m.images.length);
       s.textContent = '🔧 ' + m.tool_name + ' ' + (ok ? '✓' : '✕') + ' · ' + Math.round(ms) + ' ms' + (auto ? ' · auto' : '') + ' · ' + short(text.replace(/\s+/g, ' '), 70);
       pre.textContent = 'args: ' + JSON.stringify(m.args || {}) + '\n\n' + short(text, 2000);
+      paintImages();
       if (m.undo) undoBtn(d, m.undo);
       bottom();
     }

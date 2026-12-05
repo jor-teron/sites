@@ -19,6 +19,9 @@ HR.mcpSet = (function () {
     var active = (s.tools || []).filter(function (t) { return t && t.enabled !== false; }).length;
     var countText = active === total ? (total + ' tool' + (total === 1 ? '' : 's')) : (active + '/' + total + ' tools');
     var extra = [modeLabel(s)];
+    var rc = (s.resources && s.resources.length) || 0, pc = (s.prompts && s.prompts.length) || 0;
+    if (rc) extra.push(rc + ' resource' + (rc === 1 ? '' : 's'));
+    if (pc) extra.push(pc + ' prompt' + (pc === 1 ? '' : 's'));
     if (s.hasHeaders) extra.push('custom headers');
     return 'Connected · ' + countText + ' · ' + extra.join(' · ');
   }
@@ -57,6 +60,12 @@ HR.mcpSet = (function () {
       ul.appendChild(li);
     });
     box.appendChild(ul);
+    if (s.resources && s.resources.length) {
+      box.appendChild(el('p', 'hint', 'Resources (' + s.resources.length + '): ' + s.resources.map(function (r) { return r.name || r.uri; }).join(', ')));
+    }
+    if (s.prompts && s.prompts.length) {
+      box.appendChild(el('p', 'hint', 'Prompts (' + s.prompts.length + '): ' + s.prompts.map(function (p) { return p.name; }).join(', ')));
+    }
     return box;
   }
   function askDel(s) {

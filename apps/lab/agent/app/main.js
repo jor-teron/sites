@@ -36,6 +36,7 @@ Promise.race([HR.hubKeys.load().catch(function () {}), new Promise(function (r) 
   HR.set.init();
   if (HR.mcpSet) HR.mcpSet.init();   /* AG44: remote MCP; sync stays quiet when nothing is on */
   else if (HR.mcp) HR.mcp.sync();
+  if (HR.mcpAttach) HR.mcpAttach.init();   /* AG47: composer MCP resource & prompt picker */
   HR.set.applyDisplay();
   HR.steps.init();
   HR.chat.init();

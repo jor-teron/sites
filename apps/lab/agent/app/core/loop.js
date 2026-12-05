@@ -42,15 +42,16 @@ HR.loop = (function () {
       for (var i = 0; i < tc.length; i++) {
         if (o.signal.aborted) return { status: 'stop' };
         var f = tc[i].function || {}, name = f.name || '?', args = parseArgs(f.arguments);
-        var tv = o.ui.toolStart({ name: name, args: args }), t0 = performance.now(), ok = true, out, undo = null;
+        var tv = o.ui.toolStart({ name: name, args: args }), t0 = performance.now(), ok = true, out, undo = null, imgs = null;
         try { out = await HR.tools.run(name, args, { signal: o.signal, approve: o.ui.approve, note: o.ui.note, live: tv.live,
-          undo: function (u) { undo = u; } }); }
+          undo: function (u) { undo = u; }, media: function (arr) { if (Array.isArray(arr) && arr.length) imgs = arr; } }); }
         catch (err) { ok = false; out = 'Error: ' + (err && err.message || err); }
         var text = typeof out === 'string' ? out : JSON.stringify(out);
         if (text.length > CAP) text = text.slice(0, CAP) + '\n…[truncated at ' + CAP + ' chars]';
         var ms = performance.now() - t0;
         var tm = { role: 'tool', tool_name: name, tool_call_id: tc[i].id, args: args, content: text, ok: ok, ms: Math.round(ms) };
         if (undo) tm.undo = undo;
+        if (imgs) tm.images = imgs;
         tv.done(ok, text, ms, tm);
         HR.msgs.add(tm);
       }

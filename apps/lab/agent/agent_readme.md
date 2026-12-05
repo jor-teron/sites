@@ -625,3 +625,12 @@ Expands Settings → **Connectors &amp; MCP** (`#sc_mcp`, `#mcpDlg`) on top of `
 - **Granular approvals & per-tool toggles:** server approval mode supports `ask` (every call), `readonly` (auto-allows tools with `annotations.readOnlyHint`), and `always` (kept synced with `always`). Each discovered tool can be enabled/disabled (`setToolEnabled`) and given a per-tool override (`inherit` / `ask` / `always` via `setToolApproval`).
 - **Session recovery & prompt awareness:** `runTool()` automatically re-handshakes once and retries if a server rejects an expired `Mcp-Session-Id` (`404` or session error). `app/core/prompt.js` adds an active `Connected MCP / Connectors` summary line in `Current settings` when connected MCP tools are registered.
 - **Offline cache & tests:** `agent_sw.js` bumps `VER` to `'agent-ag46'` and precaches `app/core/connectors.js`. Tests in `tests/ag46_connectors.test.cjs`.
+
+## AG47 — MCP Resources, Prompts & Rich Outputs (Phase 2)
+
+Extends `HR.mcp` (`app/core/mcp.js`), tool rendering, and the composer with full MCP resource/prompt primitives:
+
+- **Resources & Prompts discovery:** `connect()` inspects `capabilities.resources` / `capabilities.prompts` from `initialize` and fetches paged `resources/list` and `prompts/list`. When a connected server exposes resources, `<slug>__read_resource` is registered automatically (read-only hint, auto-allowed in `readonly` mode).
+- **Composer picker (`app/gui/mcpattach.js`, `HR.mcpAttach`):** `#btnMcpCtx` appears beside `📷` whenever connected servers advertise resources or prompts, opening `#mcpCtxDlg` to attach resource contents as dismissible context chips (`#mcpCtxRow`) or insert resolved `prompts/get` templates (collecting arguments via `UiDialog.ask`) into the composer.
+- **Rich tool outputs (`resultOf`, `loop.js`, `bubbles.js`):** safe base64 images (`png`/`jpeg`/`webp`/`gif`) returned by `tools/call` or `resources/read` flow through `ctx.media()` onto tool messages and render inside `.tool-imgs` in chat.
+- **Offline cache & tests:** `agent_sw.js` bumps `VER` to `'agent-ag47'` and precaches `app/gui/mcpattach.js`. Tests in `tests/ag47_mcp_primitives.test.cjs`.

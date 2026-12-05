@@ -1,24 +1,21 @@
-/* Agent — app/core/mcp.js: remote MCP client (AG44, AG46). HR.mcp.
+/* Agent — app/core/mcp.js: remote MCP client (AG44, AG46, AG47). HR.mcp.
    Streamable HTTP only: one JSON-RPC 2.0 message per fetch POST. No local process bridge or sockets.
    Accept is application/json, text/event-stream. A JSON body or an SSE body (data: lines) both count.
    Mcp-Session-Id from the server is sent back on later posts. Protocol starts at 2025-06-18 and, if that
    initialize is refused, tries 2025-03-26 then 2024-11-05. An optional bearer key is Authorization: Bearer,
    plus AG46 custom headers, session re-handshake recovery, approval modes (ask / readonly / always), and
-   per-tool enable + approval overrides.
-   Steps: initialize -> notifications/initialized -> tools/list (follows nextCursor) -> tools/call.
-   tools/call content becomes one string: text parts joined, images and resources noted briefly
-   (resource text is kept, then the whole string is cut at 8000 chars). isError becomes error text.
+   per-tool enable + approval overrides. AG47 adds resources/*, prompts/*, and image extraction (resultOf).
    Every JSON.parse goes through parseJson, which returns null instead of throwing.
    Sync registers each enabled tool on HR.tools as <serverslug>__<toolname> ([a-zA-Z0-9_-], max 64).
-   The description starts with the server name. parameters is the tool inputSchema.
    available() is true only while that server is on, the tool is enabled, and this sync connected.
    HR.perms.allowed still applies inside HR.tools (same as built-ins). A server that is off, or that cannot
    be reached, is skipped: status is kept for Settings, and nothing is raised into the chat.
    Storage: localStorage 'agent.mcp'. Keys, PINs, and custom headers stay on this device. */
 HR.mcp = (function () {
-  var KEY = 'agent.mcp', CAP = 8000, MAX_TOOLS = 64, MAX_PAGES = 8;
+  var KEY = 'agent.mcp', CAP = 8000, MAX_TOOLS = 64, MAX_PAGES = 8, MAX_IMGS = 4, MAX_IMG_B64 = 2000000;
   var PROTO = ['2025-06-18', '2025-03-26', '2024-11-05'];
   var RESERVED = { 'content-type': 1, 'accept': 1, 'mcp-session-id': 1, 'mcp-protocol-version': 1, 'host': 1, 'content-length': 1, 'connection': 1, 'origin': 1 };
+  var IMG_MIME = /^image\/(png|jpeg|jpg|webp|gif)$/i;
   var nextId = 1, gen = 0, status = {}, subs = [];
 
   function parseJson(text) {
@@ -40,7 +37,6 @@ HR.mcp = (function () {
     var t = String(s || '').replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '');
     return t || fallback;
   }
-  /* Server slug is lowercased so "Web MCP" and "web mcp" share one prefix. The tool name keeps its case. */
   function toolName(server, tool) {
     var slug = piece(server, 'mcp').toLowerCase(), name = piece(tool, 'tool'), full = slug + '__' + name;
     if (full.length <= 64) return full;
@@ -170,16 +166,34 @@ HR.mcp = (function () {
   function servers() {
     return load().map(function (s) {
       var st = status[s.id];
-      if (!st) st = { state: s.on ? 'wait' : 'off', reason: '', tools: [] };
+      if (!st) st = { state: s.on ? 'wait' : 'off', reason: '', tools: [], resources: [], prompts: [] };
       var hdrNames = Object.keys(s.headers || {});
       return {
         id: s.id, name: s.name, url: s.url, preset: s.preset || 'custom',
         on: s.on, always: s.always, mode: s.mode || (s.always ? 'always' : 'ask'),
         hasKey: !!s.key, hasPin: !!s.pin, hasHeaders: hdrNames.length > 0, headerNames: hdrNames,
         state: st.state, reason: st.reason || '',
-        tools: decorateTools(s, st.tools || [])
+        tools: decorateTools(s, st.tools || []),
+        resources: (st.resources || []).slice(),
+        prompts: (st.prompts || []).slice()
       };
     });
+  }
+  function resources() {
+    var out = [];
+    servers().forEach(function (s) {
+      if (!s.on || s.state !== 'ok') return;
+      (s.resources || []).forEach(function (r) { out.push(Object.assign({ serverId: s.id, serverName: s.name }, r)); });
+    });
+    return out;
+  }
+  function prompts() {
+    var out = [];
+    servers().forEach(function (s) {
+      if (!s.on || s.state !== 'ok') return;
+      (s.prompts || []).forEach(function (p) { out.push(Object.assign({ serverId: s.id, serverName: s.name }, p)); });
+    });
+    return out;
   }
   function upsert(rec) {
     var list = load(), s = norm(rec), i, found = false;
@@ -206,7 +220,7 @@ HR.mcp = (function () {
   function setAlways(id, always) {
     setMode(id, always ? 'always' : 'ask');
   }
-  function registerServerTools(rec, rawTools) {
+  function registerServerTools(rec, rawTools, extras) {
     if (!HR.tools || !HR.tools.register) return;
     if (HR.tools.forget) HR.tools.forget(function (t) { return !!(t && t.mcp === rec.id); });
     if (!rec.on) return;
@@ -231,6 +245,22 @@ HR.mcp = (function () {
         run: function (args, ctx) { return runTool(rec.id, String(tool.name), args, ctx); }
       });
     });
+    if (extras && extras.hasResources && !dis.read_resource) {
+      var resTool = unique(toolName(rec.name, 'read_resource'), used);
+      used[resTool] = 1;
+      HR.tools.register({
+        name: resTool,
+        mcp: rec.id,
+        description: oneLine((rec.name || 'MCP') + ': Read an MCP resource by URI.', 500),
+        parameters: { type: 'object', properties: { uri: { type: 'string', description: 'Resource URI' } }, required: ['uri'] },
+        available: function () {
+          var live = byId(rec.id), st = status[rec.id];
+          var off = live && live.disabledTools && live.disabledTools.indexOf('read_resource') >= 0;
+          return !!(live && live.on && !off && st && st.state === 'ok' && st.sess);
+        },
+        run: function (args, ctx) { return runResourceTool(rec.id, args && args.uri, ctx); }
+      });
+    }
   }
   function setToolEnabled(id, remoteName, enabled) {
     var list = load(), rec = null, name = String(remoteName || '').trim();
@@ -244,7 +274,7 @@ HR.mcp = (function () {
     });
     persist(list);
     var st = status[id];
-    if (rec && st && st.raw) registerServerTools(rec, st.raw);
+    if (rec && st && st.raw) registerServerTools(rec, st.raw, { hasResources: !!(st.resources && st.resources.length) });
     emit();
   }
   function setToolApproval(id, remoteName, allow) {
@@ -261,18 +291,26 @@ HR.mcp = (function () {
     emit();
   }
 
-  function textOf(result) {
-    if (result == null) return '';
-    if (typeof result === 'string') return capText(result);
-    var content = result.content, parts = [], i, c, r, note;
+  function safeImage(c) {
+    var mime = String((c && c.mimeType) || '').trim(), data = String((c && c.data) || '').replace(/\s+/g, '');
+    if (!IMG_MIME.test(mime) || !data || data.length > MAX_IMG_B64 || !/^[A-Za-z0-9+/=]+$/.test(data)) return null;
+    return { mimeType: mime.toLowerCase() === 'image/jpg' ? 'image/jpeg' : mime.toLowerCase(), data: data };
+  }
+  function resultOf(result) {
+    if (result == null) return { text: '', images: [] };
+    if (typeof result === 'string') return { text: capText(result), images: [] };
+    var content = result.content, parts = [], images = [], i, c, r, note, img;
     if (!Array.isArray(content)) {
-      try { return capText(JSON.stringify(result)); } catch (e) { return ''; }
+      try { return { text: capText(JSON.stringify(result)), images: [] }; } catch (e) { return { text: '', images: [] }; }
     }
     for (i = 0; i < content.length; i++) {
       c = content[i] || {};
       if (c.type === 'text' || (c.text != null && c.type !== 'image' && c.type !== 'resource' && c.type !== 'resource_link')) parts.push(String(c.text));
-      else if (c.type === 'image') parts.push('[image ' + (c.mimeType || 'image') + ']');
-      else if (c.type === 'resource' || c.type === 'resource_link') {
+      else if (c.type === 'image') {
+        parts.push('[image ' + (c.mimeType || 'image') + ']');
+        img = safeImage(c);
+        if (img && images.length < MAX_IMGS) images.push(img);
+      } else if (c.type === 'resource' || c.type === 'resource_link') {
         r = c.resource || c;
         note = '[resource ' + (r.uri || r.name || r.mimeType || 'resource') + ']';
         parts.push(r.text ? note + '\n' + String(r.text) : note);
@@ -280,8 +318,9 @@ HR.mcp = (function () {
     }
     var text = parts.join('\n');
     if (result.isError) text = text ? (text.indexOf('Error') === 0 ? text : 'Error: ' + text) : 'Error';
-    return capText(text);
+    return { text: capText(text), images: images };
   }
+  function textOf(result) { return resultOf(result).text; }
   function header(res, name) {
     try { return (res.headers && res.headers.get && (res.headers.get(name) || '')) || ''; } catch (e) { return ''; }
   }
@@ -419,6 +458,16 @@ HR.mcp = (function () {
       return msg;
     } finally { gate.finish(); }
   }
+  async function rpcSession(sess, method, params, opt) {
+    var had = !!sess.sessionId;
+    try { return await rpc(sess, method, params, opt); }
+    catch (e) {
+      if (e && e.name === 'AbortError' && opt && opt.signal && opt.signal.aborted) throw e;
+      if (!sessionExpired(e, had)) throw e;
+      await handshake(sess, opt);
+      return rpc(sess, method, params, opt);
+    }
+  }
   async function handshake(sess, opt) {
     var last, i, msg, ver;
     for (i = 0; i < PROTO.length; i++) {
@@ -428,10 +477,11 @@ HR.mcp = (function () {
         msg = await rpc(sess, 'initialize', {
           protocolVersion: PROTO[i],
           capabilities: {},
-          clientInfo: { name: 'Agent', version: 'AG46' }
+          clientInfo: { name: 'Agent', version: 'AG47' }
         }, opt);
         ver = (msg.result && msg.result.protocolVersion) || PROTO[i];
         sess.protocolVersion = String(ver);
+        sess.capabilities = (msg.result && msg.result.capabilities) || {};
         try { await rpc(sess, 'notifications/initialized', null, { notify: true, signal: opt && opt.signal, timeout: opt && opt.timeout }); }
         catch (e) { if (giveUp(e)) throw e; }
         return msg.result || {};
@@ -442,21 +492,63 @@ HR.mcp = (function () {
     }
     throw last || new Error('Initialize failed');
   }
-  async function listTools(sess, opt) {
-    var all = [], cursor = '', guard = 0, msg, result, tools, i;
+  async function listPaged(sess, method, field, opt) {
+    var all = [], cursor = '', guard = 0, msg, result, rows, i;
     do {
-      msg = await rpc(sess, 'tools/list', cursor ? { cursor: cursor } : {}, opt);
+      msg = await rpc(sess, method, cursor ? { cursor: cursor } : {}, opt);
       result = (msg && msg.result) || {};
-      tools = Array.isArray(result.tools) ? result.tools : [];
-      for (i = 0; i < tools.length && all.length < MAX_TOOLS; i++) all.push(tools[i]);
+      rows = Array.isArray(result[field]) ? result[field] : [];
+      for (i = 0; i < rows.length && all.length < MAX_TOOLS; i++) all.push(rows[i]);
       cursor = result.nextCursor ? String(result.nextCursor) : '';
       guard++;
     } while (cursor && guard < MAX_PAGES && all.length < MAX_TOOLS);
     return all;
   }
+  async function listTools(sess, opt) { return listPaged(sess, 'tools/list', 'tools', opt); }
+  async function listResources(sess, opt) {
+    try { return await listPaged(sess, 'resources/list', 'resources', opt); }
+    catch (e) { if (e && e.code === -32601) return []; throw e; }
+  }
+  async function listPrompts(sess, opt) {
+    try { return await listPaged(sess, 'prompts/list', 'prompts', opt); }
+    catch (e) { if (e && e.code === -32601) return []; throw e; }
+  }
   async function callTool(sess, name, args, opt) {
-    var msg = await rpc(sess, 'tools/call', { name: name, arguments: args && typeof args === 'object' && !Array.isArray(args) ? args : {} }, opt);
-    return textOf(msg && msg.result);
+    var msg = await rpcSession(sess, 'tools/call', { name: name, arguments: args && typeof args === 'object' && !Array.isArray(args) ? args : {} }, opt);
+    return resultOf(msg && msg.result);
+  }
+  async function readResource(id, uri, opt) {
+    var rec = byId(id), st = status[id];
+    if (!rec || !rec.on || !st || st.state !== 'ok' || !st.sess) throw new Error('MCP server is not connected');
+    var msg = await rpcSession(st.sess, 'resources/read', { uri: String(uri || '') }, opt);
+    var contents = (msg && msg.result && Array.isArray(msg.result.contents)) ? msg.result.contents : [];
+    var parts = [], images = [];
+    contents.forEach(function (c) {
+      if (!c) return;
+      if (c.text != null) parts.push(String(c.text));
+      else if (c.blob && c.mimeType && IMG_MIME.test(c.mimeType)) {
+        var img = safeImage({ mimeType: c.mimeType, data: c.blob });
+        if (img && images.length < MAX_IMGS) images.push(img);
+        parts.push('[image ' + c.mimeType + ']');
+      } else if (c.blob) parts.push('[binary ' + (c.mimeType || 'data') + ']');
+    });
+    return { uri: String(uri || ''), text: capText(parts.join('\n')), images: images };
+  }
+  async function getPrompt(id, name, args, opt) {
+    var rec = byId(id), st = status[id];
+    if (!rec || !rec.on || !st || st.state !== 'ok' || !st.sess) throw new Error('MCP server is not connected');
+    var params = { name: String(name || '') };
+    if (args && typeof args === 'object' && Object.keys(args).length) params.arguments = args;
+    var msg = await rpcSession(st.sess, 'prompts/get', params, opt);
+    var res = (msg && msg.result) || {}, msgs = Array.isArray(res.messages) ? res.messages : [], lines = [];
+    msgs.forEach(function (m) {
+      if (!m || !m.content) return;
+      var c = m.content;
+      if (typeof c === 'string') lines.push(c);
+      else if (c.type === 'text' && c.text != null) lines.push(String(c.text));
+      else if (c.resource && c.resource.text) lines.push(String(c.resource.text));
+    });
+    return { description: String(res.description || ''), messages: msgs, text: capText(lines.join('\n\n')) };
   }
   function schemaOf(s) {
     if (s && typeof s === 'object' && !Array.isArray(s)) return s;
@@ -476,6 +568,25 @@ HR.mcp = (function () {
     if (mode === 'readonly' && meta && meta.readOnly) return false;
     return true;
   }
+  async function runResourceTool(id, uri, ctx) {
+    ctx = ctx || {};
+    var rec = byId(id), st = status[id];
+    if (!rec || !rec.on || !st || st.state !== 'ok' || !st.sess) return 'MCP server is not connected';
+    if (rec.disabledTools && rec.disabledTools.indexOf('read_resource') >= 0) return 'Tool is disabled in Connectors';
+    if (needsApproval(rec, { readOnly: true }, 'read_resource')) {
+      var yes = false;
+      try { yes = ctx.approve ? await ctx.approve({ kind: 'mcp', server: rec.name, tool: 'read_resource', args: { uri: uri || '' }, readOnly: true, preset: rec.preset || 'custom' }) : false; } catch (e) { yes = false; }
+      if (!yes) return 'User denied';
+    }
+    try {
+      var res = await readResource(id, uri, { signal: ctx.signal });
+      if (res.images.length && ctx.media) ctx.media(res.images);
+      return res.text || ('[empty resource ' + (uri || '') + ']');
+    } catch (e2) {
+      if (e2 && e2.name === 'AbortError' && ctx.signal && ctx.signal.aborted) throw e2;
+      return 'Error: ' + oneLine((e2 && e2.message) || 'Resource read failed', 300);
+    }
+  }
   async function runTool(id, remoteName, args, ctx) {
     ctx = ctx || {};
     var rec = byId(id), st = status[id];
@@ -489,19 +600,12 @@ HR.mcp = (function () {
       try { yes = ctx.approve ? await ctx.approve(info) : false; } catch (e2) { yes = false; }
       if (!yes) return 'User denied';
     }
-    var hadSession = !!st.sess.sessionId;
-    try { return await callTool(st.sess, remoteName, args || {}, { signal: ctx.signal }); }
-    catch (e3) {
+    try {
+      var res = await callTool(st.sess, remoteName, args || {}, { signal: ctx.signal });
+      if (res.images && res.images.length && ctx.media) ctx.media(res.images);
+      return res.text;
+    } catch (e3) {
       if (e3 && e3.name === 'AbortError' && ctx.signal && ctx.signal.aborted) throw e3;
-      if (sessionExpired(e3, hadSession)) {
-        try {
-          await handshake(st.sess, { signal: ctx.signal });
-          return await callTool(st.sess, remoteName, args || {}, { signal: ctx.signal });
-        } catch (e4) {
-          if (e4 && e4.name === 'AbortError' && ctx.signal && ctx.signal.aborted) throw e4;
-          e3 = e4;
-        }
-      }
       if (e3 && (e3.network || e3.timeout)) {
         st.state = 'err';
         st.reason = oneLine(e3.message || 'Not connected', 140);
@@ -512,19 +616,23 @@ HR.mcp = (function () {
     }
   }
   async function connect(rec, opt) {
-    var sess = { url: rec.url, key: rec.key || '', headers: normHeaders(rec.headers), sessionId: '', protocolVersion: '' };
+    var sess = { url: rec.url, key: rec.key || '', headers: normHeaders(rec.headers), sessionId: '', protocolVersion: '', capabilities: {} };
     await handshake(sess, opt);
     var raw = await listTools(sess, opt), tools = [];
     raw.forEach(function (t) { if (t && typeof t.name === 'string' && t.name) tools.push(t); });
+    var resList = sess.capabilities && sess.capabilities.resources ? await listResources(sess, opt) : [];
+    var promptList = sess.capabilities && sess.capabilities.prompts ? await listPrompts(sess, opt) : [];
     return {
       sess: sess,
       raw: tools,
       tools: tools.map(function (t) {
-        return {
-          name: t.name,
-          description: String(t.description || ''),
-          readOnly: !!(t.annotations && t.annotations.readOnlyHint)
-        };
+        return { name: t.name, description: String(t.description || ''), readOnly: !!(t.annotations && t.annotations.readOnlyHint) };
+      }),
+      resources: resList.filter(function (r) { return r && r.uri; }).map(function (r) {
+        return { uri: String(r.uri), name: String(r.name || r.uri), description: String(r.description || ''), mimeType: String(r.mimeType || '') };
+      }),
+      prompts: promptList.filter(function (p) { return p && p.name; }).map(function (p) {
+        return { name: String(p.name), description: String(p.description || ''), arguments: Array.isArray(p.arguments) ? p.arguments : [] };
       })
     };
   }
@@ -537,25 +645,25 @@ HR.mcp = (function () {
     Object.keys(status).forEach(function (id) { if (!known[id]) delete status[id]; });
     if (HR.tools && HR.tools.forget) HR.tools.forget(function (t) { return !!(t && t.mcp); });
     list.forEach(function (s) {
-      if (!s.on) { status[s.id] = { state: 'off', reason: '', tools: [], raw: [] }; return; }
-      if (!httpUrl(s.url)) { status[s.id] = { state: 'err', reason: 'URL must start with http:// or https://', tools: [], raw: [] }; return; }
+      if (!s.on) { status[s.id] = { state: 'off', reason: '', tools: [], raw: [], resources: [], prompts: [] }; return; }
+      if (!httpUrl(s.url)) { status[s.id] = { state: 'err', reason: 'URL must start with http:// or https://', tools: [], raw: [], resources: [], prompts: [] }; return; }
       var prev = status[s.id];
-      status[s.id] = { state: 'wait', reason: '', tools: (prev && prev.tools) || [], raw: [], sess: null };
+      status[s.id] = { state: 'wait', reason: '', tools: (prev && prev.tools) || [], raw: [], resources: [], prompts: [], sess: null };
     });
     emit();
     var jobs = list.map(function (rec) {
       if (!rec.on || !httpUrl(rec.url)) return Promise.resolve(null);
       return connect(rec, opt).then(function (got) {
         if (my !== gen) return null;
-        status[rec.id] = { state: 'ok', reason: '', tools: got.tools, raw: got.raw, sess: got.sess };
-        return { rec: rec, tools: got.raw };
+        status[rec.id] = { state: 'ok', reason: '', tools: got.tools, raw: got.raw, resources: got.resources, prompts: got.prompts, sess: got.sess };
+        return { rec: rec, tools: got.raw, hasResources: got.resources.length > 0 };
       }).catch(function (e) {
         if (my !== gen) return null;
         if (e && e.name === 'AbortError' && opt.signal && opt.signal.aborted) {
-          status[rec.id] = { state: 'err', reason: 'Stopped', tools: [], raw: [] };
+          status[rec.id] = { state: 'err', reason: 'Stopped', tools: [], raw: [], resources: [], prompts: [] };
           return null;
         }
-        status[rec.id] = { state: 'err', reason: oneLine((e && e.message) || 'Not connected', 140), tools: [], raw: [] };
+        status[rec.id] = { state: 'err', reason: oneLine((e && e.message) || 'Not connected', 140), tools: [], raw: [], resources: [], prompts: [] };
         return null;
       });
     });
@@ -563,17 +671,19 @@ HR.mcp = (function () {
     if (my !== gen) return servers();
     got.forEach(function (g) {
       if (!g) return;
-      registerServerTools(g.rec, g.tools);
+      registerServerTools(g.rec, g.tools, { hasResources: g.hasResources });
     });
     emit();
     return servers();
   }
 
   return {
-    sync: sync, servers: servers, get: byId, upsert: upsert, remove: remove,
+    sync: sync, servers: servers, resources: resources, prompts: prompts,
+    readResource: readResource, getPrompt: getPrompt,
+    get: byId, upsert: upsert, remove: remove,
     setOn: setOn, setAlways: setAlways, setMode: setMode,
     setToolEnabled: setToolEnabled, setToolApproval: setToolApproval,
     onChange: function (fn) { if (typeof fn === 'function') subs.push(fn); },
-    toolName: toolName, textOf: textOf
+    toolName: toolName, textOf: textOf, resultOf: resultOf
   };
 })();
