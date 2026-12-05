@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   Caption for NEI (Caption for North East India) — caption-for-nei.html
-  Version: 0.21 | First release: 27 Sep 2026 | Last edit: 5 Dec 2026
+  Version: 0.22 | First release: 27 Sep 2026 | Last edit: 5 Dec 2026
   Credit: Jor Teron (Karbi Anglong / Assam)
   The one page (was the Full settings page in v0.17–v0.18). Top bar + caption
   panel (markup only). Styles: caption-for-nei.css.
@@ -18,13 +18,15 @@
   visible; other controls live in a Settings panel (starts closed).
   v0.21: larger square Settings button; About is a modal on this page
   (about.html removed).
+  v0.22: Settings button is 95% of the full top bar, 15px from the right;
+  scrollbars hidden.
   Optional shared key file ../../script/api_keys.js (window.SITES_KEYS.GEMINI).
 -->
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Caption for NEI v0.21</title>
+  <title>Caption for NEI v0.22</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <!-- No ?v= tags on file links (NV3): browsers fetch the latest -->
   <link rel="stylesheet" href="caption-for-nei.css" />
@@ -46,7 +48,7 @@
         <input type="range" id="gainSlider" min="0.5" max="4" step="0.1" value="2" />
         <span id="gainValue"></span>
       </label>
-      <span class="settings-slot">
+      <span class="settings-slot" id="settingsSlot">
         <button type="button" id="settingsBtn" aria-label="Settings" aria-expanded="false" aria-controls="settingsPanel" title="Settings"><span class="settings-glyph" aria-hidden="true">⚙</span></button>
       </span>
     </div>
@@ -112,7 +114,7 @@
       <button type="button" id="aboutCloseBtn" aria-label="Close">✕</button>
       <h2 id="aboutTitle">About Caption for North East India</h2>
       <p class="about-meta">
-        Version <strong>0.21</strong> · API Edition · personal use<br />
+        Version <strong>0.22</strong> · API Edition · personal use<br />
         First release: 27 Sep 2026<br />
         Last edit: 5 Dec 2026<br />
         Formerly “Live Subtitle for Assam”

@@ -1,10 +1,12 @@
 /*
  * Caption for NEI — caption-for-nei.css
- * Version: 0.21 | First release: 27 Sep 2026 | Last edit: 5 Dec 2026
+ * Version: 0.22 | First release: 27 Sep 2026 | Last edit: 5 Dec 2026
  * Credit: personal project (Karbi Anglong / Assam)
  * Styles for caption-for-nei.html (moved from the inline <style> block).
  * v0.20: tidy top bar + Settings panel.
  * v0.21: square Settings button (95% of the top row); About modal.
+ * v0.22: 4px top-bar padding; Settings button is 95% of the full bar,
+ * 15px in from the right edge; scrollbars hidden, scrolling kept.
  */
 /* Compact caption tool: top bar in normal page flow (scrolls away with the page);
    the whole page scrolls, newest caption lines at the top, scrollbar hidden */
@@ -18,7 +20,8 @@
   --bad: #ff6b6b;
   --line: #2c3a4f;
 }
-* { box-sizing: border-box; }
+* { box-sizing: border-box; scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; }
 body {
   margin: 0;
   font-family: "Noto Sans", "Noto Sans Bengali", "Noto Sans Devanagari", system-ui, sans-serif;
@@ -44,7 +47,9 @@ body::-webkit-scrollbar { display: none; }
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 10px 12px;
+  /* v0.22: tight vertical padding so the ⚙ can fill 95% of the visible bar.
+     15px right padding keeps the Settings button inside the bar. */
+  padding: 4px 15px 4px 12px;
   background: #121a24;
   border-bottom: 1px solid var(--line);
 }
@@ -217,22 +222,29 @@ main { padding: 12px 12px 16px; max-width: 900px; margin: 0 auto; }
 #gainValue { min-width: 2.6em; font-variant-numeric: tabular-nums; }
 
 /* Settings (v0.20): extra controls live in a panel, same open class as #keyPanel.
-   v0.21: the button is a square, 95% of the top-row height, ⚙ at 90% of the button. */
+   v0.22: slot extends through the 4px bar padding so the button is 95% of the
+   full visible bar (content + padding + 1px border). Right-aligned in the slot
+   so its right edge sits 15px inside the bar. */
 .settings-slot {
   margin-left: auto;
   align-self: stretch;
+  margin-top: -4px;
+  margin-bottom: -4px;
   display: flex;
   align-items: center;
-  justify-content: center;
-  flex: none;
-  aspect-ratio: 1 / 1;
-  min-width: 0;
-  min-height: 0;
+  justify-content: flex-end;
+  flex: 0 0 auto;
+  /* Width is set to the used height in syncSettingsSlot() so this stays a
+     reserved square (aspect-ratio width is cyclic here and would collapse).
+     32px is a fallback before that runs. */
+  min-width: 32px;
 }
 #settingsBtn {
   align-self: center;
   aspect-ratio: 1 / 1;
-  height: 95%;
+  /* 100% of the slot is the bar minus the 1px border; add it back so the
+     button is 95% of the full visible strip. */
+  height: calc(0.95 * (100% + 1px));
   width: auto;
   padding: 0;
   flex: none;
@@ -272,9 +284,10 @@ main { padding: 12px 12px 16px; max-width: 900px; margin: 0 auto; }
 #toggleBtn { min-width: 100px; padding-left: 18px; padding-right: 18px; flex: none; }
 
 /* Narrow screens: compact top row; Settings panel wraps the rest.
-   #settingsBtn stays a square (95% of the row) on phones too. */
+   If the top row wraps, the ⚙ is 95% of its own line (not the two-line bar).
+   Right inset stays 15px so the button does not overflow the bar. */
 @media (max-width: 640px) {
-  .topbar { gap: 6px; padding: 8px; }
+  .topbar { gap: 6px; padding: 4px 15px 4px 8px; }
   .topbar-main,
   #settingsPanel { gap: 6px; }
   .topbar select,
@@ -282,6 +295,12 @@ main { padding: 12px 12px 16px; max-width: 900px; margin: 0 auto; }
   .topbar input[type="password"] { padding: 6px 8px; font-size: 0.85rem; }
   .brand { font-size: 0.85rem; }
   #gainSlider { width: 70px; }
+  .settings-slot {
+    margin-top: 0;
+    margin-bottom: 0;
+    /* At least as tall as Start/Stop so a wrapped second line stays sensible. */
+    min-height: 32px;
+  }
   #settingsBtn {
     height: 95%;
     width: auto;
@@ -294,6 +313,18 @@ main { padding: 12px 12px 16px; max-width: 900px; margin: 0 auto; }
   #settingsBtn .settings-glyph { font-size: 1.6em; font-size: 90cqh; }
   main { padding: 8px 8px 12px; }
   .captions { padding: 12px; font-size: 1.2rem; }
+}
+
+/* Scroll areas keep scrolling, but no visible scrollbar (body already did this). */
+#logList,
+#logView,
+#aboutDialog {
+  scrollbar-width: none;
+}
+#logList::-webkit-scrollbar,
+#logView::-webkit-scrollbar,
+#aboutDialog::-webkit-scrollbar {
+  display: none;
 }
 
 /* About modal (v0.21): starts closed, not remembered */
