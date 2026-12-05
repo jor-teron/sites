@@ -6,15 +6,15 @@ Formerly **Live Subtitle for Assam** (`tools/live-subtitle-assam/`, v0.11). The 
 
 | | |
 |---|---|
-| Version | **0.17** (API Edition) |
+| Version | **0.18** (API Edition) |
 | First release | 27 Sep 2026 |
-| Last edit | 28 Sep 2026 |
+| Last edit | 3 Dec 2026 |
 | Credit | Personal project (Karbi Anglong / Assam) |
 
 **Input engine:** `gemini-3.5-transcribe-live`  
 **Output (optional):** `gemini-3.5-flash-lite`, then `gemini-3.1-flash-lite`  
 **ABC (romanized line):** Off / Local (rule-based, on this device) / AI  
-**Blocks:** one per time window (`WINDOW_SEC` 4.25 s in config), one translation request per window, one line per sentence  
+**Blocks:** one per time window (`WINDOW_SEC` 5 s in config), one translation request per window, one line per sentence  
 **Parked:** 2-panel, Karbi, Local Pack, Live Translate, speaker
 
 ## Run
@@ -51,6 +51,7 @@ Key stays in `localStorage` (`cfn_gemini_api_key_v01`). Do not commit it.
 | `caption-for-nei.css` | Styles |
 | `caption-for-nei_config.js` | Window, block colours, split, models, RPM/RPD, vocab list, languages, storage keys, UI text |
 | `caption-for-nei_logic.js` | Mic, Live captions, time windows / blocks, ABC line, chat translate, logs, storage migration |
+| `caption-for-nei_commit_test.js` | C-R3 node simulation of live-row → card commit (`node caption-for-nei_commit_test.js`) |
 | `caption-for-nei_roman.js` | Local romanizer engine (`CFN_ROMAN.romanize(text, lang)`) |
 | `caption-for-nei_roman_deva.js` | Devanagari tables (Hindi, Nepali) |
 | `caption-for-nei_roman_beng.js` | Bengali-script tables (Assamese, Bengali) |
@@ -64,16 +65,17 @@ Key stays in `localStorage` (`cfn_gemini_api_key_v01`). Do not commit it.
 
 Edit `caption-for-nei_config.js` only when you can. `caption-for-nei_logic.js` can be replaced later.
 
-- `WINDOW_SEC` — window length in seconds (4.25; config only since v0.15 — the old `cfn_window_sec_v1` key is ignored)  
+- `WINDOW_SEC` — window length in seconds (5; config only since v0.15 — the old `cfn_window_sec_v1` key is ignored)  
 - `WINDOW_PAUSE_GAP_MS` / `WINDOW_MAX_EXTRA_SEC` — pause check at window end (600 ms / 1.25 s)  
 - `BLOCK_COLORS` / `BLOCK_TINT_ALPHA` — block accent colours (cycled) and tint strength  
 - `LINE_MAX_WORDS` — cut a line without punctuation after this many words (15; was `WORD_SPLIT`)  
 - `ABBREVIATIONS` — words whose `.` does not end a sentence (Mr. Dr. …)  
-- `SPLIT_SECONDS` — commit a stale partial (interim) transcript after this long; its final replaces it later  
+- `SPLIT_SECONDS` — commit a stale partial (interim) transcript after this long (5, tied to WINDOW_SEC); a later final does not rewrite the card  
 - `MODELS[].rpm` / `rpd` — per-minute and per-UTC-day caps  
 - `PINNED_MODEL` — `"auto"` or a model id  
 - `VOCAB_FILES` — extra csv lists  
-- `ABC_MODE` — default ABC mode (`"off"`, `"local"`, `"ai"`); the top-bar choice is saved in `cfn_abc_mode_v1`  
+- `ABC_MODE` — default ABC mode (`"off"`, `"local"`, `"ai"`); the top-bar choice is saved in `cfn_abc_mode_v1`
+- `DEFAULT_OUTPUT` — Output / Translation engine default (`"off"`); the top-bar choice is saved in `cfn_output_v1`  
 - `ROMAN_WORD_FILES` — word list per language  
 - `ROMAN_AUTO_DEVANAGARI_LANG` / `ROMAN_AUTO_BENGALI_SCRIPT_LANG` — rules used for Input Auto (`hi` / `as`)  
 - `ROMAN_STYLE` — everyday spelling (`aa`/`a`, `ee`/`i`, `oo`/`u`, `v`/`w`, nasal `n`/`m`)  
@@ -107,7 +109,7 @@ RPD text on the bar resets at **00:00 UTC**.
 
 ## Caption block (time window)
 
-Everything transcribed during one window (`WINDOW_SEC`, 4.25 s) goes into that window's block, **one line per sentence** (split at `.` `?` `!` `।` `॥` and full-width `？` `！` `。`; `3.5`, `Mr.`, `Dr.`, initials like `J.` do not split; a line with no punctuation is cut after `LINE_MAX_WORDS` = 15 words). Each block has its own accent colour (left border + faint tint, cycled from `BLOCK_COLORS`):
+Everything transcribed during one window (`WINDOW_SEC`, 5 s) goes into that window's block, **one line per sentence** (split at `.` `?` `!` `।` `॥` and full-width `？` `！` `。`; `3.5`, `Mr.`, `Dr.`, initials like `J.` do not split; a line with no punctuation is cut after `LINE_MAX_WORDS` = 15 words). Each block has its own accent colour (left border + faint tint, cycled from `BLOCK_COLORS`):
 
 ```
 • Translation of the whole window (larger; faint "translating…" while waiting; only when Output is not Off)
@@ -119,7 +121,7 @@ Everything transcribed during one window (`WINDOW_SEC`, 4.25 s) goes into that w
 ```
 
 - When the window time is up: if the text ends at a sentence end the window closes at once; otherwise it waits for a sentence end or a pause (no pending interim, no text for 0.6 s), at most `WINDOW_MAX_EXTRA_SEC` = 1.25 s more. At that hard close the unfinished last sentence moves into the next block (only if a full sentence came before it; a window that is one unfinished sentence is translated as is).  
-- A partial (interim) caption committed early (after `SPLIT_SECONDS` or 15 new words) is replaced / extended by its final text, so words are not repeated.  
+- The card's original line is the live-row interim, moved onto the card at each window close (and after `SPLIT_SECONDS` or 15 new words). A later server final does not rewrite that text. If a segment had no interim, the final is used so no words are lost. Across window boundaries, only new words of the same segment are appended (no duplicates).  
 - Input and Output the same language (e.g. English → English, Hindi → Hindi): no translation request; the block shows a small grey “same language, no translation”. English Input never has an ABC line (not even in AI mode, which then sends nothing). Other languages still get the Local ABC line; ABC = AI may send one romanization-only request per window.
 - A window with no speech sends nothing and draws no block.  
 - Stop closes the open window at once, so its last lines are still translated.
@@ -179,5 +181,6 @@ TR: My name is Jor. How are you?
 
 ## Changelog
 
+- **C-R3 (v0.18, 3 Dec 2026):** cards keep the live transcript word for word. The server's final `inputTranscription` no longer replaces the card; it only ends the segment (and fills the card if that segment had no interim). Window length is 5 s. Output stays Off by default (choice remembered in `cfn_output_v1`); ABC stays Local by default (still `cfn_abc_mode_v1`).
 - **C-R1:** raw Verbatim transcript; duplicate text fixed. `TRANSCRIBE_MODE` is now `VERBATIM` (was `SMART`).
 - **C-R4:** wider Start/Stop button (about 100px, same height) so it is easier to tap.

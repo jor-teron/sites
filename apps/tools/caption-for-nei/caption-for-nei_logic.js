@@ -1,8 +1,8 @@
 /**
  * Caption for NEI (Caption for North East India) — caption-for-nei_logic.js
- * Version: 0.17
+ * Version: 0.18
  * First release: 27 Sep 2026
- * Last edit: 28 Sep 2026
+ * Last edit: 3 Dec 2026
  * Credit: personal project (Karbi Anglong / Assam)
  *
  * Flow:
@@ -16,15 +16,20 @@
  *   only after setupComplete (AUDIO.SETUP_TIMEOUT_MS, else reconnect).
  *   Unexpected close / error / GoAway → scheduleReconnect() with backoff and
  *   Live session resumption; the mic, AudioContext and caption window survive.
- *   handleServerMessage() turns speech into window text (commitSpokenText →
- *   applyHypothesis → appendToWindow). A stale partial committed early is
- *   later replaced / extended by its final (no doubled words).
+ *   handleServerMessage() turns speech into window text. The live row shows
+ *   interimInputTranscription as it arrives. Card original text is that live
+ *   interim, committed word for word (flushInterimToCard → applyHypothesis →
+ *   appendToWindow). The server's final inputTranscription does not replace
+ *   card text; it only ends the segment. If no interim arrived for a segment,
+ *   the final is committed so no words are lost.
  *   renderBlockLines() shows one line per sentence (splitLines).
- *   windowTick() closes the window after CONFIG.WINDOW_SEC (at once on a
+ *   windowTick() closes the window after CONFIG.WINDOW_SEC (5 s): the live
+ *   row is moved onto the card first, then the window closes (at once on a
  *   sentence end, else after a pause or WINDOW_MAX_EXTRA_SEC, carrying an
- *   unfinished last sentence into the next window); closeWindow() skips empty
+ *   unfinished last sentence into the next window). closeWindow() skips empty
  *   windows and finishBlock() sends ONE chat request per window
- *   (translateWindow), unless Input and Output are the same language.
+ *   (translateWindow / Translation engine), unless Input and Output are the
+ *   same language.
  *   renderAbc() fills each line's romanized sub-line (ABC Off / Local / AI).
  *
  * Does not name the cloud vendor in the UI.
@@ -109,17 +114,23 @@ let lastTeeSlot = "";
 /* Input language: auto or BCP-47 (CONFIG.INPUT_LANGUAGES) */
 let selectedLang = CONFIG.DEFAULT_INPUT || "auto";
 
-/* Output target: off | en | hi | as | bn | ne (CONFIG.OUTPUT_LANGUAGES) */
-let translateTarget = CONFIG.DEFAULT_OUTPUT || "off";
+/* Output target: off | en | hi | as | bn | ne (CONFIG.OUTPUT_LANGUAGES).
+   Saved in STORAGE.OUTPUT (cfn_output_v1); default is CONFIG.DEFAULT_OUTPUT. */
+let translateTarget = loadOutputTarget();
 
 /* ABC (romanized sub-line): off | local | ai. Saved in STORAGE.ABC_MODE */
 const ABC_MODES = ["off", "local", "ai"];
 let abcMode = loadAbcMode();
 
 /* Time windows. windowSec = CONFIG.WINDOW_SEC (config only since v0.15) */
-let windowSec = Number(CONFIG.WINDOW_SEC) > 0 ? Number(CONFIG.WINDOW_SEC) : 4.25;
+/* Optional clock for tests (CFN_TEST_API.setNow); 0 means Date.now(). */
+let nowOverride = 0;
+function nowMs() {
+  return nowOverride || Date.now();
+}
+let windowSec = Number(CONFIG.WINDOW_SEC) > 0 ? Number(CONFIG.WINDOW_SEC) : 5;
 /* When the open window started (ms) */
-let winStart = Date.now();
+let winStart = nowMs();
 /* Last time any transcript text (interim or final) arrived */
 let lastTextAt = 0;
 /* Block of the open window; null until its first line (empty windows draw nothing) */
@@ -131,10 +142,14 @@ let blockSeq = 0;
  *   full   = the whole hypothesis committed so far (this utterance)
  *   frozen = the part of it already in closed blocks (cannot change)
  *   block / start = block holding the rest, and its text length before it
- * null when nothing is waiting for a final.
+ * null when nothing is waiting for a later interim of the same segment.
  */
 let partialCommit = null;
-
+/* Latest full interim for the current speech segment (cumulative). */
+let lastInterimFull = "";
+/* True once an interim has arrived for this segment (so a later final must
+   not write the card; only flush the interim and end the segment). */
+let segmentHadInterim = false;
 /* Session flags */
 let isRunning = false;
 let socket = null;
@@ -268,6 +283,22 @@ function loadAbcMode() {
   } catch (err) {}
   if (ABC_MODES.indexOf(saved) !== -1) return saved;
   return ABC_MODES.indexOf(CONFIG.ABC_MODE) !== -1 ? CONFIG.ABC_MODE : "local";
+}
+
+/**
+ * Saved Output target, else CONFIG.DEFAULT_OUTPUT, else "off".
+ * New key cfn_output_v1 (v0.18): no previous key, so no version bump.
+ */
+function loadOutputTarget() {
+  let saved = null;
+  try {
+    if (STORAGE.OUTPUT) saved = localStorage.getItem(STORAGE.OUTPUT);
+  } catch (err) {}
+  const codes = (CONFIG.OUTPUT_LANGUAGES || []).map(function (l) {
+    return l.code;
+  });
+  if (saved && codes.indexOf(saved) !== -1) return saved;
+  return CONFIG.DEFAULT_OUTPUT || "off";
 }
 
 /** Clamp a gain value to CONFIG.MIC_GAIN_MIN … MIC_GAIN_MAX. */
@@ -972,7 +1003,9 @@ function appendToWindow(text) {
  * that a stale partial already committed (partialCommit):
  *   partial still in the open block → replace it there with H (fixes and extends it);
  *   partial in a closed block      → append only the words of H not in it.
- * isFinal = H is the real final: the partial is settled afterwards.
+ * isFinal = this segment is finished (used only when committing a final that
+ * had no interim). An interim flush always passes false so tracking remains
+ * for later words of the same segment after a window close.
  */
 function applyHypothesis(H, isFinal) {
   const pc = partialCommit;
@@ -998,13 +1031,13 @@ function applyHypothesis(H, isFinal) {
  *   WINDOW_MAX_EXTRA_SEC used up → close and carry the unfinished last sentence.
  */
 function windowTick() {
-  const now = Date.now();
+  const now = nowMs();
   const len = windowSec * 1000;
   if (now - winStart < len) return;
   const capped = now - winStart >= len + (Number(CONFIG.WINDOW_MAX_EXTRA_SEC) || 0) * 1000;
   const text = currentBlock && currentBlock.el.isConnected ? currentBlock.text : "";
   if (!text) {
-    if (pendingText && !capped) return;
+    /* Live row has text: move it onto the card at WINDOW_SEC, do not wait. */
     closeWindow(now, false);
     return;
   }
@@ -1012,7 +1045,7 @@ function windowTick() {
     closeWindow(now, false);
     return;
   }
-  const paused = !pendingText && now - lastTextAt >= (CONFIG.WINDOW_PAUSE_GAP_MS || 0);
+  const paused = !pendingText && !lastInterimFull && now - lastTextAt >= (CONFIG.WINDOW_PAUSE_GAP_MS || 0);
   if (paused) {
     closeWindow(now, false);
     return;
@@ -1028,9 +1061,11 @@ function windowTick() {
  * so a window that is one long unfinished sentence is still translated).
  */
 function closeWindow(now, carry) {
+  /* Move the live row onto this window's card before closing (C-R3). */
+  flushInterimToCard();
   const blk = currentBlock;
   currentBlock = null;
-  winStart = now || Date.now();
+  winStart = now || nowMs();
   if (!blk || !blk.text || !blk.el.isConnected) return;
   if (carry) carryUnfinished(blk);
   blk.closed = true;
@@ -1317,8 +1352,9 @@ function logBlock(blk) {
 }
 
 /**
- * Speech text → the open window. isFinal = a real final transcript; else a
- * stale partial committed early (replaced / extended later, no duplicates).
+ * Speech text → the open window. isFinal = a no-interim fallback final
+ * (segment ends). Interim commits pass false so the same segment can continue
+ * across a window boundary without doubling or dropping words.
  */
 function commitSpokenText(text, isFinal) {
   const piece = (text || "").trim();
@@ -1326,6 +1362,100 @@ function commitSpokenText(text, isFinal) {
   applyHypothesis(piece, !!isFinal);
   pendingText = "";
   pendingSince = 0;
+}
+
+/**
+ * True if `next` is the same speech segment as `prev` (extension, light
+ * revision, or a shorter prefix). Interims are cumulative per segment.
+ * Unrelated text means the previous segment ended and a new one started.
+ */
+function continuesSegment(prev, next) {
+  if (!prev) return false;
+  const fresh = removeOverlap(prev, next);
+  if (!fresh) return true;
+  if (fresh !== wordsOf(next).join(" ")) return true;
+  /* Growing token of the same hypothesis: "R" → "RJD", "hello wor" → "hello world". */
+  const a = String(prev).toLowerCase().replace(/\s+/g, " ").trim();
+  const b = String(next).toLowerCase().replace(/\s+/g, " ").trim();
+  if (b.indexOf(a) === 0 || a.indexOf(b) === 0) return true;
+  const pw = wordsOf(prev).map(normWord);
+  const nw = wordsOf(next).map(normWord);
+  let k = 0;
+  while (k < pw.length && k < nw.length && pw[k] === nw[k]) k++;
+  if (k < pw.length && k < nw.length && pw[k] && nw[k] && (nw[k].indexOf(pw[k]) === 0 || pw[k].indexOf(nw[k]) === 0)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Clear per-segment tracking after a final (or a new-segment reset).
+ * Does not change text already on the cards.
+ */
+function endSegmentTracking() {
+  lastInterimFull = "";
+  segmentHadInterim = false;
+  partialCommit = null;
+  pendingText = "";
+  pendingSince = 0;
+}
+
+/**
+ * Commit the current live-row interim onto the open card, word for word,
+ * appending only words not already committed (no duplicates). Leaves
+ * segment tracking in place so a later interim of the same segment, or a
+ * window rollover, only adds the new tail.
+ */
+function flushInterimToCard() {
+  const piece = (lastInterimFull || "").trim();
+  if (!piece) return;
+  commitSpokenText(piece, false);
+  if (interimTextEl) interimTextEl.textContent = "";
+}
+
+/**
+ * A new interim hypothesis for the current (or a new) segment. Updates the
+ * live row with only the uncommitted tail. Early-commits after SPLIT_SECONDS
+ * or LINE_MAX_WORDS new words, still as interim text (never a server final).
+ */
+function onInterimTranscript(live) {
+  const text = (live || "").trim();
+  if (!text) return;
+  lastTextAt = nowMs();
+  if (lastInterimFull && !continuesSegment(lastInterimFull, text)) {
+    flushInterimToCard();
+    endSegmentTracking();
+  }
+  lastInterimFull = text;
+  segmentHadInterim = true;
+  pendingText = text;
+  if (!pendingSince) pendingSince = lastTextAt;
+  const fresh = partialCommit ? removeOverlap(partialCommit.full, text) : text;
+  if (interimTextEl) interimTextEl.textContent = fresh;
+  const words = wordsOf(fresh).length;
+  const aged = lastTextAt - pendingSince >= CONFIG.SPLIT_SECONDS * 1000;
+  if (fresh && (words >= lineMaxWords() || aged)) {
+    commitSpokenText(text, false);
+    if (interimTextEl) interimTextEl.textContent = "";
+  }
+}
+
+/**
+ * A server final for the current segment. Never overwrites card text with
+ * this final when an interim was seen; flush any leftover live interim
+ * instead, then end the segment. If no interim arrived, commit the final
+ * so the words are not lost.
+ */
+function onFinalTranscript(finalText) {
+  const text = (finalText || "").trim();
+  lastTextAt = nowMs();
+  if (segmentHadInterim || lastInterimFull) {
+    flushInterimToCard();
+  } else if (text) {
+    commitSpokenText(text, true);
+  }
+  endSegmentTracking();
+  if (interimTextEl) interimTextEl.textContent = "";
 }
 
 /**
@@ -1451,6 +1581,9 @@ function onAbcChange() {
  */
 function onTranslateChange() {
   translateTarget = translateSelect.value;
+  try {
+    if (STORAGE.OUTPUT) localStorage.setItem(STORAGE.OUTPUT, translateTarget);
+  } catch (err) {}
 }
 
 /**
@@ -1712,8 +1845,11 @@ async function translateWindow(blk, wantTrans, wantAi) {
  * Parse one Transcribe Live JSON object.
  * setupComplete → onSetupComplete (audio may flow)
  * sessionResumptionUpdate → keep the handle; goAway → renew the session
- * interim / final text → commitSpokenText (text of the open window; a stale
- * interim is committed after SPLIT_SECONDS or LINE_MAX_WORDS new words);
+ * interim text → onInterimTranscript (live row; early commit of the interim
+ * after SPLIT_SECONDS or LINE_MAX_WORDS new words)
+ * final text → onFinalTranscript (ends the segment; does not rewrite the
+ * card if an interim was shown; fills the card from the final only when no
+ * interim arrived)
  * lastTextAt feeds the window's pause check (windowTick)
  * Connects to: onSocketMessage
  */
@@ -1734,24 +1870,10 @@ function handleServerMessage(msg) {
   const content = msg.serverContent;
   if (!content) return;
   if (content.interimInputTranscription && content.interimInputTranscription.text) {
-    const live = content.interimInputTranscription.text.trim();
-    lastTextAt = Date.now();
-    /* only the words not committed yet (stale partial) count and show */
-    const fresh = partialCommit ? removeOverlap(partialCommit.full, live) : live;
-    interimTextEl.textContent = fresh;
-    pendingText = live;
-    if (!pendingSince) pendingSince = Date.now();
-    const words = wordsOf(fresh).length;
-    const aged = Date.now() - pendingSince >= CONFIG.SPLIT_SECONDS * 1000;
-    if (fresh && (words >= lineMaxWords() || aged)) {
-      commitSpokenText(live, false);
-      interimTextEl.textContent = "";
-    }
+    onInterimTranscript(content.interimInputTranscription.text);
   }
   if (content.inputTranscription && content.inputTranscription.text) {
-    lastTextAt = Date.now();
-    commitSpokenText(content.inputTranscription.text.trim(), true);
-    interimTextEl.textContent = "";
+    onFinalTranscript(content.inputTranscription.text);
   }
 }
 
@@ -1811,7 +1933,7 @@ async function startSession() {
   preSetupFailures = 0;
   pcmLeftover = new Int16Array(0);
   /* first window starts with the session (unless one already has lines) */
-  if (!currentBlock) winStart = Date.now();
+  if (!currentBlock) winStart = nowMs();
   setToggleUi(true);
   if (ledEl) ledEl.className = "wait";
   setStatus(TEXT.connecting);
@@ -1980,9 +2102,8 @@ function onGoAway() {
  */
 function handleDisconnect(info) {
   if (interimTextEl) interimTextEl.textContent = "";
-  pendingText = "";
-  pendingSince = 0;
-  partialCommit = null;
+  /* Reconnect starts new utterances: drop an unfinished live interim. */
+  endSegmentTracking();
   if (!wantRunning) {
     setToggleUi(false);
     setStatus(TEXT.stoppedServer);
@@ -2105,11 +2226,10 @@ async function stopSession() {
   }
   setToggleUi(false);
   setStatus(TEXT.stopped);
-  /* close the open window now so its last lines still get translated */
-  pendingText = "";
-  pendingSince = 0;
-  partialCommit = null;
-  closeWindow(Date.now(), false);
+  /* close the open window now so its last live-row lines still get onto the
+     card and (if Output is on) to the Translation engine */
+  closeWindow(nowMs(), false);
+  endSegmentTracking();
 }
 
 /**
@@ -2167,6 +2287,48 @@ function loadRomanWords() {
   });
 }
 
+function exportTestApi() {
+  globalThis.CFN_TEST_API = {
+    handleServerMessage: handleServerMessage,
+    closeWindow: closeWindow,
+    windowTick: windowTick,
+    flushInterimToCard: flushInterimToCard,
+    setNow: function (ms) {
+      nowOverride = ms || 0;
+    },
+    now: nowMs,
+    setWinStart: function (ms) {
+      winStart = ms;
+    },
+    liveText: function () {
+      return interimTextEl ? String(interimTextEl.textContent || "") : "";
+    },
+    /* Newest block is first in the DOM; return chronological card originals. */
+    cards: function () {
+      const out = [];
+      if (!lineList) return out;
+      const kids = lineList.children || [];
+      for (let i = kids.length - 1; i >= 0; i--) {
+        const blk = kids[i].cfn;
+        if (blk && blk.text) out.push(blk.text);
+      }
+      return out;
+    },
+    reset: function () {
+      if (lineList) lineList.innerHTML = "";
+      currentBlock = null;
+      blockSeq = 0;
+      winStart = nowMs();
+      lastTextAt = 0;
+      endSegmentTracking();
+      if (interimTextEl) interimTextEl.textContent = "";
+    },
+  };
+}
+
+if (globalThis.CFN_TEST) {
+  exportTestApi();
+} else {
 if (gainSlider) {
   gainSlider.min = String(Number(CONFIG.MIC_GAIN_MIN) || 0.5);
   gainSlider.max = String(Number(CONFIG.MIC_GAIN_MAX) || 4);
@@ -2193,6 +2355,7 @@ if (logDownloadAllBtn) logDownloadAllBtn.addEventListener("click", downloadAllAn
 migrateLegacyStorage();
 fillLanguageSelects();
 if (abcSelect) abcSelect.value = abcMode;
+if (translateSelect) translateSelect.value = translateTarget;
 loadSavedKey();
 renderKeyPlaceholder();
 loadRomanWords();
@@ -2204,3 +2367,4 @@ setInterval(tickTee, CONFIG.TEE_CHECK_MS);
 setInterval(windowTick, CONFIG.WINDOW_TICK_MS || 100);
 startMeter();
 if (CONFIG.AUTO_START) startSession();
+}
