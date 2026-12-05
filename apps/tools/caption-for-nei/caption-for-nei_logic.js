@@ -309,7 +309,7 @@ function clampGain(v) {
   return Math.min(hi, Math.max(lo, isFinite(n) && n > 0 ? n : 1));
 }
 
-/** Saved slider gain (Full page), else CONFIG.MIC_GAIN. */
+/** Saved slider gain, else CONFIG.MIC_GAIN. */
 function loadMicGain() {
   let saved = null;
   try {

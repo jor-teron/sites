@@ -213,7 +213,7 @@ main { padding: 12px 12px 16px; max-width: 900px; margin: 0 auto; }
    Applies to the page. */
 #toggleBtn { min-width: 100px; padding-left: 18px; padding-right: 18px; flex: none; }
 
-/* Narrow screens: keep every Full-page control, just a tighter wrap. */
+/* Narrow screens (v0.19): keep every control, just a tighter wrap. */
 @media (max-width: 640px) {
   .topbar { gap: 6px; padding: 8px; }
   .topbar select,
