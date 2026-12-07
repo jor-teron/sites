@@ -76,7 +76,7 @@ function makeEl(id) {
     },
     addEventListener: function () {},
     setAttribute: function () {},
-    focus: function () {},
+    focus: function () { elm._focused = true; },
   };
   Object.defineProperty(elm, "innerHTML", {
     get: function () {
@@ -120,6 +120,8 @@ const byId = {};
   "clearKeyBtn",
   "keyToggleBtn",
   "keyPanel",
+  "deviceSelect",
+  "sourceSelect",
   "listenSelect",
   "abcSelect",
   "translateSelect",
@@ -342,7 +344,7 @@ check("v0.23 Gain: default 2.0, saved cfn_mic_gain_v1 is loaded, set saves live"
   delete store[cfg.STORAGE.MIC_GAIN];
 });
 
-/* ---- v0.24: Transcribe via and Output via are separate ---- */
+/* ---- v0.24: Transcribe via and Translation via are separate ---- */
 const src = api.source;
 const cfg24 = sandbox.window.CFN_CONFIG;
 const TEXT24 = cfg24.TEXT;
@@ -359,6 +361,7 @@ function resetSource() {
   byId.apiKey.value = "";
   byId.keyPanel.classList.remove("open");
   byId.settingsPanel.classList.remove("open");
+  byId.apiKey._focused = false;
   byId.settingsNote.textContent = "";
   byId.settingsNote.hidden = true;
   byId.sessionNote.textContent = "";
@@ -402,7 +405,23 @@ async function checkAsync(name, fn) {
 }
 
 (async function () {
-  await checkAsync("defaults: Transcribe via key, Output via relay, storage keys", async function () {
+  await checkAsync("device list is Microphone only (default mic)", async function () {
+    const kids = byId.deviceSelect.children || [];
+    assert.strictEqual(kids.length, 1);
+    assert.strictEqual(kids[0].value, "microphone");
+    assert.strictEqual(kids[0].textContent, TEXT24.deviceMicrophone);
+    assert.strictEqual(byId.deviceSelect.value, "microphone");
+  });
+
+  await checkAsync("user-facing text says Translation, not Output", async function () {
+    assert.strictEqual(TEXT24.translateFailed, "Translation failed.");
+    assert.strictEqual(TEXT24.translateFailedShort, "Translation failed");
+    assert.strictEqual(TEXT24.translateNoKey, "(add an API key for Translation)");
+    assert.ok(TEXT24.relayAddKeyHint.indexOf("Key button") === -1);
+    assert.ok(TEXT24.missingKey === undefined || TEXT24.missingKey.indexOf("Output") === -1);
+  });
+
+  await checkAsync("defaults: Transcribe via key, Translation via relay, storage keys", async function () {
     assert.strictEqual(cfg24.DEFAULT_TRANSCRIBE_SOURCE, "key");
     assert.strictEqual(cfg24.DEFAULT_TRANSLATE_SOURCE, "relay");
     assert.strictEqual(cfg24.STORAGE.TRANSCRIBE_SOURCE, "cfn_transcribe_source_v1");
@@ -412,7 +431,7 @@ async function checkAsync(name, fn) {
     assert.strictEqual(src.readSavedTranslate(), "relay");
   });
 
-  await checkAsync("migrate cfn_gemini_source_v1 to Output via only, not Transcribe via", async function () {
+  await checkAsync("migrate cfn_gemini_source_v1 to Translation via only, not Transcribe via", async function () {
     delete store[cfg24.STORAGE.TRANSLATE_SOURCE];
     delete store[cfg24.STORAGE.TRANSCRIBE_SOURCE];
     store[cfg24.STORAGE.GEMINI_SOURCE] = "key";
@@ -448,7 +467,7 @@ async function checkAsync(name, fn) {
     );
   });
 
-  await checkAsync("Start, Transcribe via key, no key: Settings + Key panel, no health check, no homepage error", async function () {
+  await checkAsync("Start, Transcribe via key, no key: Settings + focus key field, no health check, no homepage error", async function () {
     src.setSavedTranscribe("key");
     let fetched = 0;
     sandbox.fetch = function () {
@@ -464,6 +483,7 @@ async function checkAsync(name, fn) {
     await src.startSession({ promptKey: true });
     assert.ok(src.keyPanelOpen());
     assert.ok(src.settingsOpen());
+    assert.ok(src.keyFieldFocused(), "Start with no key focuses the API key field");
     assert.strictEqual(src.settingsNote(), TEXT24.addKeyFirst);
     assert.strictEqual(src.sessionNote(), "");
     assert.strictEqual(fetched, 0);
@@ -513,7 +533,7 @@ async function checkAsync(name, fn) {
     );
   });
 
-  await checkAsync("Start, Transcribe via relay down, no key: Settings error, Key panel on button only", async function () {
+  await checkAsync("Start, Transcribe via relay down, no key: Settings error, focus key field on button only", async function () {
     src.setSavedTranscribe("relay");
     sandbox.fetch = function () {
       return healthResponse(200, { ok: true, key_configured: false });
@@ -525,6 +545,7 @@ async function checkAsync(name, fn) {
     await src.startSession({ promptKey: true });
     assert.ok(src.keyPanelOpen());
     assert.ok(src.settingsOpen());
+    assert.ok(src.keyFieldFocused(), "Start with no key focuses the API key field");
     assert.strictEqual(src.settingsNote(), TEXT24.relayNoKey);
     assert.strictEqual(src.sessionNote(), "");
     assert.strictEqual(src.savedTranscribe(), "relay");

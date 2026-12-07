@@ -8,10 +8,10 @@
  * Loaded first (before the caption-for-nei_roman*.js files and caption-for-nei_logic.js).
  * window.CFN_CONFIG is merged into CONFIG and also read by the romanizer.
  * Edit tunables, languages, storage keys and UI text here; leave the logic file for logic.
- * Never put a real API key in this file (the site is public). Use the Key panel,
+ * Never put a real API key in this file (the site is public). Use Settings → Connection,
  * or the shared (restricted) key file ../../../shared/script/api_keys.js (v0.17).
  * v0.23: Gemini source = MOAB relay or My API key.
- * v0.24: Transcribe via and Output via are separate Settings (relay or My API key).
+ * v0.24: Settings grouped; Transcribe via and Translation via are separate (relay or My API key).
  */
 window.CFN_CONFIG = {
   /*
@@ -197,10 +197,10 @@ window.CFN_CONFIG = {
   CHAT_API_BASE: "https://generativelanguage.googleapis.com/v1beta/models/",
 
   /*
-   * Transcribe via / Output via (v0.24). Each is "key" (My API key, straight
+   * Transcribe via / Translation via (v0.24). Each is "key" (My API key, straight
    * to Google) or "relay" (MOAB's Gemini relay; the key stays on the server).
    * Choices are remembered separately. A v0.23 cfn_gemini_source_v1 value is
-   * migrated to Output via only; Transcribe via defaults to "key".
+   * migrated to Translation via only; Transcribe via defaults to "key".
    * Relay URL: base only, no key. Live = <base>/ws (http→ws, https→wss);
    * chat = <base>/v1beta/models/<model>:generateContent; health = <base>/health.
    */
@@ -301,7 +301,7 @@ window.CFN_CONFIG = {
     MODEL: "cfn_model_v1",
     /* Transcribe via (v0.24): key | relay. Default "key". */
     TRANSCRIBE_SOURCE: "cfn_transcribe_source_v1",
-    /* Output via (v0.24): relay | key. Default "relay". Stored as cfn_translate_source_v1. */
+    /* Translation via (v0.24): relay | key. Default "relay". Stored as cfn_translate_source_v1. */
     TRANSLATE_SOURCE: "cfn_translate_source_v1",
     /* v0.23 single source; migrated to TRANSLATE_SOURCE only, then left in place. */
     GEMINI_SOURCE: "cfn_gemini_source_v1",
@@ -380,32 +380,33 @@ window.CFN_CONFIG = {
     keyCleared: "Key cleared.",
     rpmCap: "All chat models at RPM cap. Wait.",
     providerOff: "Turn that provider on and add KEYS in caption-for-nei_config.js",
-    translateFailedShort: "Output failed",
-    translateFailed: "Output failed.",
+    translateFailedShort: "Translation failed",
+    translateFailed: "Translation failed.",
     /* Faint placeholder in a block's translation line while its request runs */
     translating: "translating…",
-    /* Small grey note in a block when Input and Output are the same language
+    /* Small grey note in a block when Spoken language and Translation are the same
        (no translation request is sent) */
     sameLangNote: "same language, no translation",
     /* Translation line when no model could translate the window */
     translateNoModel: "(no model free — try later)",
-    translateNoKey: "(add an API key for Output)",
+    translateNoKey: "(add an API key for Translation)",
     /* {lang} = OUTPUT_LANGUAGES[].name, {text} = the window's lines (one per row) */
     translatePrompt:
       "Translate into {lang}. The lines are one short stretch of live speech; translate them together as one text. Return only the translation.\n\n{text}",
-    /* ABC = AI (same single request per window): {src} = Input language name,
-       {lang} = Output language name, {lines} = JSON array of the window's lines */
+    /* Romanization = AI (same single request per window): {src} = Spoken language name,
+       {lang} = Translation language name, {lines} = JSON array of the window's lines */
     aiRomanBothPrompt:
       "Live speech in {src}, one line per item of this JSON array:\n{lines}\n1) For each item, write it in everyday Latin letters the way people type it on a phone (not formal transliteration). 2) Translate all items together into {lang} as one text. Reply only with JSON: {\"roman\": [\"one string per item, same order\"], \"translation\": \"...\"}",
     aiRomanOnlyPrompt:
       "Live speech in {src}, one line per item of this JSON array:\n{lines}\nFor each item, write it in everyday Latin letters the way people type it on a phone (not formal transliteration). Reply only with JSON: {\"roman\": [\"one string per item, same order\"]}",
-    /* {src} fallback when Input is Auto */
+    /* {src} fallback when Spoken language is Auto */
     autoSourceName: "an Indian language (Assamese, Hindi, Bengali or Nepali)",
     listening: "Listening",
     addKeyFirst: "Add an API key first.",
-    /* Output via and MOAB relay (v0.24). These strings are shown only in Settings, never on the caption screen. */
+    /* Translation via and MOAB relay (v0.24). These strings are shown only in Settings → Connection, never on the caption screen. */
     sourceRelay: "MOAB relay",
     sourceKey: "My API key",
+    deviceMicrophone: "Microphone",
     relayChecking: "Checking MOAB relay…",
     relayOk: "MOAB relay is ready.",
     relayFallback: "MOAB relay unavailable, using your API key",
@@ -413,7 +414,7 @@ window.CFN_CONFIG = {
     relayNoKey: "MOAB relay has no Gemini key",
     relayOff: "MOAB relay is off",
     relayOrigin: "MOAB relay: this page is not allowed",
-    relayAddKeyHint: "Add your own API key (Key button), or try again later.",
+    relayAddKeyHint: "Add your own API key in Connection, or try again later.",
     relayDown: "MOAB relay unavailable",
     relayUrlSaved: "Relay URL saved.",
     relayUrlReset: "Relay URL reset to the default.",

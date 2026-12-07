@@ -28,15 +28,16 @@
  *   sentence end, else after a pause or WINDOW_MAX_EXTRA_SEC, carrying an
  *   unfinished last sentence into the next window). closeWindow() skips empty
  *   windows and finishBlock() sends ONE chat request per window
- *   (translateWindow / Translation engine), unless Input and Output are the
- *   same language.
- *   renderAbc() fills each line's romanized sub-line (ABC Off / Local / AI).
+ *   (translateWindow / Translation engine), unless Spoken language and Translation
+ *   are the same language.
+ *   renderAbc() fills each line's romanized sub-line (Off / Local / AI).
  *   v0.20: Settings button toggles #settingsPanel (starts closed).
  *   v0.21: About modal (#aboutBtn / #aboutModal); Settings button is a square.
  *   v0.22: Settings button fills 95% of the top bar; scrollbars hidden.
- *   v0.24: Transcribe via (My API key default, or MOAB relay) and Output via
- *   (MOAB relay default, or My API key) are separate. A relay path falls back to
- *   a saved key for this session if the relay is down. Errors stay in Settings.
+ *   v0.24: Settings is grouped. Transcribe via (My API key default, or MOAB relay)
+ *   and Translation via (MOAB relay default, or My API key) are separate. A relay
+ *   path falls back to a saved key for this session if the relay is down. Errors
+ *   stay in Settings → Connection. The Key field is always visible there.
  *
  * Does not name the cloud vendor in the UI.
  */
@@ -210,6 +211,7 @@ const saveKeyBtn = document.getElementById("saveKeyBtn");
 const clearKeyBtn = document.getElementById("clearKeyBtn");
 const keyToggleBtn = document.getElementById("keyToggleBtn");
 const keyPanel = document.getElementById("keyPanel");
+const deviceSelect = document.getElementById("deviceSelect");
 const sourceSelect = document.getElementById("sourceSelect");
 const transcribeSelect = document.getElementById("transcribeSelect");
 const relayPanel = document.getElementById("relayPanel");
@@ -264,8 +266,7 @@ function setStatus(message, kind) {
     statusEl.textContent = message;
     statusEl.className = "status" + (kind ? " " + kind : "");
   }
-  if (kind === "bad") setSettingsNote(message, "bad");
-  else if (kind === "ok") setSettingsNote("");
+  if (kind === "bad" || kind === "ok") setSettingsNote(message, kind);
 }
 
 /**
@@ -443,7 +444,7 @@ function renderKeyPlaceholder() {
 }
 
 /* ---------------------------------------------------------------------------
- * Transcribe via / Output via (v0.24). Each is "key" or "relay".
+ * Transcribe via / Translation via (v0.24). Each is "key" or "relay".
  * transcribeSource / translateSource are the SAVED choices (a fallback never
  * writes them). sessionTranscribe / sessionSource are what this session uses.
  * No key is ever sent to, or logged by, the relay code.
@@ -473,7 +474,7 @@ function readSavedTranscribeSource() {
 }
 
 /**
- * Output via: default "relay". If cfn_translate_source_v1 is empty, a
+ * Translation via: default "relay". If cfn_translate_source_v1 is empty, a
  * leftover cfn_gemini_source_v1 (v0.23) is copied here once and then left.
  */
 function readSavedTranslateSource() {
@@ -1806,7 +1807,6 @@ function saveKey() {
   }
   localStorage.setItem(STORAGE_KEY_NAME, value);
   setStatus(TEXT.keySaved, "ok");
-  keyPanel.classList.remove("open");
 }
 
 /**
@@ -1912,7 +1912,7 @@ function onTranscribeChange() {
   }
 }
 
-/** Output via changed: remember it. Does not restart live captions. */
+/** Translation via changed: remember it. Does not restart live captions. */
 function onSourceChange() {
   const v = sourceSelect ? sourceSelect.value : "";
   translateSource = GEMINI_SOURCES.indexOf(v) !== -1 ? v : "relay";
@@ -1961,19 +1961,28 @@ async function onRelayCheck() {
 }
 
 /**
- * Open the Key row. Also opens Settings so the row is visible (v0.20).
+ * Open Settings and focus the Gemini API key field (always visible in Connection).
  * Only called when the user presses Start with no key, not on page load.
  */
 function openKeyPanel() {
-  keyPanel.classList.add("open");
   setSettingsOpen(true);
+  if (apiKeyInput && typeof apiKeyInput.focus === "function") {
+    try { apiKeyInput.focus(); } catch (err) {}
+  }
 }
 
 /**
- * Show or hide the Key row under the top bar.
+ * Fill the Input Device list. Only "Microphone" (the default getUserMedia
+ * device) for now; more entries can be added later without enumerating yet.
  */
-function toggleKeyPanel() {
-  keyPanel.classList.toggle("open");
+function fillDeviceSelect() {
+  if (!deviceSelect) return;
+  deviceSelect.innerHTML = "";
+  const opt = document.createElement("option");
+  opt.value = "microphone";
+  opt.textContent = TEXT.deviceMicrophone || "Microphone";
+  deviceSelect.appendChild(opt);
+  deviceSelect.value = "microphone";
 }
 
 /**
@@ -2891,8 +2900,13 @@ function exportTestApi() {
         return !!(settingsPanel && settingsPanel.classList.contains("open"));
       },
       keyPanelOpen: function () {
-        return !!(keyPanel && keyPanel.classList.contains("open"));
+        /* Key field is always in Settings → Connection; "open" means Settings is open. */
+        return !!(settingsPanel && settingsPanel.classList.contains("open"));
       },
+      keyFieldFocused: function () {
+        return !!(apiKeyInput && (document.activeElement === apiKeyInput || apiKeyInput._focused));
+      },
+      fillDeviceSelect: fillDeviceSelect,
     },
     reset: function () {
       if (lineList) lineList.innerHTML = "";
@@ -2904,6 +2918,7 @@ function exportTestApi() {
       if (interimTextEl) interimTextEl.textContent = "";
     },
   };
+  fillDeviceSelect();
 }
 
 if (globalThis.CFN_TEST) {
@@ -2926,7 +2941,7 @@ if (relaySaveBtn) relaySaveBtn.addEventListener("click", saveRelayUrl);
 if (relayResetBtn) relayResetBtn.addEventListener("click", resetRelayUrl);
 if (relayCheckBtn) relayCheckBtn.addEventListener("click", onRelayCheck);
 clearKeyBtn.addEventListener("click", clearKey);
-keyToggleBtn.addEventListener("click", toggleKeyPanel);
+if (keyToggleBtn) keyToggleBtn.addEventListener("click", openKeyPanel);
 if (settingsBtn) {
   settingsBtn.addEventListener("click", function (ev) {
     ev.stopPropagation();
@@ -2978,6 +2993,7 @@ if (logDownloadAllBtn) logDownloadAllBtn.addEventListener("click", downloadAllAn
 
 migrateLegacyStorage();
 fillLanguageSelects();
+fillDeviceSelect();
 if (abcSelect) abcSelect.value = abcMode;
 if (translateSelect) translateSelect.value = translateTarget;
 loadSavedKey();

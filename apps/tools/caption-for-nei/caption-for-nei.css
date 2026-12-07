@@ -8,7 +8,7 @@
  * v0.22: 4px top-bar padding; Settings button is 95% of the full bar,
  * 15px in from the right edge; scrollbars hidden, scrolling kept.
  * v0.23: Gemini source select and MOAB relay URL row in Settings.
- * v0.24: Transcribe via and Output via in Settings; error text only in #settingsNote, not on the caption screen.
+ * v0.24: Settings grouped (Input, Transcribe, Romanization, Translation, Connection, Tools).
  */
 /* Compact caption tool: top bar in normal page flow (scrolls away with the page);
    the whole page scrolls, newest caption lines at the top, scrollbar hidden */
@@ -77,7 +77,7 @@ body::-webkit-scrollbar { display: none; }
   font-size: 0.75rem;
   color: var(--muted);
 }
-select, button, input[type="password"] {
+select, button, input[type="password"], input[type="text"] {
   background: var(--card);
   color: var(--text);
   border: 1px solid var(--line);
@@ -88,12 +88,14 @@ select, button, input[type="password"] {
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 button.danger { background: #8b2d3b; border-color: #8b2d3b; color: #fff; }
 #keyPanel {
-  display: none;
+  display: flex;
+  flex-wrap: wrap;
   width: 100%;
   gap: 8px;
   align-items: center;
 }
-#keyPanel.open { display: flex; flex-wrap: wrap; }
+#keyField { flex: 1; min-width: 200px; }
+#keyField input { flex: 1; min-width: 160px; }
 /* v0.23: MOAB relay URL row; shown only while the source is MOAB relay */
 #relayPanel {
   display: none;
@@ -293,12 +295,30 @@ main { padding: 12px 12px 16px; max-width: 900px; margin: 0 auto; }
 #settingsPanel {
   display: none;
   width: 100%;
-  gap: 8px;
-  align-items: center;
-  padding-top: 8px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  padding-top: 10px;
   border-top: 1px solid var(--line);
 }
-#settingsPanel.open { display: flex; flex-wrap: wrap; }
+#settingsPanel.open { display: flex; }
+.settings-group { width: 100%; }
+.settings-h {
+  margin: 0 0 6px;
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.settings-group-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+#relayUrlField { flex: 1; min-width: 200px; }
+#relayUrlField input { flex: 1; min-width: 160px; }
 
 
 /* C-R4: wider Start/Stop button so it is easy to tap. Same height as before;
@@ -311,11 +331,13 @@ main { padding: 12px 12px 16px; max-width: 900px; margin: 0 auto; }
    Right inset stays 15px so the button does not overflow the bar. */
 @media (max-width: 640px) {
   .topbar { gap: 6px; padding: 4px 15px 4px 8px; }
-  .topbar-main,
-  #settingsPanel { gap: 6px; }
+  .topbar-main { gap: 6px; }
+  #settingsPanel { gap: 10px; }
+  .settings-group-body { gap: 6px; }
   .topbar select,
   .topbar button,
-  .topbar input[type="password"] { padding: 6px 8px; font-size: 0.85rem; }
+  .topbar input[type="password"],
+  .topbar input[type="text"] { padding: 6px 8px; font-size: 0.85rem; }
   .brand { font-size: 0.85rem; }
   #gainSlider { width: 70px; }
   .settings-slot {
