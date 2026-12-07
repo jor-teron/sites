@@ -21,7 +21,7 @@ English Letters,         english-letters/,           , , Language, English alpha
 English Basic,           english-basic/,             , , Language, English basics: alphabet - words - spelling - phrases - sentences and questions
 Dictionary,              dictionary/,                , , Language, Offline English dictionary: meanings - examples - synonyms - hear it and word of the day
 NE-India Dictionary,     ../tools/nei-dict/,         , , Language, Dictionary for Northeast India languages: Karbi - Mizo - Khasi - Dimasa and more
-Caption for NEI,         ../tools/caption-for-nei/,  , , Language, Live speech captions for English - Assamese - Hindi - Bengali and Nepali
+NEI Caption,             ../tools/nei-caption/,      , , Language, Live speech captions for English - Assamese - Hindi - Bengali and Nepali
 Typing Tutor,            typing-tutor/,              , , Language, Learn touch typing on a computer keyboard with graded lessons
 Morse Code,              morse-code/,                , , Language, Morse code chart and translator with sound and lamp - tap key and listen lessons
 Maths and Logic,         maths-logic/,               , , Language and Maths, Maths practice: times tables - fractions - money - shapes - patterns and puzzles

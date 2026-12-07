@@ -24,5 +24,7 @@ Every app folder has an `index.html` that only forwards to the real page (e.g. `
 - `tv/`: excluded by Jor (left as is).
 - Not ours: Learn (Hub Games Bot, NIX-L1), `apps/system/` and root `index.html` (Hub Main Bot).
 
+- 7 Dec 2026: `live-subtitle-assam/` was removed and `caption-for-nei/` was renamed to `nei-caption/` (NEI Caption v0.25). No redirect was left at the old paths.
+
 ## Legacy code notes
 - Old pages had a visible `<meta http-equiv="refresh">` in `<head>` and `<body><p><a href="<page>">Open <App></a></p></body>`. File Drop's had a fixed dark body colour. Each converted page keeps a one-line comment at the top describing the old form.

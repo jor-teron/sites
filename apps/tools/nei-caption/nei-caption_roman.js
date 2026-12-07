@@ -1,13 +1,13 @@
 /**
- * Caption for NEI — caption-for-nei_roman.js
+ * NEI Caption — nei-caption_roman.js
  * Version: 0.16
  * First release: 28 Sep 2026
  * Last edit: 28 Sep 2026
  * Credit: personal project (Karbi Anglong / Assam)
  *
  * Local ABC romanizer (rule-based, no network). Loaded after the data files
- * caption-for-nei_roman_deva.js / caption-for-nei_roman_beng.js and before
- * caption-for-nei_logic.js.
+ * nei-caption_roman_deva.js / nei-caption_roman_beng.js and before
+ * nei-caption_logic.js.
  *
  *   window.CFN_ROMAN.romanize(text, lang)  → everyday Latin spelling
  *   window.CFN_ROMAN.addWords(lang, csv)   → load a roman_xx.csv word list

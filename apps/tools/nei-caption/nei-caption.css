@@ -1,14 +1,15 @@
 /*
- * Caption for NEI — caption-for-nei.css
- * Version: 0.24 | First release: 27 Sep 2026 | Last edit: 7 Dec 2026
+ * NEI Caption — nei-caption.css
+ * Version: 0.25 | First release: 27 Sep 2026 | Last edit: 7 Dec 2026
  * Credit: personal project (Karbi Anglong / Assam)
- * Styles for caption-for-nei.html (moved from the inline <style> block).
+ * Styles for nei-caption.html (moved from the inline <style> block).
  * v0.20: tidy top bar + Settings panel.
  * v0.21: square Settings button (95% of the top row); About modal.
  * v0.22: 4px top-bar padding; Settings button is 95% of the full bar,
  * 15px in from the right edge; scrollbars hidden, scrolling kept.
  * v0.23: Gemini source select and MOAB relay URL row in Settings.
  * v0.24: Settings grouped (Input, Transcribe, Romanization, Translation, Connection, Tools).
+ * v0.25: renamed to NEI Caption.
  */
 /* Compact caption tool: top bar in normal page flow (scrolls away with the page);
    the whole page scrolls, newest caption lines at the top, scrollbar hidden */

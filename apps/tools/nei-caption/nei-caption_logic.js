@@ -1,15 +1,15 @@
 /**
- * Caption for NEI (Caption for North East India) — caption-for-nei_logic.js
- * Version: 0.24
+ * NEI Caption — nei-caption_logic.js
+ * Version: 0.25
  * First release: 27 Sep 2026
  * Last edit: 7 Dec 2026
  * Credit: personal project (Karbi Anglong / Assam)
  *
  * Flow:
- *   caption-for-nei.html loads caption-for-nei_config.js, the romanizer
- *   (caption-for-nei_roman_deva.js, _roman_beng.js, _roman.js = CFN_ROMAN),
+ *   nei-caption.html loads nei-caption_config.js, the romanizer
+ *   (nei-caption_roman_deva.js, _roman_beng.js, _roman.js = CFN_ROMAN),
  *   then this file.
- *   migrateLegacyStorage() copies old lsa_* keys to cfn_* once (boot block).
+ *   migrateLegacyStorage() copies old cfn_* / lsa_* keys to nc_* once, then removes the old keys.
  *   fillLanguageSelects() builds Input / Output dropdowns from CONFIG.
  *   startSession() opens the mic + audio graph (resumeAudioContexts: tap hint
  *   when the browser keeps audio suspended), then openSocket(): audio is sent
@@ -38,11 +38,12 @@
  *   and Translation via (MOAB relay default, or My API key) are separate. A relay
  *   path falls back to a saved key for this session if the relay is down. Errors
  *   stay in Settings → Connection. The Key field is always visible there.
+ *   v0.25: renamed to NEI Caption; localStorage keys use the nc_ prefix.
  *
  * Does not name the cloud vendor in the UI.
  */
 
-/* All tunables, endpoints, languages, storage keys and text: caption-for-nei_config.js */
+/* All tunables, endpoints, languages, storage keys and text: nei-caption_config.js */
 const CONFIG = Object.assign({}, window.CFN_CONFIG || {});
 if (!CONFIG.MODELS) CONFIG.MODELS = [];
 const TEXT = CONFIG.TEXT || {};
@@ -51,6 +52,9 @@ const STORAGE = CONFIG.STORAGE || {};
 
 /* localStorage key name for the API key */
 const STORAGE_KEY_NAME = STORAGE.API_KEY;
+
+/* Copy cfn_* / leftover lsa_* onto nc_* before any setting is read. */
+migrateLegacyStorage();
 
 /* Live WebSocket endpoint (transcribe + optional translate) */
 const WS_BASE = CONFIG.WS_BASE;
@@ -71,18 +75,24 @@ function fmtText(template, values) {
 }
 
 /**
- * One-time copy of old "Live Subtitle for Assam" (v0.11) localStorage keys
- * to the new cfn_* keys. Map: CONFIG.LEGACY_STORAGE_KEYS (exact keys) and
- * CONFIG.LEGACY_STORAGE_PREFIXES (hour logs). Copies only when the new key is
- * empty; old keys are never deleted. Runs in the boot block before loadSavedKey().
+ * One-time copy of old localStorage keys onto the nc_ prefix (v0.25).
+ * Map: CONFIG.LEGACY_STORAGE_KEYS (exact keys) and CONFIG.LEGACY_STORAGE_PREFIXES
+ * (including the cfn_ → nc_ prefix, and leftover lsa_* keys). Copies only when
+ * the new key is empty, then removes the old key. Runs as soon as STORAGE is
+ * ready, before any setting is read, and again in the boot block (idempotent).
  */
 function migrateLegacyStorage() {
+  function take(oldKey, newKey) {
+    if (!oldKey || !newKey || oldKey === newKey) return;
+    const oldVal = localStorage.getItem(oldKey);
+    if (oldVal === null) return;
+    if (!localStorage.getItem(newKey)) localStorage.setItem(newKey, oldVal);
+    if (localStorage.getItem(newKey) !== null) localStorage.removeItem(oldKey);
+  }
   try {
     const exact = CONFIG.LEGACY_STORAGE_KEYS || {};
     Object.keys(exact).forEach(function (oldKey) {
-      const newKey = exact[oldKey];
-      const oldVal = localStorage.getItem(oldKey);
-      if (oldVal !== null && !localStorage.getItem(newKey)) localStorage.setItem(newKey, oldVal);
+      take(oldKey, exact[oldKey]);
     });
     const prefixes = CONFIG.LEGACY_STORAGE_PREFIXES || {};
     const allKeys = [];
@@ -91,8 +101,7 @@ function migrateLegacyStorage() {
       const newPrefix = prefixes[oldPrefix];
       allKeys.forEach(function (k) {
         if (!k || k.indexOf(oldPrefix) !== 0) return;
-        const newKey = newPrefix + k.slice(oldPrefix.length);
-        if (!localStorage.getItem(newKey)) localStorage.setItem(newKey, localStorage.getItem(k));
+        take(k, newPrefix + k.slice(oldPrefix.length));
       });
     });
   } catch (err) {
@@ -110,20 +119,20 @@ let pendingSince = 0;
 /* Bias phrases loaded from VOCAB_FILES */
 let CUSTOM_VOCAB = [];
 
-/* Pinned chat model id or "auto". Saved in STORAGE.MODEL (cfn_model_v1). */
+/* Pinned chat model id or "auto". Saved in STORAGE.MODEL (nc_model_v1). */
 let pinnedModel = loadPinnedModel();
 
 const RPD_STORE = STORAGE.RPD;
-/* Hour logs: cfn_hour_YYYY-MM-DD_HH (IST) */
+/* Hour logs: nc_hour_YYYY-MM-DD_HH (IST) */
 const HOUR_PREFIX = STORAGE.HOUR_PREFIX;
 let lastTeeSlot = "";
 
 /* Input language: auto or BCP-47 (CONFIG.INPUT_LANGUAGES).
-   Saved in STORAGE.INPUT (cfn_input_v1); default is CONFIG.DEFAULT_INPUT. */
+   Saved in STORAGE.INPUT (nc_input_v1); default is CONFIG.DEFAULT_INPUT. */
 let selectedLang = loadInputLang();
 
 /* Output target: off | en | hi | as | bn | ne (CONFIG.OUTPUT_LANGUAGES).
-   Saved in STORAGE.OUTPUT (cfn_output_v1); default is CONFIG.DEFAULT_OUTPUT. */
+   Saved in STORAGE.OUTPUT (nc_output_v1); default is CONFIG.DEFAULT_OUTPUT. */
 let translateTarget = loadOutputTarget();
 
 /* ABC (romanized sub-line): off | local | ai. Saved in STORAGE.ABC_MODE */
@@ -323,7 +332,7 @@ function loadAbcMode() {
 
 /**
  * Saved Output target, else CONFIG.DEFAULT_OUTPUT, else "off".
- * New key cfn_output_v1 (v0.18): no previous key, so no version bump.
+ * New key nc_output_v1 (v0.18): no previous key, so no version bump.
  */
 function loadOutputTarget() {
   let saved = null;
@@ -474,8 +483,8 @@ function readSavedTranscribeSource() {
 }
 
 /**
- * Translation via: default "relay". If cfn_translate_source_v1 is empty, a
- * leftover cfn_gemini_source_v1 (v0.23) is copied here once and then left.
+ * Translation via: default "relay". If STORAGE.TRANSLATE_SOURCE is empty, a
+ * leftover STORAGE.GEMINI_SOURCE value (v0.23) is copied here once and then left.
  */
 function readSavedTranslateSource() {
   const def = CONFIG.DEFAULT_TRANSLATE_SOURCE || CONFIG.DEFAULT_GEMINI_SOURCE || "relay";
@@ -655,7 +664,7 @@ function hasIndicScript(text) {
 }
 
 /**
- * Local romanizer (caption-for-nei_roman.js). lang = the block's Input code.
+ * Local romanizer (nei-caption_roman.js). lang = the block's Input code.
  */
 function romanizeLocal(text, lang) {
   if (!window.CFN_ROMAN) return "";
@@ -2907,6 +2916,7 @@ function exportTestApi() {
         return !!(apiKeyInput && (document.activeElement === apiKeyInput || apiKeyInput._focused));
       },
       fillDeviceSelect: fillDeviceSelect,
+      migrateLegacyStorage: migrateLegacyStorage,
     },
     reset: function () {
       if (lineList) lineList.innerHTML = "";
