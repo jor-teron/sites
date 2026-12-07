@@ -6,9 +6,9 @@ Formerly **Live Subtitle for Assam** (`tools/live-subtitle-assam/`, v0.11). The 
 
 | | |
 |---|---|
-| Version | **0.22** (API Edition) |
+| Version | **0.23** (API Edition) |
 | First release | 27 Sep 2026 |
-| Last edit | 5 Dec 2026 |
+| Last edit | 7 Dec 2026 |
 | Credit | Personal project (Karbi Anglong / Assam) |
 
 **Input engine:** `gemini-3.5-transcribe-live`  
@@ -21,7 +21,7 @@ Formerly **Live Subtitle for Assam** (`tools/live-subtitle-assam/`, v0.11). The 
 
 Open `caption-for-nei.html` (or the folder / `index.html`, which redirects) in Chrome over **https** or **localhost**. GitHub Pages works.
 
-**Page (v0.22):** `caption-for-nei.html` is the only page. The top row shows Start/Stop, the status LED, the gain meter, the Gain slider, and a square Settings button (⚙, 95% of the full top-bar height, 15px in from the right edge). Input, ABC, Output, Model, Copy, Clear, Log, Key, the requests-left note and About are in the Settings panel, which starts closed. About opens a modal on this page (`about.html` is removed). Scrollbars are hidden; the page still scrolls. `index.html` still redirects to it. The old `caption-for-nei_full.html` and `caption-for-nei_lite.html` URLs are removed.
+**Page (v0.22, unchanged in v0.23 except for the Gemini row below):** `caption-for-nei.html` is the only page. The top row shows Start/Stop, the status LED, the gain meter, the Gain slider, and a square Settings button (⚙, 95% of the full top-bar height, 15px in from the right edge). Input, ABC, Output, Model, Gemini, Copy, Clear, Log, Key, the requests-left note and About are in the Settings panel, which starts closed. About opens a modal on this page (`about.html` is removed). Scrollbars are hidden; the page still scrolls. `index.html` still redirects to it. The old `caption-for-nei_full.html` and `caption-for-nei_lite.html` URLs are removed.
 
 **Mic (v0.17):** `MIC_GAIN` (2.0, clamped 0.5–4) boosts the mic with a GainNode before audio goes to Google and to the level bar; the Gain slider changes it live and saves it. `MIC_NOISE_SUPPRESSION` false, `MIC_AUTO_GAIN` true, `MIC_ECHO_CANCEL` true.
 
@@ -31,14 +31,13 @@ Open `caption-for-nei.html` (or the folder / `index.html`, which redirects) in C
 python3 -m http.server 8080
 ```
 
-1. Key: https://aistudio.google.com/apikey  
-2. Key → Save  
-3. Input language (Auto, English, Assamese, Hindi, Bengali, Nepali) → Start  
-4. Allow microphone  
-5. Output (English, Hindi, Assamese, Bengali, Nepali) only when you need translation (uses Flash-Lite quota)
-6. ABC: Off / Local / AI (default Local)
+1. Gemini source: **MOAB relay** (default, no key needed; see below) or **My API key**. For My API key: get one at https://aistudio.google.com/apikey, then Key → Save  
+2. Input language (Auto, English, Assamese, Hindi, Bengali, Nepali) → Start  
+3. Allow microphone  
+4. Output (English, Hindi, Assamese, Bengali, Nepali) only when you need translation (uses Flash-Lite quota)
+5. ABC: Off / Local / AI (default Local)
 
-Every user setting is remembered in this browser: Input (`cfn_input_v1`), ABC (`cfn_abc_mode_v1`), Output (`cfn_output_v1`), Model (`cfn_model_v1`), Gain (`cfn_mic_gain_v1`), and the API key (`cfn_gemini_api_key_v01`). A saved Input or Model that is no longer a valid option (for example a model now turned Off) falls back to the default. The Settings, Log and Key panels start closed and are not remembered. Pressing Start with no key opens Settings so you can paste one; a page load does not. Do not commit a real key.
+Every user setting is remembered in this browser: Input (`cfn_input_v1`), ABC (`cfn_abc_mode_v1`), Output (`cfn_output_v1`), Model (`cfn_model_v1`), Gain (`cfn_mic_gain_v1`), the Gemini source (`cfn_gemini_source_v1`: `relay` or `key`, default `relay`), the relay URL (`cfn_relay_url_v1`, empty = default) and the API key (`cfn_gemini_api_key_v01`). A saved Input or Model that is no longer a valid option (for example a model now turned Off) falls back to the default. The Settings, Log and Key panels start closed and are not remembered. With My API key, pressing Start with no key opens Settings so you can paste one; a page load never opens the Key panel. Do not commit a real key.
 
 ## Files
 
@@ -70,6 +69,7 @@ Edit `caption-for-nei_config.js` only when you can. `caption-for-nei_logic.js` c
 - `SPLIT_SECONDS` — commit a stale partial (interim) transcript after this long (5, tied to WINDOW_SEC); a later final does not rewrite the card  
 - `MODELS[].rpm` / `rpd` — per-minute and per-UTC-day caps  
 - `PINNED_MODEL` — `"auto"` or a model id  
+- `DEFAULT_GEMINI_SOURCE` (`"relay"`), `DEFAULT_RELAY_URL`, `RELAY_HEALTH_TIMEOUT_MS` (4000), `RELAY_RECONNECT_FALLBACK_TRIES` (3) — Gemini source defaults and limits (v0.23)  
 - `VOCAB_FILES` — extra csv lists  
 - `ABC_MODE` — default ABC mode (`"off"`, `"local"`, `"ai"`); the top-bar choice is saved in `cfn_abc_mode_v1`
 - `DEFAULT_OUTPUT` — Output / Translation engine default (`"off"`); the top-bar choice is saved in `cfn_output_v1`  
@@ -88,6 +88,23 @@ Edit `caption-for-nei_config.js` only when you can. `caption-for-nei_logic.js` c
 - `CONTEXT_COMPRESSION` / `CONTEXT_COMPRESSION_CONFIG` — sliding-window compression (off)  
 - `LOG_SESSION_EVENTS` / `LOG_EVENT_PREFIX` — reconnect events in the hour log (`# …` lines)  
 - `TEXT` — status and button text  
+
+## Gemini source (v0.23)
+
+Settings → **Gemini** picks where Gemini calls go. The choice is remembered (`cfn_gemini_source_v1`) and a fallback never changes it.
+
+| Source | Live captions | Translate / ABC AI | Needs a key here |
+|---|---|---|---|
+| **MOAB relay** (default) | `wss://<relay>/ws` | `POST <relay>/v1beta/models/<model>:generateContent` | No (the key stays on the MOAB server) |
+| **My API key** | Google Live socket with `?key=` | Google `generateContent?key=` | Yes (Key button, or the shared key file) |
+
+- **Relay URL:** shown while MOAB relay is selected. Default `https://debian.tail94ffdb.ts.net/server/relay/gemini` (`DEFAULT_RELAY_URL`). Base URL only, no key, no query. **Save** stores it (`cfn_relay_url_v1`), **Default** clears it, **Check** sends one `GET <relay>/health` and shows the result in the row. The Live URL swaps `https`→`wss` (`http`→`ws`) and adds `/ws`.
+- **Start with MOAB relay:** one `GET <relay>/health` (4 s timeout, `RELAY_HEALTH_TIMEOUT_MS`; no polling). `{ok:true, key_configured:true}` → the session runs on the relay.
+- **Automatic fallback (this session only):** if health fails (laptop offline, network error, 502/504), `key_configured` is false, the module is off (503), or the origin is refused (403), **and a key is saved**, the session starts on Google with the key and the top bar says *MOAB relay unavailable, using your API key*. The saved choice stays MOAB relay, so the next Start tries the relay again. The same happens if the relay Live socket will not open: on the first connect after one failure; on a reconnect after `RELAY_RECONNECT_FALLBACK_TRIES` (3) failures in a row. A drop after the session was ready uses the normal reconnect logic below.
+- **No key saved:** the top bar shows a short error (*MOAB relay unavailable (laptop offline?)*, *MOAB relay has no Gemini key*, *MOAB relay is off*, *MOAB relay: this page is not allowed*) and the Start button opens Settings with the Key row. A page load (`AUTO_START`) never opens a panel; with MOAB relay it starts by itself when the relay is healthy (no key needed), and with My API key only when a key is saved.
+- **Translate:** goes to the same source as the session. A 502 / 503 / 504 from the relay stops after one try and shows *Translate failed* in the block note.
+- **Relay limits to know:** access is by browser Origin only (`https://jor-teron.github.io`, `localhost`, `127.0.0.1` and the Tailscale host; a page on another port such as `localhost:8080` is refused by the relay until it is added there). The relay's Live socket drops after 300 s of silence; the app sends audio all the time while Start is on.
+- Changing the Gemini select while running stops the session; press Start again. Nothing logs a key or token.
 
 ## Languages
 
@@ -171,13 +188,14 @@ TR: My name is Jor. How are you?
 
 ## Notes
 
-- Audio goes to Google while Start is on.  
+- Audio goes to Google while Start is on, straight from this browser (My API key) or through the MOAB relay on the laptop (MOAB relay).  
 - A live connection lasts ~10 minutes; the app renews it automatically.  
 - Weak Celeron is fine (cloud does the work).  
 - `file://` often blocks the mic — use a local server.
 
 ## Changelog
 
+- **v0.23 (7 Dec 2026):** Gemini source. Settings gets a **Gemini** select: **MOAB relay** (default, no key in this browser) or **My API key** (as before), plus a relay URL row (Save / Default / Check). Relay Start does one health check; if the relay is down, has no key, is off, or its socket will not open, and a key is saved, the session runs on the key and the saved choice is kept (short top-bar note). No key = short relay error and the Key row on the Start button. Relay URLs never carry a key. Auto start no longer needs a key with MOAB relay. New storage keys `cfn_gemini_source_v1`, `cfn_relay_url_v1`. Tests added to `caption-for-nei_commit_test.js`.
 - **v0.22 (5 Dec 2026):** top-bar vertical padding is 4px, so the Settings button can be 95% of the full bar height (on a wrapped phone row, 95% of its own line). The button sits 15px in from the right edge. Scrollbars are hidden everywhere; scrolling still works.
 - **v0.21 (5 Dec 2026):** larger Settings button (a square, 95% of the top-row height, with the ⚙ filling most of it). About moves into a modal on the page, opened from Settings; `about.html` is removed. The modal starts closed and is not remembered.
 - **v0.20 (5 Dec 2026):** tidy top bar. Start/Stop, the status LED, the gain meter and the Gain slider stay visible; other controls move into a Settings panel (starts closed). The parked translation feature (C-R2) still needs its own future version number.
