@@ -375,9 +375,13 @@ function clampGain(v) {
   return Math.min(hi, Math.max(lo, isFinite(n) && n > 0 ? n : 1));
 }
 
-/** Always CONFIG.MIC_GAIN (2.0). A leftover cfn_mic_gain_v1 is ignored (v0.23). */
+/** Saved slider gain, else CONFIG.MIC_GAIN. */
 function loadMicGain() {
-  return clampGain(CONFIG.MIC_GAIN !== undefined ? CONFIG.MIC_GAIN : 2);
+  let saved = null;
+  try {
+    saved = STORAGE.MIC_GAIN ? localStorage.getItem(STORAGE.MIC_GAIN) : null;
+  } catch (err) {}
+  return clampGain(saved !== null && saved !== "" ? saved : (CONFIG.MIC_GAIN !== undefined ? CONFIG.MIC_GAIN : 2));
 }
 
 /** Set the mic gain live on both graphs (and optionally remember it). */
@@ -2739,6 +2743,14 @@ function exportTestApi() {
         if (blk && blk.text) out.push(blk.text);
       }
       return out;
+    },
+    /* v0.23 Gain slider (tests only) */
+    gain: {
+      load: loadMicGain,
+      set: setMicGain,
+      value: function () {
+        return micGain;
+      },
     },
     /* v0.23 Gemini source hooks (tests only) */
     source: {

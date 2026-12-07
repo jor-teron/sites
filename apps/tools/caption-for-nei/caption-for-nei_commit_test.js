@@ -321,6 +321,40 @@ check("defaults: WINDOW_SEC and SPLIT_SECONDS are 5, Output off, ABC local", fun
   assert.strictEqual(cfg.PINNED_MODEL, "auto");
 });
 
+check("v0.23 Gain: default 2.0, saved cfn_mic_gain_v1 is loaded, set saves live", function () {
+  const cfg = sandbox.window.CFN_CONFIG;
+  const g = api.gain;
+  delete store[cfg.STORAGE.MIC_GAIN];
+  assert.strictEqual(g.load(), 2);
+  store[cfg.STORAGE.MIC_GAIN] = "3.5";
+  assert.strictEqual(g.load(), 3.5);
+  store[cfg.STORAGE.MIC_GAIN] = "9";
+  assert.strictEqual(g.load(), 4, "clamped to MIC_GAIN_MAX");
+  g.set(1.5, true);
+  assert.strictEqual(g.value(), 1.5);
+  assert.strictEqual(store[cfg.STORAGE.MIC_GAIN], "1.5");
+  assert.strictEqual(byId.gainValue.textContent, "1.5×");
+  g.set(2, true);
+  delete store[cfg.STORAGE.MIC_GAIN];
+});
+
+check("v0.23 Gain: default 2.0, saved cfn_mic_gain_v1 is loaded, set saves live", function () {
+  const cfg = sandbox.window.CFN_CONFIG;
+  const g = api.gain;
+  delete store[cfg.STORAGE.MIC_GAIN];
+  assert.strictEqual(g.load(), 2);
+  store[cfg.STORAGE.MIC_GAIN] = "3.5";
+  assert.strictEqual(g.load(), 3.5);
+  store[cfg.STORAGE.MIC_GAIN] = "9";
+  assert.strictEqual(g.load(), 4, "clamped to MIC_GAIN_MAX");
+  g.set(1.5, true);
+  assert.strictEqual(g.value(), 1.5);
+  assert.strictEqual(store[cfg.STORAGE.MIC_GAIN], "1.5");
+  assert.strictEqual(byId.gainValue.textContent, "1.5\u00d7");
+  g.set(2, true);
+  delete store[cfg.STORAGE.MIC_GAIN];
+});
+
 /* ---- v0.23: Gemini source (MOAB relay default, My API key, auto fallback) ---- */
 const src = api.source;
 const cfg23 = sandbox.window.CFN_CONFIG;
