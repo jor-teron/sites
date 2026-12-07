@@ -43,8 +43,8 @@ key from the Hub (Agent for the AI and search keys, OCR and Vision for `gvision`
   <https://aistudio.google.com/rate-limit>, and prices and free models are at <https://ai.google.dev/gemini-api/docs/pricing>.
   Daily limits reset at midnight Pacific time. On the free tier Google may use your prompts to improve its products.
 - **Test button:** lists the models your key can use (free, no tokens used).
-- **Shared key (H28.2):** one Gemini key from AI Studio works for **Agent**, **Caption for Nei** and **Transcribe**.
-  Agent reads it from this row. Caption for Nei and Transcribe still keep their own key field for now, so paste
+- **Shared key (H28.2):** one Gemini key from AI Studio works for **Agent**, **NEI Caption** and **Transcribe**.
+  Agent reads it from this row. NEI Caption and Transcribe still keep their own key field for now, so paste
   the same key there too.
 
 ### AI services: Add provider (H134c/H134e)

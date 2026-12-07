@@ -24,7 +24,7 @@
  * "hub_apps.js failed to load or has an error".
  * Home screen: quick-access tiles from hub_tiles.js (window.HUB_TILES; types qr / app).
  * App links + last-app memory: an app opened in the hub frame puts a short id in the hash
- *   (hub.html#snake, #tv, #webcam, #caption-for-nei; id = folder name or file name without
+ *   (hub.html#snake, #tv, #webcam, #nei-caption; id = folder name or file name without
  *   extension, see appIdFor) and in localStorage ('sites-hub.lastApp'). On load the hash wins,
  *   else the saved app opens; an unknown hash shows an in-Hub App not found card (H149). Back / Forward switch apps (Back to
  *   an empty hash = home, clears both). NEW_TAB apps are never remembered.
@@ -255,7 +255,7 @@
   /**
    * Short readable id for an ENTRY_URL: folder name (games/snake/ → snake) or file name
    * without extension (about/contact.txt → contact). If that id is taken by another entry,
-   * the whole path is used (tools/caption-for-nei/ → tools-caption-for-nei).
+   * the whole path is used (tools/nei-caption/ → tools-nei-caption).
    */
   function appIdFor(entryUrl, reg) {
     if (entryToId.has(entryUrl)) return entryToId.get(entryUrl);

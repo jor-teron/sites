@@ -189,7 +189,7 @@ Weather,               weather-chart/,   , , Weather, Today's hourly temperature
 Weather Hourly,        weather-hourly/,  , , Weather, Hourly weather forecast for Diphu Assam
 Weather Forecast,      weather-forecast/, , , Weather, Live conditions and 7-day outlook plus hourly chart for any place - Open-Meteo
 NE-India Dictionary,   nei-dict/,        , , Language, Northeast India dictionary: look up words in local languages
-Caption for NEI,       caption-for-nei/, , , Language, Live captions for English - Assamese - Hindi - Bengali and Nepali
+NEI Caption,           nei-caption/,     , , Language, Live captions for English - Assamese - Hindi - Bengali and Nepali
 Learning HTML (Basic), learning-html/,   , , Learn, Try HTML: type code and see the result live as you type
 Speed Test,            speedtest/,       , , Network, Test your internet speed: ping and download from this site
 Relay,                 relay/,           relay/relay_icon.svg, , Network, Set up and test the Hub relay for Web MCP - SSH - VNC and fetch
@@ -278,7 +278,7 @@ English Letters,         english-letters/,           , , Language, English alpha
 English Basic,           english-basic/,             , , Language, English basics: alphabet - words - spelling - phrases - sentences and questions
 Dictionary,              dictionary/,                , , Language, Offline English dictionary: meanings - examples - synonyms - hear it and word of the day
 NE-India Dictionary,     ../tools/nei-dict/,         , , Language, Dictionary for Northeast India languages: Karbi - Mizo - Khasi - Dimasa and more
-Caption for NEI,         ../tools/caption-for-nei/,  , , Language, Live speech captions for English - Assamese - Hindi - Bengali and Nepali
+NEI Caption,             ../tools/nei-caption/,      , , Language, Live speech captions for English - Assamese - Hindi - Bengali and Nepali
 Typing Tutor,            typing-tutor/,              , , Language, Learn touch typing on a computer keyboard with graded lessons
 Morse Code,              morse-code/,                , , Language, Morse code chart and translator with sound and lamp - tap key and listen lessons
 Maths and Logic,         maths-logic/,               , , Language and Maths, Maths practice: times tables - fractions - money - shapes - patterns and puzzles
