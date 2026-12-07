@@ -1,8 +1,8 @@
 /**
  * NEI Caption — nei-caption_logic.js
- * Version: 0.26
+ * Version: 0.27
  * First release: 27 Sep 2026
- * Last edit: 7 Dec 2026
+ * Last edit: 8 Dec 2026
  * Credit: personal project (Karbi Anglong / Assam)
  *
  * Flow:
@@ -41,6 +41,11 @@
  *   v0.25: renamed to NEI Caption; localStorage keys use the nc_ prefix.
  *   v0.26: Model dropdown is in Settings → Translation (chat model for
  *   Translation and Romanization AI). Live captions still use TRANSCRIBE_MODEL.
+ *   v0.27: Model dropdown and RPD note show only when the saved Translation via
+ *   is My API key; hidden for the MOAB relay, keeping the saved nc_model_v1.
+ *   v0.27: Translation via default is My API key (both via-settings default to key).
+ *   Saved key with no key, or a failed key call, falls back to the MOAB relay for
+ *   the session; saved relay still falls back to a saved key. One fallback per session.
  *
  * Does not name the cloud vendor in the UI.
  */
@@ -253,6 +258,7 @@ const captionBox = document.getElementById("captionBox");
 const micFill = document.getElementById("micFill");
 const rpdNote = document.getElementById("rpdNote");
 const modelSelect = document.getElementById("modelSelect");
+const modelField = document.getElementById("modelField");
 const logBtn = document.getElementById("logBtn");
 const logPanel = document.getElementById("logPanel");
 const logList = document.getElementById("logList");
@@ -485,11 +491,11 @@ function readSavedTranscribeSource() {
 }
 
 /**
- * Translation via: default "relay". If STORAGE.TRANSLATE_SOURCE is empty, a
+ * Translation via: default "key" (v0.27; was "relay"). If STORAGE.TRANSLATE_SOURCE is empty, a
  * leftover STORAGE.GEMINI_SOURCE value (v0.23) is copied here once and then left.
  */
 function readSavedTranslateSource() {
-  const def = CONFIG.DEFAULT_TRANSLATE_SOURCE || CONFIG.DEFAULT_GEMINI_SOURCE || "relay";
+  const def = CONFIG.DEFAULT_TRANSLATE_SOURCE || CONFIG.DEFAULT_GEMINI_SOURCE || "key";
   let v = readStoredSource(STORAGE.TRANSLATE_SOURCE, "");
   if (v) return v;
   const legacy = readStoredSource(STORAGE.GEMINI_SOURCE, "");
@@ -497,7 +503,7 @@ function readSavedTranslateSource() {
     writeStoredSource(STORAGE.TRANSLATE_SOURCE, legacy);
     return legacy;
   }
-  return GEMINI_SOURCES.indexOf(def) !== -1 ? def : "relay";
+  return GEMINI_SOURCES.indexOf(def) !== -1 ? def : "key";
 }
 
 /** "https://host/path/" → "https://host/path"; anything else (or a query / space) → "". */
@@ -522,6 +528,12 @@ let sessionSource = translateSource;
 /* Relay socket bookkeeping for this session (reset on Start) */
 let relayEverReady = false;
 let relayFails = 0;
+/* v0.27: one fallback per live session. Set when the session moved from the
+   saved source to the other one (key → relay or relay → key); a later failure
+   on the other source never bounces back (no ping-pong). Reset on Start. */
+let transcribeFellBack = false;
+/* v0.27: same for Translation / Romanization AI. Reset when Translation via changes. */
+let translateFellBack = false;
 /* Start came from the Start button (may open the Key panel), not from page load */
 let startPrompted = false;
 /* Bumped by Stop; a Start waiting for the health check gives up if it changed */
@@ -591,10 +603,17 @@ function relayErrorText(reason) {
  * {source:"", error}. Key saved: key (the caller checks that a key exists).
  */
 async function chooseSourceFor(saved) {
-  if (saved !== "relay") return { source: "key", note: "" };
+  if (saved !== "relay") {
+    /* v0.27: saved My API key. A key → no relay check. No key → relay for this
+       session if its health check passes. */
+    if (getApiKey()) return { source: "key", note: "" };
+    const rk = await checkRelay();
+    if (rk.ok) return { source: "relay", note: TEXT.keyFallback, fallback: true };
+    return { source: "", error: TEXT.addKeyFirst, reason: rk.reason, noKey: true };
+  }
   const r = await checkRelay();
   if (r.ok) return { source: "relay", note: "" };
-  if (getApiKey()) return { source: "key", note: TEXT.relayFallback, reason: r.reason };
+  if (getApiKey()) return { source: "key", note: TEXT.relayFallback, reason: r.reason, fallback: true };
   return { source: "", error: relayErrorText(r.reason), reason: r.reason };
 }
 
@@ -613,17 +632,35 @@ function chooseTranslateSource() {
  * there is no key; "retry" = leave it to the normal reconnect backoff.
  */
 function relayFailAction(info) {
-  if (sessionTranscribe !== "relay" || !info || !info.preSetup) return "retry";
+  if (!info || !info.preSetup) return "retry";
+  const onRelay = sessionTranscribe === "relay";
+  if (!onRelay && transcribeSource !== "key") return "retry";
   relayFails++;
   const limit = relayEverReady ? Number(CONFIG.RELAY_RECONNECT_FALLBACK_TRIES) || 3 : 1;
   if (relayFails < limit) return "retry";
-  if (getApiKey()) return "fallback";
-  return relayEverReady ? "retry" : "giveup";
+  if (transcribeFellBack) return onRelay && !relayEverReady ? "giveup" : "retry";
+  if (onRelay) {
+    if (getApiKey()) return "fallback";
+    return relayEverReady ? "retry" : "giveup";
+  }
+  /* v0.27: key session (saved key) failed before setup → MOAB relay */
+  return "fallback-relay";
+}
+
+/** This session only: live captions run through the MOAB relay (no key). */
+function switchSessionToRelay() {
+  sessionTranscribe = "relay";
+  transcribeFellBack = true;
+  resumeHandle = "";
+  reconnectTries = 0;
+  setSettingsNote(TEXT.keyFallback, "bad");
+  logSessionEvent(TEXT.keyFallback);
 }
 
 /** This session only: run on Google with the saved key. The saved choice stays. */
 function switchSessionToKey() {
   sessionTranscribe = "key";
+  transcribeFellBack = true;
   setSettingsNote(TEXT.relayFallback, "bad");
   resumeHandle = "";
   reconnectTries = 0;
@@ -1923,14 +1960,35 @@ function onTranscribeChange() {
   }
 }
 
+/**
+ * v0.27: Model dropdown (#modelField) and its RPD note (#rpdNote) show only
+ * when the SAVED Translation via (translateSource) is My API key. When it is
+ * the MOAB relay they are hidden. Hiding never clears or writes nc_model_v1;
+ * showing puts the saved model back into the dropdown.
+ * A session fallback to the key does not change translateSource, so it does
+ * not show the Model control.
+ * Connects to: onSourceChange, boot block at bottom
+ */
+function renderModelFieldVisibility() {
+  const show = translateSource === "key";
+  if (modelField) modelField.hidden = !show;
+  if (rpdNote) rpdNote.hidden = !show;
+  if (show && modelSelect) {
+    pinnedModel = loadPinnedModel();
+    modelSelect.value = pinnedModel;
+  }
+}
+
 /** Translation via changed: remember it. Does not restart live captions. */
 function onSourceChange() {
   const v = sourceSelect ? sourceSelect.value : "";
-  translateSource = GEMINI_SOURCES.indexOf(v) !== -1 ? v : "relay";
+  translateSource = GEMINI_SOURCES.indexOf(v) !== -1 ? v : "key";
   sessionSource = translateSource;
+  translateFellBack = false;
   writeStoredSource(STORAGE.TRANSLATE_SOURCE, translateSource);
   if (relayNoteEl) relayNoteEl.textContent = "";
   renderRelayUi();
+  renderModelFieldVisibility();
 }
 
 /** Save the relay URL field (empty = default). Returns true when it is valid. */
@@ -2224,8 +2282,17 @@ async function translateWindow(blk, wantTrans, wantAi) {
     if (wantTrans && blk.pending) setBlockTranslation(blk, "", true);
   }
   if (!viaRelay && !googleKey) {
-    note(TEXT.translateNoKey);
-    return;
+    /* v0.27: saved My API key but no key → MOAB relay for this page session. */
+    if (translateSource === "key" && !translateFellBack) {
+      viaRelay = true;
+      sessionSource = "relay";
+      translateFellBack = true;
+      setSettingsNote(TEXT.keyFallback, "bad");
+      logSessionEvent(TEXT.keyFallback);
+    } else {
+      note(TEXT.translateNoKey);
+      return;
+    }
   }
   const langName = outputLangName(translateTarget);
   const plainPrompt = fmtText(TEXT.translatePrompt, { lang: langName, text: text });
@@ -2254,16 +2321,34 @@ async function translateWindow(blk, wantTrans, wantAi) {
         /* relay down / off / no key: retry this model on the API key if we have one */
         lastError = res.status === 403 ? TEXT.relayOrigin : TEXT.relayDown;
         const fallbackKey = getApiKey() || (CONFIG.KEYS && CONFIG.KEYS.google) || "";
-        if (fallbackKey) {
+        if (fallbackKey && translateSource === "relay" && !translateFellBack) {
           viaRelay = false;
           googleKey = fallbackKey;
           sessionSource = "key";
+          translateFellBack = true;
           tried.pop();
           setSettingsNote(TEXT.relayFallback, "bad");
           logSessionEvent(TEXT.relayFallback);
           continue;
         }
         break;
+      }
+      if (
+        !viaRelay &&
+        translateSource === "key" &&
+        !translateFellBack &&
+        (res.status === 401 || res.status === 403 || res.status === 429 || res.status >= 500)
+      ) {
+        /* v0.27: key call failed (auth, quota/429, server) → MOAB relay, this page session */
+        lastError = TEXT.keyFallback;
+        viaRelay = true;
+        googleKey = "";
+        sessionSource = "relay";
+        translateFellBack = true;
+        tried.pop();
+        setSettingsNote(TEXT.keyFallback, "bad");
+        logSessionEvent(TEXT.keyFallback);
+        continue;
       }
       const data = await res.json();
       const textOut =
@@ -2300,6 +2385,16 @@ async function translateWindow(blk, wantTrans, wantAi) {
       return;
     } catch (err) {
       lastError = TEXT.translateFailed;
+      if (!viaRelay && translateSource === "key" && !translateFellBack) {
+        /* v0.27: network error on the key call → MOAB relay, this page session */
+        viaRelay = true;
+        googleKey = "";
+        sessionSource = "relay";
+        translateFellBack = true;
+        tried.pop();
+        setSettingsNote(TEXT.keyFallback, "bad");
+        logSessionEvent(TEXT.keyFallback);
+      }
     }
   }
   if (lastError) setSettingsNote(lastError, "bad");
@@ -2391,19 +2486,14 @@ async function startSession(opts) {
      on page load, so the app opens on the captions screen with panels closed. */
   startPrompted = !!(opts && opts.promptKey);
   const tok = ++startToken;
-  if (transcribeSource !== "relay") {
-    /* Transcribe via My API key: no relay health check. */
-    if (!getApiKey()) {
-      if (startPrompted) {
-        openKeyPanel();
-        setSettingsNote(TEXT.addKeyFirst, "bad");
-      }
-      return;
-    }
+  /* v0.27: both directions go through chooseSourceFor(). Saved key with a key:
+     key, no relay check. Saved key with no key: relay if healthy. Saved relay:
+     relay if healthy, else key if a key is saved. */
+  transcribeFellBack = false;
+  if (transcribeSource !== "relay" && getApiKey()) {
     sessionTranscribe = "key";
     setSettingsNote("");
   } else {
-    /* Transcribe via MOAB relay: one health check, then maybe fall back to a key. */
     wantRunning = true;
     setToggleUi(true);
     if (ledEl) ledEl.className = "wait";
@@ -2417,6 +2507,7 @@ async function startSession(opts) {
       return;
     }
     sessionTranscribe = pick.source;
+    if (pick.fallback) transcribeFellBack = true;
     if (pick.note) {
       setSettingsNote(pick.note, "bad");
       logSessionEvent(pick.note);
@@ -2489,7 +2580,10 @@ function openSocket() {
   reconnectTimer = 0;
   if (!wantRunning) return;
   const apiKey = getApiKey();
-  if (sessionTranscribe !== "relay" && !apiKey) {
+  if (sessionTranscribe !== "relay" && !apiKey && !transcribeFellBack && transcribeSource === "key") {
+    /* v0.27: key gone mid-session (e.g. cleared) → MOAB relay */
+    switchSessionToRelay();
+  } else if (sessionTranscribe !== "relay" && !apiKey) {
     wantRunning = false;
     setToggleUi(false);
     if (startPrompted) {
@@ -2616,6 +2710,11 @@ function handleDisconnect(info) {
   const act = relayFailAction(info);
   if (act === "fallback") {
     switchSessionToKey();
+    scheduleReconnect(0, info.reason);
+    return;
+  }
+  if (act === "fallback-relay") {
+    switchSessionToRelay();
     scheduleReconnect(0, info.reason);
     return;
   }
@@ -2892,10 +2991,23 @@ function exportTestApi() {
       chooseTranscribe: chooseTranscribeSource,
       chooseSource: chooseTranslateSource,
       failAction: relayFailAction,
+      /* v0.27: fallback bookkeeping (tests only) */
+      resetFallbacks: function () {
+        transcribeFellBack = false;
+        translateFellBack = false;
+      },
+      resetModelHits: function () {
+        modelHits.length = 0;
+      },
+      fellBack: function () {
+        return { transcribe: transcribeFellBack, translate: translateFellBack };
+      },
       handleDisconnect: handleDisconnect,
       startSession: startSession,
       onTranscribeChange: onTranscribeChange,
       onSourceChange: onSourceChange,
+      /* v0.27: Model / RPD note visibility (tests only) */
+      renderModelFieldVisibility: renderModelFieldVisibility,
       saveRelayUrl: saveRelayUrl,
       translateWindow: translateWindow,
       settingsNote: function () {
@@ -3015,6 +3127,7 @@ loadRomanWords();
 loadVocabCsv();
 fillModelSelect();
 renderRpd();
+renderModelFieldVisibility();
 renderLogList();
 setInterval(tickTee, CONFIG.TEE_CHECK_MS);
 setInterval(windowTick, CONFIG.WINDOW_TICK_MS || 100);

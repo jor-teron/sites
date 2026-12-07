@@ -1,8 +1,8 @@
 /**
  * NEI Caption — nei-caption_config.js
- * Version: 0.26
+ * Version: 0.27
  * First release: 27 Sep 2026
- * Last edit: 7 Dec 2026
+ * Last edit: 8 Dec 2026
  * Credit: personal project (Karbi Anglong / Assam)
  *
  * Loaded first (before the nei-caption_roman*.js files and nei-caption_logic.js).
@@ -14,6 +14,8 @@
  * v0.24: Settings grouped; Transcribe via and Translation via are separate (relay or My API key).
  * v0.25: renamed to NEI Caption; localStorage keys use the nc_ prefix.
  * v0.26: Model dropdown lives in Settings → Translation, not Transcribe.
+ * v0.27: Model dropdown and RPD note show only when Translation via is My API key.
+ * v0.27: DEFAULT_TRANSLATE_SOURCE is "key"; key → relay fallback added.
  */
 window.CFN_CONFIG = {
   /*
@@ -209,9 +211,9 @@ window.CFN_CONFIG = {
    * chat = <base>/v1beta/models/<model>:generateContent; health = <base>/health.
    */
   DEFAULT_TRANSCRIBE_SOURCE: "key",
-  DEFAULT_TRANSLATE_SOURCE: "relay",
+  DEFAULT_TRANSLATE_SOURCE: "key",
   /* Kept as an alias of DEFAULT_TRANSLATE_SOURCE (v0.23 name). */
-  DEFAULT_GEMINI_SOURCE: "relay",
+  DEFAULT_GEMINI_SOURCE: "key",
   DEFAULT_RELAY_URL: "https://debian.tail94ffdb.ts.net/server/relay/gemini",
   /* Health check timeout (transcribe-via-relay Start, Check button, translate fallback) */
   RELAY_HEALTH_TIMEOUT_MS: 4000,
@@ -305,7 +307,7 @@ window.CFN_CONFIG = {
     MODEL: "nc_model_v1",
     /* Transcribe via (v0.24): key | relay. Default "key". */
     TRANSCRIBE_SOURCE: "nc_transcribe_source_v1",
-    /* Translation via (v0.24): relay | key. Default "relay". Stored as nc_translate_source_v1. */
+    /* Translation via (v0.24): relay | key. Default "key" since v0.27. Stored as nc_translate_source_v1. */
     TRANSLATE_SOURCE: "nc_translate_source_v1",
     /* v0.23 single source; migrated to TRANSLATE_SOURCE only, then left in place. */
     GEMINI_SOURCE: "nc_gemini_source_v1",
@@ -427,6 +429,8 @@ window.CFN_CONFIG = {
     relayChecking: "Checking MOAB relay…",
     relayOk: "MOAB relay is ready.",
     relayFallback: "MOAB relay unavailable, using your API key",
+    /* v0.27: the other direction (saved My API key, no key or key call failed) */
+    keyFallback: "API key unavailable, using MOAB relay",
     relayUnavailable: "MOAB relay unavailable (laptop offline?)",
     relayNoKey: "MOAB relay has no Gemini key",
     relayOff: "MOAB relay is off",

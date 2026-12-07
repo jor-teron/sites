@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   NEI Caption — nei-caption.html
-  Version: 0.26 | First release: 27 Sep 2026 | Last edit: 7 Dec 2026
+  Version: 0.27 | First release: 27 Sep 2026 | Last edit: 8 Dec 2026
   Credit: Jor Teron (Karbi Anglong / Assam)
   The one page (was the Full settings page in v0.17–v0.18). Top bar + caption
   panel (markup only). Styles: nei-caption.css.
@@ -26,13 +26,17 @@
   (MOAB relay default) are separate. Errors stay in the Connection status line.
   v0.25: renamed to NEI Caption; files and localStorage keys use the nc_ prefix.
   v0.26: Model moves from Transcribe into Translation (language, Translation via, Model).
+  v0.27: Model (#modelField) and its RPD note show only when Translation via is My API key;
+  hidden when it is the MOAB relay (the saved nc_model_v1 is kept).
+  v0.27: Translation via defaults to My API key (both via-settings default to key);
+  saved key with no key or a failed key call falls back to the MOAB relay for the session.
   Optional shared key file ../../script/api_keys.js (window.SITES_KEYS.GEMINI).
 -->
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>NEI Caption v0.26</title>
+  <title>NEI Caption v0.27</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <!-- No ?v= tags on file links (NV3): browsers fetch the latest -->
   <link rel="stylesheet" href="nei-caption.css" />
@@ -109,7 +113,7 @@
             <span>Translation via</span>
             <select id="sourceSelect"></select>
           </label>
-          <label class="field">
+          <label class="field" id="modelField">
             <span>Model</span>
             <select id="modelSelect"></select>
           </label>
@@ -175,9 +179,9 @@
       <button type="button" id="aboutCloseBtn" aria-label="Close">✕</button>
       <h2 id="aboutTitle">About NEI Caption</h2>
       <p class="about-meta">
-        Version <strong>0.26</strong> · API Edition · personal use<br />
+        Version <strong>0.27</strong> · API Edition · personal use<br />
         First release: 27 Sep 2026<br />
-        Last edit: 7 Dec 2026<br />
+        Last edit: 8 Dec 2026<br />
         Formerly “Live Subtitle for Assam”
       </p>
       <div class="about-card">
@@ -196,7 +200,7 @@
           <li>Translation Off = transcript only. English / Hindi / Assamese / Bengali / Nepali = one Translation request per window (only that window’s text). Silent windows send nothing. Translation = the spoken language sends nothing (“same language, no translation”); English spoken language never shows a romanization line</li>
           <li>A window closes at once on a sentence end; mid-sentence it waits up to 1.25 s for a pause, then moves the unfinished sentence into the next block. The card keeps the live-row transcript word for word; a later server final does not replace it</li>
           <li>Model: Auto rotate or pin 3.5 Lite / 3.1 Lite</li>
-          <li>Transcribe via: My API key (default) or MOAB relay. Translation via: MOAB relay (default, for Translation / Romanization AI) or My API key. If the chosen relay is down and a key is saved, that path falls back to the key for this session; the saved choice is not changed. Errors are shown only in Settings → Connection, not on the caption screen</li>
+          <li>Transcribe via: My API key (default) or MOAB relay. Translation via: My API key (default since v0.27, for Translation / Romanization AI) or MOAB relay. If the chosen relay is down and a key is saved, that path falls back to the key for this session. If My API key is chosen but no key is saved, or the key call fails, that path falls back to the MOAB relay for this session. The saved choice is not changed. Errors are shown only in Settings → Connection, not on the caption screen</li>
           <li>Mic bar shows loudness. LED green = caption session ready, amber = connecting / reconnecting. If the browser holds audio back, the bar says “Tap anywhere to start audio”</li>
           <li>The top row keeps Start/Stop, the status LED and the gain meter. Settings (⚙) starts closed and is grouped: Input (Device, Gain), Transcribe (Spoken language, Transcribe via), Romanization, Translation (language, Translation via, Model), Connection (Gemini API key, relay URL when needed, status line), Tools (Copy, Clear, Log, About)</li>
           <li>Drops are reconnected automatically (1 s, 2 s, 4 s … up to 15 s, 20 tries; “Reconnecting… (n)”), before the ~10-minute cut too (server GoAway), without asking for the mic again and without losing the open caption block. Stop cancels it</li>
@@ -218,7 +222,7 @@
       <div class="about-card">
         <p><strong>Notes</strong></p>
         <ul>
-          <li>API key stays in this browser. Do not publish it. Live captions default to your key; Translation defaults to the MOAB relay. You can choose either source for each. Start with no key opens Settings and focuses the key field.</li>
+          <li>API key stays in this browser. Do not publish it. Live captions and Translation both default to your key (v0.27). You can choose either source for each. With no key, the app uses the MOAB relay if it is up; if not, Start opens Settings and focuses the key field.</li>
           <li>Audio is sent to the cloud while Start is on.</li>
           <li>A live connection ends after about 10 minutes; the app renews it by itself.</li>
           <li>500 RPD on Lite is a hard project cap if Google applies it that way.</li>
