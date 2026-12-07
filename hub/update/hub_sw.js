@@ -39,8 +39,8 @@
  *   ones; a file that then loads is cleared from the list. Activate keeps 'hub-meta'.
  * Release: bump V + CACHE here AND the ?v= in the root sw.js (so the browser sees a new worker).
  */
-const V = '20261202b';
-const CACHE = 'hub-shell-v203';  // 2026-12-02b: H185
+const V = '20261207a';
+const CACHE = 'hub-shell-v204';  // 2026-12-07a: H187
 const RUNTIME = 'hub-rt-1';     // app pages / images opened at least once (kept across releases)
 const DICT = 'hub-dict-1';      // H173: dictionary letter data; a data rebuild bumps only this number
 // R16c / R58: tiny bookkeeping cache, kept across releases (activate never deletes it):

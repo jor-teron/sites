@@ -43,7 +43,7 @@
  */
 (function () {
   'use strict';
-  const V = '20261202b';
+  const V = '20261207a';
   const DELAY = 1500;
   const QR = 'shared/vendor/qrcode.js';   // H179: QR library; see filesOf() for when it loads
   const BATCHES = {

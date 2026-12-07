@@ -77,7 +77,7 @@ Office,       Writer,                apps/office/draftly/,                      
  * flag (checked at R33a). Do not copy rows back; edit the category CSV instead.
 CATEGORY, NAME,                  ENTRY_URL,                                  ICON_URL, NEW_TAB, HIDDEN, ORDER
 Favorite, TV,                    tv/,                                        ,         0,       0,      10
-Favorite, Caption for NEI,       apps/tools/caption-for-nei/,                ,         0,       0,      70
+Favorite, NEI Caption,           apps/tools/nei-caption/,                    ,         0,       0,      70
 Games,    D-Pad Controller,      hub/controller/,                            ,         1,       0,      199
 Games,    2048,                  apps/games/2048/,                           ,         0,       0,      101
 Games,    Swell Foop,            apps/games/swell-foop/,                     ,         0,       0,      102
@@ -132,7 +132,7 @@ Tools,    Calculator,            apps/tools/calculator/,                     ,  
 Tools,    NE-India Dictionary,   apps/tools/nei-dict/,                       ,         0,       0,      430
 Tools,    Weather,               apps/tools/weather-chart/,                  ,         0,       0,      420
 Tools,    Weather Hourly,        apps/tools/weather-hourly/,                 ,         0,       0,      465
-Tools,    Caption for NEI,       apps/tools/caption-for-nei/,                ,         0,       0,      440
+Tools,    NEI Caption,           apps/tools/nei-caption/,                    ,         0,       0,      440
 Tools,    Learning HTML (Basic), apps/tools/learning-html/,                  ,         0,       0,      910
 Lab,      Island Game Demo,      apps/lab/island-demo/,                      ,         0,       0,      1080
 Lab,      Phone,                 apps/media/phone/,                          ,         0,       0,      1070

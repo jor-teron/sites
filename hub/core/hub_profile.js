@@ -129,11 +129,11 @@
     // device id), shared-link-join-code, the pairing data in sessionStorage
     ['connectivity', 'filedrop', ['shared-link-auto-download']],
     ['connectivity', 'ssh', ['ssh-settings-v1']],
-    // Tools. Not saved: calc_history, calendar / stopwatch / unitconv state, cfn_gemini_api_key_v01, cfn_rpd_utc_v1,
-    // cfn_hour_* logs, myday.todo / schedule, speedtest.hist, gemini_transcribe_api_key, webdesk_auth / webdesk_ts
+    // Tools. Not saved: calc_history, calendar / stopwatch / unitconv state, nc_gemini_api_key_v01, nc_rpd_utc_v1,
+    // nc_hour_* logs, myday.todo / schedule, speedtest.hist, gemini_transcribe_api_key, webdesk_auth / webdesk_ts
     ['tools', 'calculator', ['calc_angle']],
     ['tools', 'calendar', ['calendar-settings-v1']],
-    ['tools', 'caption-for-nei', ['cfn_abc_mode_v1', 'cfn_mic_gain_v1']],
+    ['tools', 'nei-caption', ['nc_abc_mode_v1', 'nc_mic_gain_v1']],
     ['tools', 'dashboard', ['myday.theme', 'myday.timefmt', 'myday.layout']],
     ['tools', 'msword_diff', ['msword_diff_pt', 'msword_diff_map', 'msword_diff_counts']],
     ['tools', 'speedtest', ['speedtest.unit', 'speedtest.dur']],

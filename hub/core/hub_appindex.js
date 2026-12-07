@@ -129,7 +129,7 @@ window.HUB_APP_INDEX = {
   "weather-hourly": ["Tools", "apps/tools/weather-hourly/", "Weather Hourly", "apps/tools/weather-hourly/weather-hourly_icon.png", 0, "Hourly weather forecast for Diphu Assam"],
   "weather-forecast": ["Tools", "apps/tools/weather-forecast/", "Weather Forecast", "apps/tools/weather-forecast/weather-forecast_icon.png", 0, "Live conditions and 7-day outlook plus hourly chart for any place - Open-Meteo"],
   "nei-dict": ["Tools", "apps/tools/nei-dict/", "NE-India Dictionary", "apps/tools/nei-dict/nei-dict_icon.png", 0, "Northeast India dictionary: look up words in local languages"],
-  "caption-for-nei": ["Tools", "apps/tools/caption-for-nei/", "Caption for NEI", "apps/tools/caption-for-nei/caption-for-nei_icon.png", 0, "Live captions for English - Assamese - Hindi - Bengali and Nepali"],
+  "nei-caption": ["Tools", "apps/tools/nei-caption/", "NEI Caption", "apps/tools/nei-caption/nei-caption_icon.png", 0, "Live captions for English - Assamese - Hindi - Bengali and Nepali"],
   "learning-html": ["Tools", "apps/tools/learning-html/", "Learning HTML (Basic)", "apps/tools/learning-html/learning-html_icon.png", 0, "Try HTML: type code and see the result live as you type"],
   "speedtest": ["Tools", "apps/tools/speedtest/", "Speed Test", "apps/tools/speedtest/speedtest_icon.png", 0, "Test your internet speed: ping and download from this site"],
   "relay": ["Tools", "apps/tools/relay/", "Relay", "apps/tools/relay/relay_icon.svg", 0, "Set up and test the Hub relay for Web MCP - SSH - VNC and fetch"],
