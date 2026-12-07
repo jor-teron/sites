@@ -1,8 +1,8 @@
 /**
  * Caption for NEI (Caption for North East India) — caption-for-nei_logic.js
- * Version: 0.22
+ * Version: 0.23
  * First release: 27 Sep 2026
- * Last edit: 5 Dec 2026
+ * Last edit: 7 Dec 2026
  * Credit: personal project (Karbi Anglong / Assam)
  *
  * Flow:
@@ -34,6 +34,10 @@
  *   v0.20: Settings button toggles #settingsPanel (starts closed).
  *   v0.21: About modal (#aboutBtn / #aboutModal); Settings button is a square.
  *   v0.22: Settings button fills 95% of the top bar; scrollbars hidden.
+ *   v0.23: Gemini source = MOAB relay (default, no key here) or My API key.
+ *   On Start the relay is health-checked; if it is down (or has no key, or is
+ *   off, or its socket will not open) and a key is saved, this session runs on
+ *   the key and the saved choice is left alone. No key = short error + Key panel.
  *
  * Does not name the cloud vendor in the UI.
  */
@@ -198,6 +202,8 @@ let meterPromise = null;
 /* Top-bar session note parts: reconnect state and audio hint */
 let noteReconnect = "";
 let noteAudio = "";
+/* Gemini source note (v0.23): relay fallback / relay error, shown in the top bar */
+let noteSource = "";
 
 /* DOM */
 const apiKeyInput = document.getElementById("apiKey");
@@ -205,6 +211,13 @@ const saveKeyBtn = document.getElementById("saveKeyBtn");
 const clearKeyBtn = document.getElementById("clearKeyBtn");
 const keyToggleBtn = document.getElementById("keyToggleBtn");
 const keyPanel = document.getElementById("keyPanel");
+const sourceSelect = document.getElementById("sourceSelect");
+const relayPanel = document.getElementById("relayPanel");
+const relayUrlInput = document.getElementById("relayUrl");
+const relaySaveBtn = document.getElementById("relaySaveBtn");
+const relayResetBtn = document.getElementById("relayResetBtn");
+const relayCheckBtn = document.getElementById("relayCheckBtn");
+const relayNoteEl = document.getElementById("relayNote");
 const settingsBtn = document.getElementById("settingsBtn");
 const settingsPanel = document.getElementById("settingsPanel");
 const settingsSlot = document.getElementById("settingsSlot");
@@ -368,7 +381,7 @@ function loadMicGain() {
   try {
     saved = STORAGE.MIC_GAIN ? localStorage.getItem(STORAGE.MIC_GAIN) : null;
   } catch (err) {}
-  return clampGain(saved !== null && saved !== "" ? saved : (CONFIG.MIC_GAIN !== undefined ? CONFIG.MIC_GAIN : 1));
+  return clampGain(saved !== null && saved !== "" ? saved : (CONFIG.MIC_GAIN !== undefined ? CONFIG.MIC_GAIN : 2));
 }
 
 /** Set the mic gain live on both graphs (and optionally remember it). */
@@ -415,6 +428,156 @@ function renderKeyPlaceholder() {
   apiKeyInput.placeholder = sharedApiKey() && TEXT.sharedKeyPlaceholder
     ? TEXT.sharedKeyPlaceholder
     : apiKeyInput.dataset.placeholder;
+}
+
+/* ---------------------------------------------------------------------------
+ * Gemini source (v0.23): "relay" = MOAB relay (no key in the browser),
+ * "key" = My API key straight to Google. geminiSource is the SAVED choice and
+ * is never changed by a fallback; sessionSource is what the running (or last)
+ * session really uses. No key is ever sent to, or logged by, the relay code.
+ * ------------------------------------------------------------------------- */
+const GEMINI_SOURCES = ["relay", "key"];
+
+function readSavedSource() {
+  let v = "";
+  try {
+    v = (STORAGE.GEMINI_SOURCE && localStorage.getItem(STORAGE.GEMINI_SOURCE)) || "";
+  } catch (err) {}
+  if (GEMINI_SOURCES.indexOf(v) !== -1) return v;
+  return GEMINI_SOURCES.indexOf(CONFIG.DEFAULT_GEMINI_SOURCE) !== -1 ? CONFIG.DEFAULT_GEMINI_SOURCE : "relay";
+}
+
+/** "https://host/path/" → "https://host/path"; anything else (or a query / space) → "". */
+function cleanRelayUrl(raw) {
+  const t = String(raw || "").trim().replace(/\/+$/, "");
+  return /^https?:\/\/[^\s?#]+$/i.test(t) ? t : "";
+}
+
+function readSavedRelayUrl() {
+  try {
+    return (STORAGE.RELAY_URL && cleanRelayUrl(localStorage.getItem(STORAGE.RELAY_URL))) || "";
+  } catch (err) {
+    return "";
+  }
+}
+
+let geminiSource = readSavedSource();
+let relayUrlSaved = readSavedRelayUrl();
+let sessionSource = geminiSource;
+/* Relay socket bookkeeping for this session (reset on Start) */
+let relayEverReady = false;
+let relayFails = 0;
+/* Start came from the Start button (may open the Key panel), not from page load */
+let startPrompted = false;
+/* Bumped by Stop; a Start waiting for the health check gives up if it changed */
+let startToken = 0;
+
+function relayBase() {
+  return relayUrlSaved || cleanRelayUrl(CONFIG.DEFAULT_RELAY_URL);
+}
+
+/** Live socket URL: relay = <base>/ws (no key); key = Google with ?key=. */
+function liveWsUrl(source, apiKey) {
+  if (source === "relay") return relayBase().replace(/^http/i, "ws") + "/ws";
+  return WS_BASE + "?key=" + encodeURIComponent(apiKey);
+}
+
+/** Chat translate URL: relay = <base>/v1beta/models/<id>:generateContent (no key). */
+function chatUrl(source, modelId, apiKey) {
+  if (source === "relay") return relayBase() + "/v1beta/models/" + modelId + ":generateContent";
+  return CONFIG.CHAT_API_BASE + modelId + ":generateContent?key=" + encodeURIComponent(apiKey);
+}
+
+/**
+ * One GET <relay>/health with a short timeout (no polling, no credentials).
+ * Returns {ok:true} or {ok:false, reason:"offline"|"nokey"|"off"|"origin"}.
+ */
+async function checkRelay() {
+  const ms = Number(CONFIG.RELAY_HEALTH_TIMEOUT_MS) || 4000;
+  let ctl = null;
+  let timer = 0;
+  try {
+    if (typeof AbortController === "function") ctl = new AbortController();
+    const timeout = new Promise(function (resolve, reject) {
+      timer = setTimeout(function () {
+        if (ctl) ctl.abort();
+        reject(new Error("timeout"));
+      }, ms);
+    });
+    const req = fetch(relayBase() + "/health", { cache: "no-store", signal: ctl ? ctl.signal : undefined });
+    const res = await Promise.race([req, timeout]);
+    if (res.status === 503) return { ok: false, reason: "off" };
+    if (res.status === 403) return { ok: false, reason: "origin" };
+    if (!res.ok) return { ok: false, reason: "offline" };
+    let data = null;
+    try {
+      data = await res.json();
+    } catch (err) {}
+    if (!data || data.ok !== true) return { ok: false, reason: "offline" };
+    if (!data.key_configured) return { ok: false, reason: "nokey" };
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, reason: "offline" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function relayErrorText(reason) {
+  if (reason === "nokey") return TEXT.relayNoKey;
+  if (reason === "off") return TEXT.relayOff;
+  if (reason === "origin") return TEXT.relayOrigin;
+  return TEXT.relayUnavailable;
+}
+
+/**
+ * Which source a Start uses. Relay saved: health check; ok → relay; not ok and
+ * a key is saved → key for this session only (note set); not ok and no key →
+ * {source:"", error}. Key saved: key (the caller checks that a key exists).
+ */
+async function chooseSource() {
+  if (geminiSource !== "relay") return { source: "key", note: "" };
+  const r = await checkRelay();
+  if (r.ok) return { source: "relay", note: "" };
+  if (getApiKey()) return { source: "key", note: TEXT.relayFallback, reason: r.reason };
+  return { source: "", error: relayErrorText(r.reason), reason: r.reason };
+}
+
+/**
+ * The relay Live socket closed before setupComplete. "fallback" = a saved key
+ * takes over now (first connect of a session: 1 failure; after it was ready:
+ * RELAY_RECONNECT_FALLBACK_TRIES in a row); "giveup" = first connect failed and
+ * there is no key; "retry" = leave it to the normal reconnect backoff.
+ */
+function relayFailAction(info) {
+  if (sessionSource !== "relay" || !info || !info.preSetup) return "retry";
+  relayFails++;
+  const limit = relayEverReady ? Number(CONFIG.RELAY_RECONNECT_FALLBACK_TRIES) || 3 : 1;
+  if (relayFails < limit) return "retry";
+  if (getApiKey()) return "fallback";
+  return relayEverReady ? "retry" : "giveup";
+}
+
+/** This session only: run on Google with the saved key. The saved choice stays. */
+function switchSessionToKey() {
+  sessionSource = "key";
+  noteSource = TEXT.relayFallback || "";
+  renderSessionNote();
+  resumeHandle = "";
+  reconnectTries = 0;
+  logSessionEvent(TEXT.relayFallback);
+}
+
+/** Relay first connect failed and there is no key: stop with a short error. */
+function giveUpRelay() {
+  const prompt = startPrompted;
+  stopSession().then(function () {
+    noteSource = TEXT.relayUnavailable || "";
+    renderSessionNote();
+    setStatus(TEXT.relayUnavailable, "bad");
+    if (relayNoteEl) relayNoteEl.textContent = TEXT.relayUnavailable + " " + (TEXT.relayAddKeyHint || "");
+    if (prompt) openKeyPanel();
+  });
 }
 
 /**
@@ -799,7 +962,7 @@ function startMeter() {
  */
 function renderSessionNote() {
   if (!sessionNoteEl) return;
-  const text = [noteReconnect, noteAudio].filter(Boolean).join(" · ");
+  const text = [noteSource, noteReconnect, noteAudio].filter(Boolean).join(" · ");
   sessionNoteEl.textContent = text;
   sessionNoteEl.hidden = !text;
 }
@@ -1651,6 +1814,94 @@ function setAboutOpen(on) {
 }
 
 /**
+ * Fill #sourceSelect (MOAB relay / My API key) with the saved choice and show
+ * the relay URL row only while MOAB relay is selected.
+ */
+function fillSourceSelect() {
+  if (!sourceSelect) return;
+  sourceSelect.innerHTML = "";
+  [
+    ["relay", TEXT.sourceRelay],
+    ["key", TEXT.sourceKey],
+  ].forEach(function (o) {
+    const opt = document.createElement("option");
+    opt.value = o[0];
+    opt.textContent = o[1];
+    sourceSelect.appendChild(opt);
+  });
+  sourceSelect.value = geminiSource;
+  renderRelayUi();
+}
+
+function renderRelayUi() {
+  if (relayPanel) relayPanel.classList.toggle("open", geminiSource === "relay");
+  if (relayUrlInput) {
+    relayUrlInput.value = relayUrlSaved;
+    relayUrlInput.placeholder = cleanRelayUrl(CONFIG.DEFAULT_RELAY_URL) || "MOAB relay URL";
+  }
+}
+
+/**
+ * Gemini select changed: remember the choice (a fallback never does this).
+ * A running session stops; the user presses Start again.
+ */
+function onSourceChange() {
+  const v = sourceSelect ? sourceSelect.value : "";
+  geminiSource = GEMINI_SOURCES.indexOf(v) !== -1 ? v : "relay";
+  sessionSource = geminiSource;
+  try {
+    localStorage.setItem(STORAGE.GEMINI_SOURCE, geminiSource);
+  } catch (err) {}
+  if (relayNoteEl) relayNoteEl.textContent = "";
+  renderRelayUi();
+  if (isRunning) {
+    stopSession().then(function () {
+      noteSource = "";
+      renderSessionNote();
+      setStatus(TEXT.sourceChanged);
+    });
+  }
+}
+
+/** Save the relay URL field (empty = default). Returns true when it is valid. */
+function saveRelayUrl() {
+  const raw = relayUrlInput ? relayUrlInput.value.trim() : "";
+  if (!raw) {
+    resetRelayUrl();
+    return true;
+  }
+  const clean = cleanRelayUrl(raw);
+  if (!clean) {
+    if (relayNoteEl) relayNoteEl.textContent = TEXT.relayUrlBad;
+    return false;
+  }
+  relayUrlSaved = clean;
+  try {
+    localStorage.setItem(STORAGE.RELAY_URL, clean);
+  } catch (err) {}
+  if (relayUrlInput) relayUrlInput.value = clean;
+  if (relayNoteEl) relayNoteEl.textContent = TEXT.relayUrlSaved;
+  return true;
+}
+
+function resetRelayUrl() {
+  relayUrlSaved = "";
+  try {
+    localStorage.removeItem(STORAGE.RELAY_URL);
+  } catch (err) {}
+  if (relayUrlInput) relayUrlInput.value = "";
+  if (relayNoteEl) relayNoteEl.textContent = TEXT.relayUrlReset;
+}
+
+/** Check button: one health request now (no polling). */
+async function onRelayCheck() {
+  if (relayUrlInput && relayUrlInput.value.trim() !== relayUrlSaved && !saveRelayUrl()) return;
+  if (relayNoteEl) relayNoteEl.textContent = TEXT.relayChecking;
+  const r = await checkRelay();
+  if (relayNoteEl) relayNoteEl.textContent = r.ok ? TEXT.relayOk : relayErrorText(r.reason);
+}
+
+/**
  * Open the Key row. Also opens Settings so the row is visible (v0.20).
  * Only called when the user presses Start with no key, not on page load.
  */
@@ -1886,11 +2137,12 @@ async function translateWindow(blk, wantTrans, wantAi) {
       return l.source;
     })
     .join("\n");
-  const googleKey = getApiKey() || (CONFIG.KEYS && CONFIG.KEYS.google) || "";
+  const viaRelay = sessionSource === "relay";
+  const googleKey = viaRelay ? "" : getApiKey() || (CONFIG.KEYS && CONFIG.KEYS.google) || "";
   function note(msg) {
     if (wantTrans && blk.pending) setBlockTranslation(blk, msg, true);
   }
-  if (!googleKey) {
+  if (!viaRelay && !googleKey) {
     note(TEXT.translateNoKey);
     return;
   }
@@ -1912,14 +2164,16 @@ async function translateWindow(blk, wantTrans, wantAi) {
     try {
       const body = { contents: [{ parts: [{ text: prompt }] }] };
       if (wantAi) body.generationConfig = { responseMimeType: "application/json" };
-      const res = await fetch(
-        CONFIG.CHAT_API_BASE + model.id + ":generateContent?key=" + encodeURIComponent(googleKey),
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        }
-      );
+      const res = await fetch(chatUrl(sessionSource, model.id, googleKey), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (viaRelay && (res.status === 502 || res.status === 503 || res.status === 504)) {
+        /* relay down / off / no key: trying another model will not help */
+        lastError = TEXT.relayDown;
+        break;
+      }
       const data = await res.json();
       const textOut =
         data &&
@@ -2042,15 +2296,52 @@ function sendSetup() {
  */
 async function startSession(opts) {
   if (wantRunning) return;
-  const apiKey = getApiKey();
-  if (!apiKey) {
-    /* promptKey is only set from the Start button, never from AUTO_START
-       on page load, so the app opens on the captions screen with panels closed. */
-    if (opts && opts.promptKey) openKeyPanel();
-    setStatus(TEXT.addKeyFirst, "bad");
-    return;
+  /* promptKey is only set from the Start button, never from AUTO_START
+     on page load, so the app opens on the captions screen with panels closed. */
+  startPrompted = !!(opts && opts.promptKey);
+  noteSource = "";
+  renderSessionNote();
+  const tok = ++startToken;
+  if (geminiSource === "relay") {
+    /* Relay: no key needed. Health check first (one request); wantRunning holds
+       the Start while it runs, and Stop / a source change cancels it (startToken). */
+    wantRunning = true;
+    setToggleUi(true);
+    if (ledEl) ledEl.className = "wait";
+    setStatus(TEXT.relayChecking);
+    const pick = await chooseSource();
+    if (tok !== startToken) return;
+    if (!pick.source) {
+      wantRunning = false;
+      setToggleUi(false);
+      noteSource = pick.error || "";
+      renderSessionNote();
+      setStatus(pick.error, "bad");
+      if (relayNoteEl) relayNoteEl.textContent = pick.error + " " + (TEXT.relayAddKeyHint || "");
+      if (startPrompted) openKeyPanel();
+      return;
+    }
+    sessionSource = pick.source;
+    if (pick.note) {
+      noteSource = pick.note;
+      renderSessionNote();
+      logSessionEvent(pick.note);
+    }
+  } else {
+    sessionSource = "key";
+    if (!getApiKey()) {
+      if (startPrompted) {
+        noteSource = TEXT.addKeyFirst || "";
+        renderSessionNote();
+        openKeyPanel();
+      }
+      setStatus(TEXT.addKeyFirst, "bad");
+      return;
+    }
+    wantRunning = true;
   }
-  wantRunning = true;
+  relayEverReady = false;
+  relayFails = 0;
   reconnectTries = 0;
   reconnecting = false;
   preSetupFailures = 0;
@@ -2112,7 +2403,7 @@ function openSocket() {
   reconnectTimer = 0;
   if (!wantRunning) return;
   const apiKey = getApiKey();
-  if (!apiKey) {
+  if (sessionSource !== "relay" && !apiKey) {
     wantRunning = false;
     setToggleUi(false);
     openKeyPanel();
@@ -2122,7 +2413,7 @@ function openSocket() {
   const gen = ++socketGen;
   sessionReady = false;
   pcmLeftover = new Int16Array(0);
-  const ws = new WebSocket(WS_BASE + "?key=" + encodeURIComponent(apiKey));
+  const ws = new WebSocket(liveWsUrl(sessionSource, apiKey));
   socket = ws;
   ws.onopen = function () {
     if (gen !== socketGen) return;
@@ -2187,6 +2478,8 @@ function onSetupComplete() {
   reconnecting = false;
   reconnectTries = 0;
   preSetupFailures = 0;
+  relayFails = 0;
+  relayEverReady = true;
   noteReconnect = "";
   renderSessionNote();
   if (wantRunning && ledEl) ledEl.className = "on";
@@ -2230,6 +2523,18 @@ function handleDisconnect(info) {
   if (!wantRunning) {
     setToggleUi(false);
     setStatus(TEXT.stoppedServer);
+    return;
+  }
+  /* Relay socket would not open: a saved key takes over (this session only),
+     or, on the very first connect with no key, stop with a short error. */
+  const act = relayFailAction(info);
+  if (act === "fallback") {
+    switchSessionToKey();
+    scheduleReconnect(0, info.reason);
+    return;
+  }
+  if (act === "giveup") {
+    giveUpRelay();
     return;
   }
   if (info.preSetup && setupUsedResumption) {
@@ -2303,6 +2608,8 @@ function logSessionEvent(text) {
  */
 async function stopSession() {
   wantRunning = false;
+  startToken++;
+  noteSource = "";
   reconnecting = false;
   clearTimeout(reconnectTimer);
   reconnectTimer = 0;
@@ -2437,6 +2744,52 @@ function exportTestApi() {
       }
       return out;
     },
+    /* v0.23 Gain slider (tests only) */
+    gain: {
+      load: loadMicGain,
+      set: setMicGain,
+      value: function () {
+        return micGain;
+      },
+    },
+    /* v0.23 Gemini source hooks (tests only) */
+    source: {
+      readSavedSource: readSavedSource,
+      saved: function () {
+        return geminiSource;
+      },
+      setSaved: function (v) {
+        geminiSource = v;
+        sessionSource = v;
+      },
+      session: function () {
+        return sessionSource;
+      },
+      setSession: function (o) {
+        if ("source" in o) sessionSource = o.source;
+        if ("wantRunning" in o) wantRunning = o.wantRunning;
+        if ("everReady" in o) relayEverReady = o.everReady;
+        if ("fails" in o) relayFails = o.fails;
+      },
+      note: function () {
+        return noteSource;
+      },
+      setRelayUrl: function (v) {
+        relayUrlSaved = cleanRelayUrl(v);
+      },
+      relayBase: relayBase,
+      cleanRelayUrl: cleanRelayUrl,
+      liveWsUrl: liveWsUrl,
+      chatUrl: chatUrl,
+      checkRelay: checkRelay,
+      chooseSource: chooseSource,
+      failAction: relayFailAction,
+      handleDisconnect: handleDisconnect,
+      startSession: startSession,
+      onSourceChange: onSourceChange,
+      saveRelayUrl: saveRelayUrl,
+      translateWindow: translateWindow,
+    },
     reset: function () {
       if (lineList) lineList.innerHTML = "";
       currentBlock = null;
@@ -2463,6 +2816,10 @@ if (gainSlider) {
 }
 setMicGain(micGain, false);
 saveKeyBtn.addEventListener("click", saveKey);
+if (sourceSelect) sourceSelect.addEventListener("change", onSourceChange);
+if (relaySaveBtn) relaySaveBtn.addEventListener("click", saveRelayUrl);
+if (relayResetBtn) relayResetBtn.addEventListener("click", resetRelayUrl);
+if (relayCheckBtn) relayCheckBtn.addEventListener("click", onRelayCheck);
 clearKeyBtn.addEventListener("click", clearKey);
 keyToggleBtn.addEventListener("click", toggleKeyPanel);
 if (settingsBtn) {
@@ -2520,6 +2877,7 @@ if (abcSelect) abcSelect.value = abcMode;
 if (translateSelect) translateSelect.value = translateTarget;
 loadSavedKey();
 renderKeyPlaceholder();
+fillSourceSelect();
 loadRomanWords();
 loadVocabCsv();
 fillModelSelect();
