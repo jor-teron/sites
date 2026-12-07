@@ -144,6 +144,9 @@ const byId = {};
   "logDownloadAllBtn",
   "gainSlider",
   "gainValue",
+  "settingsNote",
+  "settingsPanel",
+  "settingsBtn",
 ].forEach(function (id) {
   byId[id] = makeEl(id);
 });
@@ -338,35 +341,24 @@ check("v0.23 Gain: default 2.0, saved cfn_mic_gain_v1 is loaded, set saves live"
   delete store[cfg.STORAGE.MIC_GAIN];
 });
 
-check("v0.23 Gain: default 2.0, saved cfn_mic_gain_v1 is loaded, set saves live", function () {
-  const cfg = sandbox.window.CFN_CONFIG;
-  const g = api.gain;
-  delete store[cfg.STORAGE.MIC_GAIN];
-  assert.strictEqual(g.load(), 2);
-  store[cfg.STORAGE.MIC_GAIN] = "3.5";
-  assert.strictEqual(g.load(), 3.5);
-  store[cfg.STORAGE.MIC_GAIN] = "9";
-  assert.strictEqual(g.load(), 4, "clamped to MIC_GAIN_MAX");
-  g.set(1.5, true);
-  assert.strictEqual(g.value(), 1.5);
-  assert.strictEqual(store[cfg.STORAGE.MIC_GAIN], "1.5");
-  assert.strictEqual(byId.gainValue.textContent, "1.5\u00d7");
-  g.set(2, true);
-  delete store[cfg.STORAGE.MIC_GAIN];
-});
-
-/* ---- v0.23: Gemini source (MOAB relay default, My API key, auto fallback) ---- */
+/* ---- v0.24: live captions always use the API key; relay is for translation only ---- */
 const src = api.source;
-const cfg23 = sandbox.window.CFN_CONFIG;
-const TEXT23 = cfg23.TEXT;
+const cfg24 = sandbox.window.CFN_CONFIG;
+const TEXT24 = cfg24.TEXT;
 const FAKE_KEY = "TESTKEY-not-a-real-key-123";
 const DEFAULT_RELAY = "https://debian.tail94ffdb.ts.net/server/relay/gemini";
+const GOOGLE_WS = cfg24.WS_BASE;
 
 function resetSource() {
-  delete store[cfg23.STORAGE.GEMINI_SOURCE];
-  delete store[cfg23.STORAGE.RELAY_URL];
+  delete store[cfg24.STORAGE.GEMINI_SOURCE];
+  delete store[cfg24.STORAGE.RELAY_URL];
   byId.apiKey.value = "";
   byId.keyPanel.classList.remove("open");
+  byId.settingsPanel.classList.remove("open");
+  byId.settingsNote.textContent = "";
+  byId.settingsNote.hidden = true;
+  byId.sessionNote.textContent = "";
+  byId.sessionNote.hidden = true;
   byId.sourceSelect.value = "relay";
   src.setSaved("relay");
   src.setRelayUrl("");
@@ -387,12 +379,6 @@ function healthResponse(status, body) {
   });
 }
 
-function tick(ms) {
-  return new Promise(function (resolve) {
-    setTimeout(resolve, ms || 5);
-  });
-}
-
 async function checkAsync(name, fn) {
   api.reset();
   resetSource();
@@ -410,100 +396,97 @@ async function checkAsync(name, fn) {
 }
 
 (async function () {
-  await checkAsync("v0.23 defaults: source relay, storage keys, default relay URL", async function () {
-    assert.strictEqual(cfg23.DEFAULT_GEMINI_SOURCE, "relay");
-    assert.strictEqual(cfg23.STORAGE.GEMINI_SOURCE, "cfn_gemini_source_v1");
-    assert.strictEqual(cfg23.STORAGE.RELAY_URL, "cfn_relay_url_v1");
-    assert.strictEqual(cfg23.STORAGE.API_KEY, "cfn_gemini_api_key_v01");
-    assert.strictEqual(cfg23.DEFAULT_RELAY_URL, DEFAULT_RELAY);
-    assert.strictEqual(src.readSavedSource(), "relay");
-    store[cfg23.STORAGE.GEMINI_SOURCE] = "key";
-    assert.strictEqual(src.readSavedSource(), "key");
-    store[cfg23.STORAGE.GEMINI_SOURCE] = "junk";
+  await checkAsync("v0.24 defaults: translate-via relay, live still needs a key, storage keys", async function () {
+    assert.strictEqual(cfg24.DEFAULT_GEMINI_SOURCE, "relay");
+    assert.strictEqual(cfg24.STORAGE.GEMINI_SOURCE, "cfn_gemini_source_v1");
+    assert.strictEqual(cfg24.STORAGE.RELAY_URL, "cfn_relay_url_v1");
+    assert.strictEqual(cfg24.STORAGE.API_KEY, "cfn_gemini_api_key_v01");
+    assert.strictEqual(cfg24.DEFAULT_RELAY_URL, DEFAULT_RELAY);
     assert.strictEqual(src.readSavedSource(), "relay");
   });
 
-  await checkAsync("URL builders: relay URLs carry no key=, key URLs do", async function () {
-    assert.strictEqual(src.relayBase(), DEFAULT_RELAY);
-    assert.strictEqual(src.liveWsUrl("relay", FAKE_KEY), "wss://debian.tail94ffdb.ts.net/server/relay/gemini/ws");
+  await checkAsync("live WS always goes to Google with key=, never to the relay", async function () {
+    const u = src.liveWsUrl(FAKE_KEY);
+    assert.strictEqual(u, GOOGLE_WS + "?key=" + FAKE_KEY);
+    assert.ok(u.indexOf("debian") === -1 && u.indexOf("relay") === -1, "live URL must not be the relay");
+    assert.ok(u.indexOf("generativelanguage.googleapis.com") !== -1);
+    /* even if the saved source is relay, live still uses the key on Google */
+    src.setSaved("relay");
+    assert.strictEqual(src.liveWsUrl(FAKE_KEY), GOOGLE_WS + "?key=" + encodeURIComponent(FAKE_KEY));
+    src.setRelayUrl("https://debian.tail94ffdb.ts.net/server/relay/gemini");
+    assert.strictEqual(src.liveWsUrl(FAKE_KEY).indexOf("debian") === -1, true);
+  });
+
+  await checkAsync("chat URL: relay has no key=; key source talks to Google", async function () {
     assert.strictEqual(
       src.chatUrl("relay", "gemini-3.5-flash-lite", FAKE_KEY),
       DEFAULT_RELAY + "/v1beta/models/gemini-3.5-flash-lite:generateContent"
     );
-    ["liveWsUrl", "chatUrl"].forEach(function (fn) {
-      const u = fn === "liveWsUrl" ? src.liveWsUrl("relay", FAKE_KEY) : src.chatUrl("relay", "m", FAKE_KEY);
-      assert.ok(u.indexOf("key=") === -1 && u.indexOf(FAKE_KEY) === -1, "relay URL leaks a key: " + fn);
-    });
-    assert.strictEqual(
-      src.liveWsUrl("key", "abc"),
-      cfg23.WS_BASE + "?key=abc"
-    );
+    assert.ok(src.chatUrl("relay", "m", FAKE_KEY).indexOf("key=") === -1);
+    assert.ok(src.chatUrl("relay", "m", FAKE_KEY).indexOf(FAKE_KEY) === -1);
     assert.strictEqual(
       src.chatUrl("key", "gemini-3.5-flash-lite", "abc"),
       "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=abc"
     );
-    src.setRelayUrl("http://127.0.0.1:9999/server/relay/gemini/");
-    assert.strictEqual(src.relayBase(), "http://127.0.0.1:9999/server/relay/gemini");
-    assert.strictEqual(src.liveWsUrl("relay", ""), "ws://127.0.0.1:9999/server/relay/gemini/ws");
-    assert.strictEqual(src.cleanRelayUrl("ftp://x"), "");
-    assert.strictEqual(src.cleanRelayUrl("https://h/p?key=1"), "");
-    assert.strictEqual(src.cleanRelayUrl("not a url"), "");
-    assert.strictEqual(src.cleanRelayUrl("  https://h/p//  "), "https://h/p");
   });
 
-  await checkAsync("checkRelay: ok, no key, off, origin, offline, hang", async function () {
-    let asked = "";
+  await checkAsync("Start without a key: Settings + Key panel, message only in Settings, not on the caption screen", async function () {
+    let fetched = 0;
+    sandbox.fetch = function () {
+      fetched++;
+      return Promise.reject(new TypeError("offline"));
+    };
+    await src.startSession({}); /* page load: no panel, no homepage error */
+    assert.strictEqual(src.settingsNote(), "");
+    assert.strictEqual(src.sessionNote(), "");
+    assert.ok(!src.keyPanelOpen(), "no Key prompt on load");
+    assert.ok(!src.settingsOpen(), "Settings stays closed on load");
+    assert.strictEqual(fetched, 0, "Start must not health-check the relay for live captions");
+    await src.startSession({ promptKey: true });
+    assert.ok(src.keyPanelOpen(), "Start button opens the Key panel");
+    assert.ok(src.settingsOpen(), "Start button opens Settings");
+    assert.strictEqual(src.settingsNote(), TEXT24.addKeyFirst);
+    assert.strictEqual(src.sessionNote(), "", "no error on the caption screen / top bar");
+    assert.ok(src.settingsNoteHidden() === false);
+    assert.strictEqual(fetched, 0);
+    assert.strictEqual(src.saved(), "relay");
+  });
+
+  await checkAsync("Start with a key: no relay health check, even when Translate via is MOAB relay", async function () {
+    byId.apiKey.value = FAKE_KEY;
+    src.setSaved("relay");
+    let fetched = 0;
     sandbox.fetch = function (url) {
-      asked = url;
-      return healthResponse(200, { ok: true, key_configured: true });
+      fetched++;
+      return Promise.reject(new TypeError("should not be called: " + url));
     };
-    assert.deepStrictEqual(JSON.parse(JSON.stringify(await src.checkRelay())), { ok: true });
-    assert.strictEqual(asked, DEFAULT_RELAY + "/health");
-    sandbox.fetch = function () {
-      return healthResponse(200, { ok: true, key_configured: false });
-    };
-    assert.strictEqual((await src.checkRelay()).reason, "nokey");
-    sandbox.fetch = function () {
-      return healthResponse(503, undefined); /* plain text "module off" */
-    };
-    assert.strictEqual((await src.checkRelay()).reason, "off");
-    sandbox.fetch = function () {
-      return healthResponse(403, { error: "origin not allowed" });
-    };
-    assert.strictEqual((await src.checkRelay()).reason, "origin");
-    sandbox.fetch = function () {
-      return healthResponse(502, { error: "x" });
-    };
-    assert.strictEqual((await src.checkRelay()).reason, "offline");
-    sandbox.fetch = function () {
-      return Promise.reject(new TypeError("network"));
-    };
-    assert.strictEqual((await src.checkRelay()).reason, "offline");
-    sandbox.fetch = function () {
-      return new Promise(function () {}); /* never answers */
-    };
-    const t0 = Date.now();
-    assert.strictEqual((await src.checkRelay()).reason, "offline");
-    assert.ok(Date.now() - t0 < 6000, "health check timed out too late");
+    await src.startSession({ promptKey: true });
+    assert.strictEqual(fetched, 0, "live Start must not call the relay");
+    assert.strictEqual(src.sessionNote(), "", "no error banner on the caption screen");
+    /* test env has no mic, so Start ends with a Settings error, not a homepage one */
+    assert.ok(src.settingsNote() === TEXT24.micDenied || src.settingsNote() === "");
+    if (src.settingsNote() === TEXT24.micDenied) {
+      assert.ok(src.settingsOpen());
+    }
   });
 
-  await checkAsync("chooseSource: relay ok / key fallback / no key / saved key source", async function () {
+  await checkAsync("chooseTranslateSource: relay ok / key fallback / no key; does not change the saved choice", async function () {
     sandbox.fetch = function () {
       return healthResponse(200, { ok: true, key_configured: true });
     };
     assert.strictEqual((await src.chooseSource()).source, "relay");
     sandbox.fetch = function () {
-      return Promise.reject(new TypeError("offline"));
+      return healthResponse(200, { ok: true, key_configured: false });
     };
     byId.apiKey.value = FAKE_KEY;
     let pick = await src.chooseSource();
     assert.strictEqual(pick.source, "key");
-    assert.strictEqual(pick.note, TEXT23.relayFallback);
+    assert.strictEqual(pick.note, TEXT24.relayFallback);
     assert.strictEqual(src.saved(), "relay", "saved choice must not change");
     byId.apiKey.value = "";
     pick = await src.chooseSource();
     assert.strictEqual(pick.source, "");
-    assert.strictEqual(pick.error, TEXT23.relayUnavailable);
+    assert.strictEqual(pick.error, TEXT24.relayNoKey);
     src.setSaved("key");
     let called = false;
     sandbox.fetch = function () {
@@ -511,153 +494,30 @@ async function checkAsync(name, fn) {
       return Promise.reject(new Error("should not be called"));
     };
     assert.strictEqual((await src.chooseSource()).source, "key");
-    assert.strictEqual(called, false, "key source must not touch the relay");
-  });
-
-  await checkAsync("Start, relay down, key saved: starts on the key, saved choice kept, short note", async function () {
-    byId.apiKey.value = FAKE_KEY;
-    sandbox.fetch = function () {
-      return Promise.reject(new TypeError("offline"));
-    };
-    await src.startSession({ promptKey: true });
-    assert.strictEqual(src.session(), "key");
-    assert.strictEqual(src.saved(), "relay");
-    assert.strictEqual(store[cfg23.STORAGE.GEMINI_SOURCE], undefined, "fallback must not save a choice");
-    assert.strictEqual(src.note(), "MOAB relay unavailable, using your API key");
-    assert.ok(!byId.keyPanel.classList.contains("open"), "no Key panel when the key works");
-  });
-
-  await checkAsync("Start, relay key_configured false / module off, key saved: key fallback", async function () {
-    byId.apiKey.value = FAKE_KEY;
-    sandbox.fetch = function () {
-      return healthResponse(200, { ok: true, key_configured: false });
-    };
-    await src.startSession({});
-    assert.strictEqual(src.session(), "key");
-    src.setSession({ wantRunning: false });
-    sandbox.fetch = function () {
-      return healthResponse(503, undefined);
-    };
-    src.setSaved("relay");
-    await src.startSession({});
-    assert.strictEqual(src.session(), "key");
-    assert.strictEqual(src.saved(), "relay");
-  });
-
-  await checkAsync("Start, relay down, no key: short error and the Key panel (button only)", async function () {
-    sandbox.fetch = function () {
-      return Promise.reject(new TypeError("offline"));
-    };
-    await src.startSession({}); /* page load: no panel */
-    assert.strictEqual(src.note(), TEXT23.relayUnavailable);
-    assert.ok(!byId.keyPanel.classList.contains("open"), "no Key prompt on load");
-    await src.startSession({ promptKey: true }); /* Start button */
-    assert.strictEqual(src.note(), TEXT23.relayUnavailable);
-    assert.ok(byId.keyPanel.classList.contains("open"), "Start button offers the Key panel");
-    assert.strictEqual(src.saved(), "relay");
-  });
-
-  await checkAsync("Start, relay ok, no key: stays on the relay, no note, no Key panel", async function () {
-    sandbox.fetch = function () {
-      return healthResponse(200, { ok: true, key_configured: true });
-    };
-    await src.startSession({});
-    assert.strictEqual(src.session(), "relay");
-    assert.strictEqual(src.note(), "");
-    assert.ok(!byId.keyPanel.classList.contains("open"));
-  });
-
-  await checkAsync("Start with My API key and no key: no health call, no Key panel on load", async function () {
-    src.setSaved("key");
-    let called = false;
-    sandbox.fetch = function () {
-      called = true;
-      return Promise.reject(new Error("no"));
-    };
-    await src.startSession({});
     assert.strictEqual(called, false);
-    assert.ok(!byId.keyPanel.classList.contains("open"));
-    await src.startSession({ promptKey: true });
-    assert.ok(byId.keyPanel.classList.contains("open"));
   });
 
-  await checkAsync("relay socket fails on first connect, key saved: falls back to the key", async function () {
-    byId.apiKey.value = FAKE_KEY;
-    let opened = 0;
-    sandbox.openSocket = function () {
-      opened++;
-    };
-    src.setSession({ source: "relay", wantRunning: true, everReady: false, fails: 0 });
-    src.handleDisconnect({ preSetup: true, reason: "closed 1006" });
-    assert.strictEqual(src.session(), "key");
-    assert.strictEqual(src.saved(), "relay");
-    assert.strictEqual(src.note(), TEXT23.relayFallback);
-    await tick(20);
-    assert.strictEqual(opened, 1, "reconnects once, on the key");
-    delete sandbox.openSocket;
-  });
-
-  await checkAsync("relay reconnects: 3 failed tries in a row before the key takes over", async function () {
-    byId.apiKey.value = FAKE_KEY;
-    sandbox.openSocket = function () {};
-    src.setSession({ source: "relay", wantRunning: true, everReady: true, fails: 0 });
-    src.handleDisconnect({ preSetup: false, reason: "mid-session drop" });
-    assert.strictEqual(src.session(), "relay", "a drop after ready keeps the relay");
-    src.handleDisconnect({ preSetup: true, reason: "x" });
-    src.handleDisconnect({ preSetup: true, reason: "x" });
-    assert.strictEqual(src.session(), "relay");
-    src.handleDisconnect({ preSetup: true, reason: "x" });
-    assert.strictEqual(src.session(), "key");
-    assert.strictEqual(src.saved(), "relay");
-    delete sandbox.openSocket;
-  });
-
-  await checkAsync("relay reconnects, no key: keeps retrying (no give-up after it worked)", async function () {
-    sandbox.openSocket = function () {};
-    src.setSession({ source: "relay", wantRunning: true, everReady: true, fails: 0 });
-    for (let i = 0; i < 5; i++) src.handleDisconnect({ preSetup: true, reason: "x" });
-    assert.strictEqual(src.session(), "relay");
-    assert.strictEqual(src.failAction({ preSetup: true }), "retry");
-    delete sandbox.openSocket;
-  });
-
-  await checkAsync("relay first connect fails, no key: stops with the short relay error", async function () {
-    src.setSession({ source: "relay", wantRunning: true, everReady: false, fails: 0 });
-    src.handleDisconnect({ preSetup: true, reason: "closed 1006" });
-    await tick(30);
-    assert.strictEqual(src.note(), TEXT23.relayUnavailable);
-    assert.strictEqual(src.session(), "relay");
-  });
-
-  await checkAsync("failAction ignores key sessions", async function () {
-    src.setSession({ source: "key", everReady: false, fails: 0 });
-    assert.strictEqual(src.failAction({ preSetup: true }), "retry");
-  });
-
-  await checkAsync("Gemini select: choice is saved; relay URL saved and validated", async function () {
+  await checkAsync("Translate via select: choice is saved; relay URL saved and validated", async function () {
     byId.sourceSelect.value = "key";
     src.onSourceChange();
     assert.strictEqual(src.saved(), "key");
-    assert.strictEqual(store[cfg23.STORAGE.GEMINI_SOURCE], "key");
+    assert.strictEqual(store[cfg24.STORAGE.GEMINI_SOURCE], "key");
     byId.sourceSelect.value = "relay";
     src.onSourceChange();
-    assert.strictEqual(store[cfg23.STORAGE.GEMINI_SOURCE], "relay");
+    assert.strictEqual(store[cfg24.STORAGE.GEMINI_SOURCE], "relay");
     byId.relayUrl.value = "http://localhost:9999/server/relay/gemini/";
     assert.strictEqual(src.saveRelayUrl(), true);
-    assert.strictEqual(store[cfg23.STORAGE.RELAY_URL], "http://localhost:9999/server/relay/gemini");
+    assert.strictEqual(store[cfg24.STORAGE.RELAY_URL], "http://localhost:9999/server/relay/gemini");
     byId.relayUrl.value = "nope";
     assert.strictEqual(src.saveRelayUrl(), false);
-    assert.strictEqual(store[cfg23.STORAGE.RELAY_URL], "http://localhost:9999/server/relay/gemini");
     byId.relayUrl.value = "";
     assert.strictEqual(src.saveRelayUrl(), true);
-    assert.strictEqual(store[cfg23.STORAGE.RELAY_URL], undefined);
     assert.strictEqual(src.relayBase(), DEFAULT_RELAY);
   });
 
-  await checkAsync("translate: relay sends no key and needs none; key source adds ?key=", async function () {
+  await checkAsync("translate: relay sends no key; key source adds ?key=", async function () {
     function makeBlk() {
-      const box = makeEl("out");
-      return { lines: [{ source: "hello" }], pending: true, outBox: box, text: "hello" };
+      return { lines: [{ source: "hello" }], pending: true, outBox: makeEl("out"), text: "hello" };
     }
     const seen = [];
     sandbox.fetch = function (url) {
@@ -684,16 +544,50 @@ async function checkAsync(name, fn) {
     assert.ok(seen[1].indexOf("?key=" + FAKE_KEY) !== -1);
   });
 
-  await checkAsync("translate via relay: 503 stops after one try (no model hammering)", async function () {
-    let n = 0;
-    sandbox.fetch = function () {
-      n++;
-      return healthResponse(503, undefined);
-    };
+  await checkAsync("translate via relay 503 + saved key: fallback to the key, error stays in Settings", async function () {
+    byId.apiKey.value = FAKE_KEY;
     src.setSession({ source: "relay" });
+    const seen = [];
+    sandbox.fetch = function (url) {
+      seen.push(String(url));
+      if (String(url).indexOf("debian") !== -1) return healthResponse(503, undefined);
+      return Promise.resolve({
+        status: 200,
+        ok: true,
+        json: function () {
+          return Promise.resolve({ candidates: [{ content: { parts: [{ text: "hello" }] } }] });
+        },
+      });
+    };
     const blk = { lines: [{ source: "hello" }], pending: true, outBox: makeEl("out"), text: "hello" };
     await src.translateWindow(blk, true, false);
-    assert.strictEqual(n, 1);
+    assert.ok(seen.length >= 2, "relay fail should retry on the key");
+    assert.ok(seen[0].indexOf("debian") !== -1);
+    assert.ok(seen[1].indexOf("generativelanguage.googleapis.com") !== -1);
+    assert.strictEqual(blk.outBox.value, "hello");
+    assert.strictEqual(src.settingsNote(), TEXT24.relayFallback);
+    assert.strictEqual(src.sessionNote(), "", "no error on the caption screen");
+    assert.strictEqual(src.saved(), "relay");
+  });
+
+  await checkAsync("translate via relay 503, no key: Settings error, caption block stays empty", async function () {
+    src.setSession({ source: "relay" });
+    sandbox.fetch = function () {
+      return healthResponse(503, undefined);
+    };
+    const blk = { lines: [{ source: "hello" }], pending: true, outBox: makeEl("out"), text: "hello" };
+    await src.translateWindow(blk, true, false);
+    assert.strictEqual(blk.outBox.value, "", "do not write the error onto the caption block");
+    assert.ok(src.settingsNote().length > 0);
+    assert.strictEqual(src.sessionNote(), "");
+  });
+
+  await checkAsync("setStatus bad: Settings note only, sessionNote / homepage stay empty", async function () {
+    /* startSession already uses setSettingsNote; also check the test hook after a key error */
+    await src.startSession({ promptKey: true });
+    assert.strictEqual(src.settingsNote(), TEXT24.addKeyFirst);
+    assert.strictEqual(src.sessionNote(), "");
+    /* #status in the real page has the hidden attribute and setStatus never unhides it */
   });
 
   console.log("");

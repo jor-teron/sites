@@ -1,6 +1,6 @@
 /*
  * Caption for NEI — caption-for-nei.css
- * Version: 0.23 | First release: 27 Sep 2026 | Last edit: 7 Dec 2026
+ * Version: 0.24 | First release: 27 Sep 2026 | Last edit: 7 Dec 2026
  * Credit: personal project (Karbi Anglong / Assam)
  * Styles for caption-for-nei.html (moved from the inline <style> block).
  * v0.20: tidy top bar + Settings panel.
@@ -8,6 +8,7 @@
  * v0.22: 4px top-bar padding; Settings button is 95% of the full bar,
  * 15px in from the right edge; scrollbars hidden, scrolling kept.
  * v0.23: Gemini source select and MOAB relay URL row in Settings.
+ * v0.24: Translate via in Settings; error text only in #settingsNote, not on the caption screen.
  */
 /* Compact caption tool: top bar in normal page flow (scrolls away with the page);
    the whole page scrolls, newest caption lines at the top, scrollbar hidden */
@@ -228,6 +229,17 @@ main { padding: 12px 12px 16px; max-width: 900px; margin: 0 auto; }
   background: var(--ok);
 }
 #rpdNote { font-size: 0.72rem; color: var(--muted); max-width: 100%; }
+/* v0.24: errors and relay/key messages live only in Settings, never on the caption screen */
+#settingsNote {
+  display: none;
+  width: 100%;
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.35;
+}
+#settingsNote:not([hidden]) { display: block; }
+#settingsNote.bad { color: var(--bad); }
+#settingsNote.ok { color: var(--ok); }
 /* Gain slider (v0.17): mic boost. In Settings since v0.23 (same .field layout as Input / Model). */
 #gainSlider { width: 90px; accent-color: var(--accent); }
 #gainValue { min-width: 2.6em; font-variant-numeric: tabular-nums; }

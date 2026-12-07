@@ -1,6 +1,6 @@
 /**
  * Caption for NEI (Caption for North East India) — caption-for-nei_config.js
- * Version: 0.23
+ * Version: 0.24
  * First release: 27 Sep 2026
  * Last edit: 7 Dec 2026
  * Credit: personal project (Karbi Anglong / Assam)
@@ -10,7 +10,8 @@
  * Edit tunables, languages, storage keys and UI text here; leave the logic file for logic.
  * Never put a real API key in this file (the site is public). Use the Key panel,
  * or the shared (restricted) key file ../../../shared/script/api_keys.js (v0.17).
- * v0.23: Gemini source = MOAB relay (no key in the browser) or My API key.
+ * v0.23: Gemini source = MOAB relay or My API key.
+ * v0.24: live captions always use your API key; the relay is only for translation.
  */
 window.CFN_CONFIG = {
   /*
@@ -80,8 +81,7 @@ window.CFN_CONFIG = {
   BLOCK_COLORS: ["#3d8bfd", "#3dd68c", "#f5a524", "#c77dff", "#ff7a90", "#2ec4d6"],
   /* Background tint strength of a block (0 = none, 1 = solid accent) */
   BLOCK_TINT_ALPHA: 0.08,
-  /* Call startSession() on load. Relay source needs no key (health check first);
-     key source starts only when a key is saved. Never opens the Key panel on load. */
+  /* Call startSession() on load if a key is saved. Never opens the Key panel on load. */
   AUTO_START: true,
   /* Append/tee hour log on these clock minutes (0,5,10,...) */
   SAVE_MINUTES: 5,
@@ -197,19 +197,17 @@ window.CFN_CONFIG = {
   CHAT_API_BASE: "https://generativelanguage.googleapis.com/v1beta/models/",
 
   /*
-   * Gemini source (v0.23). "relay" = MOAB's Gemini relay (the key lives on the
-   * server, nothing is sent from here); "key" = My API key, straight to Google.
-   * The user's choice is remembered (STORAGE.GEMINI_SOURCE) and wins over this.
-   * Relay URL: base only, no key. Live socket = <base>/ws (http→ws, https→wss);
-   * chat = <base>/v1beta/models/<model>:generateContent; health = <base>/health.
+   * Translate via (v0.24; was Gemini source in v0.23). Applies only to Output /
+   * ABC-AI REST calls, never to live captions.
+   * "relay" = MOAB's Gemini relay (the key stays on the server); "key" = My API
+   * key, straight to Google. The user's choice is remembered (STORAGE.GEMINI_SOURCE).
+   * Relay URL: base only, no key. Chat = <base>/v1beta/models/<model>:generateContent;
+   * health = <base>/health (Check button). Live Transcribe always uses WS_BASE + key.
    */
   DEFAULT_GEMINI_SOURCE: "relay",
   DEFAULT_RELAY_URL: "https://debian.tail94ffdb.ts.net/server/relay/gemini",
-  /* Health check on Start (relay source only; one request, no polling) */
+  /* Health check timeout for the Check button and for translate fallback (no polling) */
   RELAY_HEALTH_TIMEOUT_MS: 4000,
-  /* Relay Live socket fails to open this many times in a row before a saved key
-     takes over: 1 on the first connect of a session, this many on a reconnect */
-  RELAY_RECONNECT_FALLBACK_TRIES: 3,
 
   /* Audio pipeline */
   AUDIO: {
@@ -295,7 +293,7 @@ window.CFN_CONFIG = {
     INPUT: "cfn_input_v1",
     /* Model dropdown: auto or a MODELS[].id that is On */
     MODEL: "cfn_model_v1",
-    /* Gemini source (v0.23): relay | key. The API key itself keeps API_KEY above. */
+    /* Translate via (v0.24): relay | key. Live captions always use API_KEY. */
     GEMINI_SOURCE: "cfn_gemini_source_v1",
     /* Relay URL override (v0.23); empty = DEFAULT_RELAY_URL */
     RELAY_URL: "cfn_relay_url_v1",
@@ -395,24 +393,21 @@ window.CFN_CONFIG = {
     autoSourceName: "an Indian language (Assamese, Hindi, Bengali or Nepali)",
     listening: "Listening",
     addKeyFirst: "Add an API key first.",
-    /* Gemini source and MOAB relay (v0.23) */
+    /* Translate via and MOAB relay (v0.24). These strings are shown only in Settings, never on the caption screen. */
     sourceRelay: "MOAB relay",
     sourceKey: "My API key",
     relayChecking: "Checking MOAB relay…",
     relayOk: "MOAB relay is ready.",
     relayFallback: "MOAB relay unavailable, using your API key",
-    /* Short: shown in the top bar (#sessionNote, one line) */
     relayUnavailable: "MOAB relay unavailable (laptop offline?)",
     relayNoKey: "MOAB relay has no Gemini key",
     relayOff: "MOAB relay is off",
     relayOrigin: "MOAB relay: this page is not allowed",
-    /* Shown in the relay row when Start fails and no key is saved */
     relayAddKeyHint: "Add your own API key (Key button), or try again later.",
     relayDown: "MOAB relay unavailable",
     relayUrlSaved: "Relay URL saved.",
     relayUrlReset: "Relay URL reset to the default.",
     relayUrlBad: "Enter a URL that starts with https:// (or http://).",
-    sourceChanged: "Source changed. Press Start.",
     sharedKeyPlaceholder: "Using the shared key — paste your own to override",
     gainTitle: "Mic boost (software gain before sending)",
     connecting: "Connecting…",

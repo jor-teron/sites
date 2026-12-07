@@ -1,6 +1,6 @@
 /**
  * Caption for NEI (Caption for North East India) — caption-for-nei_logic.js
- * Version: 0.23
+ * Version: 0.24
  * First release: 27 Sep 2026
  * Last edit: 7 Dec 2026
  * Credit: personal project (Karbi Anglong / Assam)
@@ -34,10 +34,10 @@
  *   v0.20: Settings button toggles #settingsPanel (starts closed).
  *   v0.21: About modal (#aboutBtn / #aboutModal); Settings button is a square.
  *   v0.22: Settings button fills 95% of the top bar; scrollbars hidden.
- *   v0.23: Gemini source = MOAB relay (default, no key here) or My API key.
- *   On Start the relay is health-checked; if it is down (or has no key, or is
- *   off, or its socket will not open) and a key is saved, this session runs on
- *   the key and the saved choice is left alone. No key = short error + Key panel.
+ *   v0.24: live captions always use your API key (Google Live WebSocket).
+ *   Translate via (MOAB relay by default, or My API key) applies only to Output /
+ *   ABC-AI REST calls. Errors are shown only in Settings (#settingsNote), never
+ *   on the caption screen; the status LED may still change colour.
  *
  * Does not name the cloud vendor in the UI.
  */
@@ -248,6 +248,7 @@ const logUsed = document.getElementById("logUsed");
 const logDownloadAllBtn = document.getElementById("logDownloadAllBtn");
 const gainSlider = document.getElementById("gainSlider");
 const gainValueEl = document.getElementById("gainValue");
+const settingsNoteEl = document.getElementById("settingsNote");
 
 /* Mic gain (v0.17): GainNodes in the meter and session graphs (mic → gain → …) */
 let micGain = loadMicGain();
@@ -258,14 +259,25 @@ let sessionGainNode = null;
  * Status + LED text.
  */
 function setStatus(message, kind) {
+  /* #status stays hidden (homepage). Errors go to Settings only (v0.24). */
   if (statusEl) {
     statusEl.textContent = message;
     statusEl.className = "status" + (kind ? " " + kind : "");
   }
-  if (kind === "bad" && liveNoteEl) {
-    liveNoteEl.textContent = message;
-    liveNoteEl.className = "";
-  }
+  if (kind === "bad") setSettingsNote(message, "bad");
+  else if (kind === "ok") setSettingsNote("");
+}
+
+/**
+ * Error / status text inside the Settings panel only. Never shown on the
+ * caption screen. kind "bad" is red; empty message hides the line.
+ */
+function setSettingsNote(message, kind) {
+  if (!settingsNoteEl) return;
+  const t = message || "";
+  settingsNoteEl.textContent = t;
+  settingsNoteEl.hidden = !t;
+  settingsNoteEl.className = "settings-note" + (kind ? " " + kind : "");
 }
 
 /**
@@ -476,9 +488,8 @@ function relayBase() {
   return relayUrlSaved || cleanRelayUrl(CONFIG.DEFAULT_RELAY_URL);
 }
 
-/** Live socket URL: relay = <base>/ws (no key); key = Google with ?key=. */
-function liveWsUrl(source, apiKey) {
-  if (source === "relay") return relayBase().replace(/^http/i, "ws") + "/ws";
+/** Live Transcribe socket: always Google, always with the in-app API key (v0.24). */
+function liveWsUrl(apiKey) {
   return WS_BASE + "?key=" + encodeURIComponent(apiKey);
 }
 
@@ -535,7 +546,8 @@ function relayErrorText(reason) {
  * a key is saved → key for this session only (note set); not ok and no key →
  * {source:"", error}. Key saved: key (the caller checks that a key exists).
  */
-async function chooseSource() {
+/** Which source Output / ABC-AI translation uses (never live captions). */
+async function chooseTranslateSource() {
   if (geminiSource !== "relay") return { source: "key", note: "" };
   const r = await checkRelay();
   if (r.ok) return { source: "relay", note: "" };
@@ -962,7 +974,8 @@ function startMeter() {
  */
 function renderSessionNote() {
   if (!sessionNoteEl) return;
-  const text = [noteSource, noteReconnect, noteAudio].filter(Boolean).join(" · ");
+  /* Errors stay in Settings. The top bar may only show the audio-tap hint. */
+  const text = noteAudio || "";
   sessionNoteEl.textContent = text;
   sessionNoteEl.hidden = !text;
 }
@@ -1854,13 +1867,7 @@ function onSourceChange() {
   } catch (err) {}
   if (relayNoteEl) relayNoteEl.textContent = "";
   renderRelayUi();
-  if (isRunning) {
-    stopSession().then(function () {
-      noteSource = "";
-      renderSessionNote();
-      setStatus(TEXT.sourceChanged);
-    });
-  }
+  sessionSource = geminiSource;
 }
 
 /** Save the relay URL field (empty = default). Returns true when it is valid. */
@@ -2137,10 +2144,12 @@ async function translateWindow(blk, wantTrans, wantAi) {
       return l.source;
     })
     .join("\n");
-  const viaRelay = sessionSource === "relay";
-  const googleKey = viaRelay ? "" : getApiKey() || (CONFIG.KEYS && CONFIG.KEYS.google) || "";
+  let viaRelay = sessionSource === "relay";
+  let googleKey = viaRelay ? "" : getApiKey() || (CONFIG.KEYS && CONFIG.KEYS.google) || "";
+  /* Errors go to Settings, not onto the caption block (v0.24). */
   function note(msg) {
-    if (wantTrans && blk.pending) setBlockTranslation(blk, msg, true);
+    setSettingsNote(msg, "bad");
+    if (wantTrans && blk.pending) setBlockTranslation(blk, "", true);
   }
   if (!viaRelay && !googleKey) {
     note(TEXT.translateNoKey);
@@ -2169,9 +2178,19 @@ async function translateWindow(blk, wantTrans, wantAi) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      if (viaRelay && (res.status === 502 || res.status === 503 || res.status === 504)) {
-        /* relay down / off / no key: trying another model will not help */
-        lastError = TEXT.relayDown;
+      if (viaRelay && (res.status === 502 || res.status === 503 || res.status === 504 || res.status === 403)) {
+        /* relay down / off / no key: retry this model on the API key if we have one */
+        lastError = res.status === 403 ? TEXT.relayOrigin : TEXT.relayDown;
+        const fallbackKey = getApiKey() || (CONFIG.KEYS && CONFIG.KEYS.google) || "";
+        if (fallbackKey) {
+          viaRelay = false;
+          googleKey = fallbackKey;
+          sessionSource = "key";
+          tried.pop();
+          setSettingsNote(TEXT.relayFallback, "bad");
+          logSessionEvent(TEXT.relayFallback);
+          continue;
+        }
         break;
       }
       const data = await res.json();
@@ -2211,9 +2230,9 @@ async function translateWindow(blk, wantTrans, wantAi) {
       lastError = TEXT.translateFailed;
     }
   }
-  if (lastError) setStatus(lastError, "bad");
-  else setStatus(TEXT.rpmCap, "bad");
-  note(TEXT.translateNoModel);
+  if (lastError) setSettingsNote(lastError, "bad");
+  else setSettingsNote(TEXT.rpmCap, "bad");
+  if (wantTrans && blk.pending) setBlockTranslation(blk, "", true);
 }
 
 /**
@@ -2299,49 +2318,17 @@ async function startSession(opts) {
   /* promptKey is only set from the Start button, never from AUTO_START
      on page load, so the app opens on the captions screen with panels closed. */
   startPrompted = !!(opts && opts.promptKey);
-  noteSource = "";
-  renderSessionNote();
   const tok = ++startToken;
-  if (geminiSource === "relay") {
-    /* Relay: no key needed. Health check first (one request); wantRunning holds
-       the Start while it runs, and Stop / a source change cancels it (startToken). */
-    wantRunning = true;
-    setToggleUi(true);
-    if (ledEl) ledEl.className = "wait";
-    setStatus(TEXT.relayChecking);
-    const pick = await chooseSource();
-    if (tok !== startToken) return;
-    if (!pick.source) {
-      wantRunning = false;
-      setToggleUi(false);
-      noteSource = pick.error || "";
-      renderSessionNote();
-      setStatus(pick.error, "bad");
-      if (relayNoteEl) relayNoteEl.textContent = pick.error + " " + (TEXT.relayAddKeyHint || "");
-      if (startPrompted) openKeyPanel();
-      return;
+  const apiKey = getApiKey();
+  if (!apiKey) {
+    if (startPrompted) {
+      openKeyPanel();
+      setSettingsNote(TEXT.addKeyFirst, "bad");
     }
-    sessionSource = pick.source;
-    if (pick.note) {
-      noteSource = pick.note;
-      renderSessionNote();
-      logSessionEvent(pick.note);
-    }
-  } else {
-    sessionSource = "key";
-    if (!getApiKey()) {
-      if (startPrompted) {
-        noteSource = TEXT.addKeyFirst || "";
-        renderSessionNote();
-        openKeyPanel();
-      }
-      setStatus(TEXT.addKeyFirst, "bad");
-      return;
-    }
-    wantRunning = true;
+    return;
   }
-  relayEverReady = false;
-  relayFails = 0;
+  setSettingsNote("");
+  wantRunning = true;
   reconnectTries = 0;
   reconnecting = false;
   preSetupFailures = 0;
@@ -2359,9 +2346,10 @@ async function startSession(opts) {
     setStatus(TEXT.micDenied, "bad");
     wantRunning = false;
     setToggleUi(false);
+    if (startPrompted) setSettingsOpen(true);
     return;
   }
-  if (!wantRunning) return; /* Stop pressed while the mic prompt was open */
+  if (tok !== startToken || !wantRunning) return; /* Stop pressed while the mic prompt was open */
   ensureAudioGraph();
   openSocket();
 }
@@ -2403,17 +2391,19 @@ function openSocket() {
   reconnectTimer = 0;
   if (!wantRunning) return;
   const apiKey = getApiKey();
-  if (sessionSource !== "relay" && !apiKey) {
+  if (!apiKey) {
     wantRunning = false;
     setToggleUi(false);
-    openKeyPanel();
-    setStatus(TEXT.addKeyFirst, "bad");
+    if (startPrompted) {
+      openKeyPanel();
+      setSettingsNote(TEXT.addKeyFirst, "bad");
+    }
     return;
   }
   const gen = ++socketGen;
   sessionReady = false;
   pcmLeftover = new Int16Array(0);
-  const ws = new WebSocket(liveWsUrl(sessionSource, apiKey));
+  const ws = new WebSocket(liveWsUrl(apiKey));
   socket = ws;
   ws.onopen = function () {
     if (gen !== socketGen) return;
@@ -2525,18 +2515,6 @@ function handleDisconnect(info) {
     setStatus(TEXT.stoppedServer);
     return;
   }
-  /* Relay socket would not open: a saved key takes over (this session only),
-     or, on the very first connect with no key, stop with a short error. */
-  const act = relayFailAction(info);
-  if (act === "fallback") {
-    switchSessionToKey();
-    scheduleReconnect(0, info.reason);
-    return;
-  }
-  if (act === "giveup") {
-    giveUpRelay();
-    return;
-  }
   if (info.preSetup && setupUsedResumption) {
     if (setupUsedHandle) {
       resumeHandle = "";
@@ -2568,10 +2546,11 @@ function scheduleReconnect(delay, reason) {
   if (reconnectTries > maxTries) {
     wantRunning = false;
     reconnecting = false;
-    noteReconnect = TEXT.reconnectGaveUp || "";
+    noteReconnect = "";
     renderSessionNote();
     setToggleUi(false);
     setStatus(TEXT.reconnectGaveUp, "bad");
+    if (ledEl) ledEl.className = "";
     logSessionEvent(TEXT.logGaveUp);
     return;
   }
@@ -2580,7 +2559,7 @@ function scheduleReconnect(delay, reason) {
   const wait = delay == null ? Math.min(max, base * Math.pow(2, reconnectTries - 1)) : delay;
   noteReconnect = fmtText(TEXT.reconnecting, { n: reconnectTries });
   renderSessionNote();
-  setStatus(noteReconnect, "bad");
+  setSettingsNote(noteReconnect, "bad");
   logSessionEvent(fmtText(TEXT.logReconnect, { n: reconnectTries, why: reason || "" }));
   reconnectTimer = setTimeout(openSocket, wait);
 }
@@ -2782,13 +2761,27 @@ function exportTestApi() {
       liveWsUrl: liveWsUrl,
       chatUrl: chatUrl,
       checkRelay: checkRelay,
-      chooseSource: chooseSource,
-      failAction: relayFailAction,
+      chooseSource: chooseTranslateSource,
       handleDisconnect: handleDisconnect,
       startSession: startSession,
       onSourceChange: onSourceChange,
       saveRelayUrl: saveRelayUrl,
       translateWindow: translateWindow,
+      settingsNote: function () {
+        return settingsNoteEl ? String(settingsNoteEl.textContent || "") : "";
+      },
+      settingsNoteHidden: function () {
+        return !settingsNoteEl || !!settingsNoteEl.hidden || !String(settingsNoteEl.textContent || "").trim();
+      },
+      sessionNote: function () {
+        return sessionNoteEl ? String(sessionNoteEl.textContent || "") : "";
+      },
+      settingsOpen: function () {
+        return !!(settingsPanel && settingsPanel.classList.contains("open"));
+      },
+      keyPanelOpen: function () {
+        return !!(keyPanel && keyPanel.classList.contains("open"));
+      },
     },
     reset: function () {
       if (lineList) lineList.innerHTML = "";
