@@ -1,12 +1,12 @@
-# Caption for NEI (Caption for North East India)
+# NEI Caption
 
 Personal live captions for English, Assamese, Hindi, Bengali, and Nepali.
 
-Formerly **Live Subtitle for Assam** (`tools/live-subtitle-assam/`, v0.11). The old URL redirects here, and the saved key, RPD counts and hour logs are copied once to the new storage keys.
+Formerly **Live Subtitle for Assam** (`tools/live-subtitle-assam/`, v0.11) and **Caption for NEI** (`tools/caption-for-nei/`). Those folders were removed in v0.25 (no redirect). Saved keys and settings are copied once from the old `cfn_` (or leftover `lsa_`) localStorage keys onto the `nc_` keys, then the old keys are removed.
 
 | | |
 |---|---|
-| Version | **0.24** (API Edition) |
+| Version | **0.25** (API Edition) |
 | First release | 27 Sep 2026 |
 | Last edit | 7 Dec 2026 |
 | Credit | Personal project (Karbi Anglong / Assam) |
@@ -19,11 +19,11 @@ Formerly **Live Subtitle for Assam** (`tools/live-subtitle-assam/`, v0.11). The 
 
 ## Run
 
-Open `caption-for-nei.html` (or the folder / `index.html`, which redirects) in Chrome over **https** or **localhost**. GitHub Pages works.
+Open `nei-caption.html` (or the folder / `index.html`, which redirects) in Chrome over **https** or **localhost**. GitHub Pages works.
 
-**Page (v0.24):** `caption-for-nei.html` is the only page. The top row shows Start/Stop, the status LED, the gain meter, and a square Settings button (⚙, 95% of the full top-bar height, 15px in from the right edge). Settings starts closed and is grouped: **Input** (Device — Microphone only for now, Gain), **Transcribe** (Spoken language, Transcribe via, Model), **Romanization**, **Translation** (language and Translation via), **Connection** (Gemini API key, always visible; MOAB relay URL when either via-setting is the relay; status/error line), **Tools** (Copy, Clear, Log, About). About opens a modal on this page (`about.html` is removed). Scrollbars are hidden; the page still scrolls. `index.html` still redirects to it. The old `caption-for-nei_full.html` and `caption-for-nei_lite.html` URLs are removed.
+**Page (v0.25):** `nei-caption.html` is the only page. The top row shows Start/Stop, the status LED, the gain meter, and a square Settings button (⚙, 95% of the full top-bar height, 15px in from the right edge). Settings starts closed and is grouped: **Input** (Device — Microphone only for now, Gain), **Transcribe** (Spoken language, Transcribe via, Model), **Romanization**, **Translation** (language and Translation via), **Connection** (Gemini API key, always visible; MOAB relay URL when either via-setting is the relay; status/error line), **Tools** (Copy, Clear, Log, About). About opens a modal on this page (`about.html` is removed). Scrollbars are hidden; the page still scrolls. `index.html` still redirects to it. The old `caption-for-nei_full.html` and `caption-for-nei_lite.html` URLs are removed.
 
-**Mic (v0.17):** `MIC_GAIN` (2.0, clamped 0.5–4) boosts the mic with a GainNode before audio goes to Google and to the level bar. The Gain slider (in Settings since v0.23) changes it live and saves it (`cfn_mic_gain_v1`). The mic level meter stays on the top bar. `MIC_NOISE_SUPPRESSION` false, `MIC_AUTO_GAIN` true, `MIC_ECHO_CANCEL` true.
+**Mic (v0.17):** `MIC_GAIN` (2.0, clamped 0.5–4) boosts the mic with a GainNode before audio goes to Google and to the level bar. The Gain slider (in Settings since v0.23) changes it live and saves it (`nc_mic_gain_v1`). The mic level meter stays on the top bar. `MIC_NOISE_SUPPRESSION` false, `MIC_AUTO_GAIN` true, `MIC_ECHO_CANCEL` true.
 
 **Shared key (v0.17):** the page loads `../../script/api_keys.js` (optional; `window.SITES_KEYS.GEMINI`, template `script/api_keys.sample.js`). Key order: saved in this browser → shared key (non-empty, not `PASTE_YOUR_KEY_HERE`) → Settings → Connection asks. That file is public: restrict the key in Google Cloud (referrers, Generative Language API only, no billing).
 
@@ -37,31 +37,31 @@ python3 -m http.server 8080
 4. Translation (English, Hindi, Assamese, Bengali, Nepali) only when you need Translation (uses Flash-Lite quota)
 5. Romanization: Off / Local / AI (default Local; AI uses the same source as Translation via)
 
-Every user setting is remembered in this browser: Spoken language (`cfn_input_v1`), Romanization (`cfn_abc_mode_v1`), Translation (`cfn_output_v1`), Model (`cfn_model_v1`), Gain (`cfn_mic_gain_v1`), Transcribe via (`cfn_transcribe_source_v1`: `key` or `relay`, default `key`), Translation via (`cfn_translate_source_v1`: `relay` or `key`, default `relay`), the relay URL (`cfn_relay_url_v1`, empty = default) and the API key (`cfn_gemini_api_key_v01`). A leftover v0.23 `cfn_gemini_source_v1` is copied to Translation via only. A saved Spoken language or Model that is no longer a valid option falls back to the default. Settings and Log start closed and are not remembered. The API key field is always visible in Connection. Pressing Start when a key is required and missing opens Settings and focuses the key field; a page load never does. Errors are shown only in Settings → Connection, not on the caption screen. Do not commit a real key.
+Every user setting is remembered in this browser: Spoken language (`nc_input_v1`), Romanization (`nc_abc_mode_v1`), Translation (`nc_output_v1`), Model (`nc_model_v1`), Gain (`nc_mic_gain_v1`), Transcribe via (`nc_transcribe_source_v1`: `key` or `relay`, default `key`), Translation via (`nc_translate_source_v1`: `relay` or `key`, default `relay`), the relay URL (`nc_relay_url_v1`, empty = default) and the API key (`nc_gemini_api_key_v01`). A leftover v0.23 `nc_gemini_source_v1` is copied to Translation via only. A saved Spoken language or Model that is no longer a valid option falls back to the default. Settings and Log start closed and are not remembered. The API key field is always visible in Connection. Pressing Start when a key is required and missing opens Settings and focuses the key field; a page load never does. Errors are shown only in Settings → Connection, not on the caption screen. Do not commit a real key.
 
 ## Files
 
 | File | Role |
 |---|---|
-| `index.html` | Redirect to `caption-for-nei.html` |
-| `caption-for-nei.html` | The page (tidy top bar, Settings panel and About modal, markup only) |
-| `caption-for-nei.css` | Styles |
-| `caption-for-nei_config.js` | Window, block colours, split, models, RPM/RPD, vocab list, languages, storage keys, UI text |
-| `caption-for-nei_logic.js` | Mic, Live captions, time windows / blocks, ABC line, chat translate, logs, storage migration |
-| `caption-for-nei_commit_test.js` | C-R3 node simulation of live-row → card commit (`node caption-for-nei_commit_test.js`) |
-| `caption-for-nei_roman.js` | Local romanizer engine (`CFN_ROMAN.romanize(text, lang)`) |
-| `caption-for-nei_roman_deva.js` | Devanagari tables (Hindi, Nepali) |
-| `caption-for-nei_roman_beng.js` | Bengali-script tables (Assamese, Bengali) |
+| `index.html` | Redirect to `nei-caption.html` |
+| `nei-caption.html` | The page (tidy top bar, Settings panel and About modal, markup only) |
+| `nei-caption.css` | Styles |
+| `nei-caption_config.js` | Window, block colours, split, models, RPM/RPD, vocab list, languages, storage keys, UI text |
+| `nei-caption_logic.js` | Mic, Live captions, time windows / blocks, ABC line, chat translate, logs, storage migration |
+| `nei-caption_commit_test.js` | C-R3 node simulation of live-row → card commit (`node nei-caption_commit_test.js`) |
+| `nei-caption_roman.js` | Local romanizer engine (`CFN_ROMAN.romanize(text, lang)`) |
+| `nei-caption_roman_deva.js` | Devanagari tables (Hindi, Nepali) |
+| `nei-caption_roman_beng.js` | Bengali-script tables (Assamese, Bengali) |
 | `roman_hi.csv` `roman_ne.csv` `roman_as.csv` `roman_bn.csv` | Word lists for the romanizer (`native,roman`) |
 | `city.csv` `town.csv` `surname.csv` `vocab.csv` | Recognition bias |
 | `favicon.svg` | Browser tab icon |
-| `caption-for-nei_icon.png` | Hub icon |
+| `nei-caption_icon.png` | Hub icon |
 
 ## Config
 
-Edit `caption-for-nei_config.js` only when you can. `caption-for-nei_logic.js` can be replaced later.
+Edit `nei-caption_config.js` only when you can. `nei-caption_logic.js` can be replaced later.
 
-- `WINDOW_SEC` — window length in seconds (5; config only since v0.15 — the old `cfn_window_sec_v1` key is ignored)  
+- `WINDOW_SEC` — window length in seconds (5; config only since v0.15 — the old window-sec key is ignored)  
 - `WINDOW_PAUSE_GAP_MS` / `WINDOW_MAX_EXTRA_SEC` — pause check at window end (600 ms / 1.25 s)  
 - `BLOCK_COLORS` / `BLOCK_TINT_ALPHA` — block accent colours (cycled) and tint strength  
 - `LINE_MAX_WORDS` — cut a line without punctuation after this many words (15; was `WORD_SPLIT`)  
@@ -71,8 +71,8 @@ Edit `caption-for-nei_config.js` only when you can. `caption-for-nei_logic.js` c
 - `PINNED_MODEL` — `"auto"` or a model id  
 - `DEFAULT_TRANSCRIBE_SOURCE` (`"key"`), `DEFAULT_TRANSLATE_SOURCE` (`"relay"`), `DEFAULT_RELAY_URL`, `RELAY_HEALTH_TIMEOUT_MS` (4000), `RELAY_RECONNECT_FALLBACK_TRIES` (3) — Transcribe via / Translation via defaults (v0.24)  
 - `VOCAB_FILES` — extra csv lists  
-- `ABC_MODE` — default ABC mode (`"off"`, `"local"`, `"ai"`); the top-bar choice is saved in `cfn_abc_mode_v1`
-- `DEFAULT_OUTPUT` — Output default (`"off"`); the choice is saved in `cfn_output_v1`  
+- `ABC_MODE` — default ABC mode (`"off"`, `"local"`, `"ai"`); the top-bar choice is saved in `nc_abc_mode_v1`
+- `DEFAULT_OUTPUT` — Output default (`"off"`); the choice is saved in `nc_output_v1`  
 - `ROMAN_WORD_FILES` — word list per language  
 - `ROMAN_AUTO_DEVANAGARI_LANG` / `ROMAN_AUTO_BENGALI_SCRIPT_LANG` — rules used for Input Auto (`hi` / `as`)  
 - `ROMAN_STYLE` — everyday spelling (`aa`/`a`, `ee`/`i`, `oo`/`u`, `v`/`w`, nasal `n`/`m`)  
@@ -99,9 +99,9 @@ Settings has two separate choices, each remembered on its own.
 | **Translation via** | MOAB relay / My API key | MOAB relay | Translation / Romanization-AI REST calls |
 
 - **My API key:** Google, with the key from Settings → Connection (or the shared key file). Transcribe via this option does not health-check the relay on Start.
-- **MOAB relay:** `wss://<relay>/ws` for live captions, `POST <relay>/v1beta/models/<model>:generateContent` for Translation. No key is sent. Default relay URL `https://debian.tail94ffdb.ts.net/server/relay/gemini` (`DEFAULT_RELAY_URL`, saved as `cfn_relay_url_v1`). The URL row is shown when either setting is MOAB relay.
+- **MOAB relay:** `wss://<relay>/ws` for live captions, `POST <relay>/v1beta/models/<model>:generateContent` for Translation. No key is sent. Default relay URL `https://debian.tail94ffdb.ts.net/server/relay/gemini` (`DEFAULT_RELAY_URL`, saved as `nc_relay_url_v1`). The URL row is shown when either setting is MOAB relay.
 - **Fallback:** if the chosen relay is down, has no key, is off, or refuses the origin, **and a key is saved**, that path uses the key for this session only and Settings says *MOAB relay unavailable, using your API key*. The saved choice is not changed. No key = a short error in Settings → Connection; the Start button also opens Settings and focuses the key field. A page load never opens a panel.
-- A leftover v0.23 `cfn_gemini_source_v1` is copied once to `cfn_translate_source_v1` (Translation via only). Transcribe via is not migrated and stays at its default (My API key) until the user changes it.
+- A leftover v0.23 `nc_gemini_source_v1` is copied once to `nc_translate_source_v1` (Translation via only). Transcribe via is not migrated and stays at its default (My API key) until the user changes it.
 - **Errors stay in Settings → Connection** (`#settingsNote`). The caption screen does not show error banners or notes. The status LED may still turn amber or off. *Tap anywhere to start audio* can still appear on the top bar (that is a prompt, not an error).
 
 ## Languages
@@ -150,7 +150,7 @@ Switching the mode re-renders the ABC lines on the blocks already on screen. AI 
 
 ### Local romanizer
 
-- Engine: `caption-for-nei_roman.js`; tables in `caption-for-nei_roman_deva.js` and `caption-for-nei_roman_beng.js`.  
+- Engine: `nei-caption_roman.js`; tables in `nei-caption_roman_deva.js` and `nei-caption_roman_beng.js`.  
 - Language = the Input choice (Hindi, Nepali, Assamese, Bengali). With Auto, Devanagari uses Hindi rules and Bengali script uses Assamese rules (config).  
 - Handles vowels, matras, nukta letters (क़ ज़ ड़ फ़ … ড় ঢ় য়), anusvara / chandrabindu / visarga, conjuncts, khanda ta ৎ, Assamese ৰ ৱ, digits → 0–9, danda → `.`.  
 - Inherent vowel: `a` for Hindi/Nepali, `o` for Assamese/Bengali. Word-final and common medial schwa deletion (कमल → kamal, समझना → samajhna).  
@@ -163,7 +163,7 @@ One chat request per **window** (none when Input = Output language), holding onl
 
 ## Logs
 
-Hour logs (Log panel, `cfn_hour_YYYY-MM-DD_HH`) keep one entry per window block:
+Hour logs (Log panel, `nc_hour_YYYY-MM-DD_HH`) keep one entry per window block:
 
 ```
 2026-09-28 10:15:02 IST
@@ -193,9 +193,10 @@ TR: My name is Jor. How are you?
 
 ## Changelog
 
+- **v0.25 (7 Dec 2026):** renamed to **NEI Caption**. The app folder is `apps/tools/nei-caption/`, files are `nei-caption*`, and localStorage keys use the `nc_` prefix (a one-time copy from the old `cfn_` keys keeps the API key and settings, then the old keys are removed). The old `caption-for-nei/` and `live-subtitle-assam/` folders are gone (no redirect).
 - **v0.24 (7 Dec 2026):** Settings is grouped into Input, Transcribe, Romanization, Translation, Connection and Tools. **Transcribe via** (My API key default, or MOAB relay) and **Translation via** (MOAB relay default, or My API key) are saved separately (`cfn_transcribe_source_v1`, `cfn_translate_source_v1`). A leftover `cfn_gemini_source_v1` is migrated to Translation via only. If the chosen relay is down and a key is saved, that path falls back to the key for this session. Transcribe via My API key does not health-check the relay on Start. The Gemini API key field is always visible in Connection (the separate Key button is gone); Start with no key opens Settings and focuses that field. The Input Device list has Microphone only for now. Errors are shown only in Settings → Connection, not on the caption screen.
 - **v0.23 (7 Dec 2026):** the Gain slider and its value move from the top bar into Settings (still live, still saved as `cfn_mic_gain_v1`, default `MIC_GAIN` 2.0). The mic level meter stays on the top bar.
-- **v0.23 (7 Dec 2026):** Gemini source. Settings gets a **Gemini** select: **MOAB relay** (default, no key in this browser) or **My API key** (as before), plus a relay URL row (Save / Default / Check). Relay Start does one health check; if the relay is down, has no key, is off, or its socket will not open, and a key is saved, the session runs on the key and the saved choice is kept (short top-bar note). No key = short relay error and the Key row on the Start button. Relay URLs never carry a key. Auto start no longer needs a key with MOAB relay. New storage keys `cfn_gemini_source_v1`, `cfn_relay_url_v1`. Tests added to `caption-for-nei_commit_test.js`.
+- **v0.23 (7 Dec 2026):** Gemini source. Settings gets a **Gemini** select: **MOAB relay** (default, no key in this browser) or **My API key** (as before), plus a relay URL row (Save / Default / Check). Relay Start does one health check; if the relay is down, has no key, is off, or its socket will not open, and a key is saved, the session runs on the key and the saved choice is kept (short top-bar note). No key = short relay error and the Key row on the Start button. Relay URLs never carry a key. Auto start no longer needs a key with MOAB relay. New storage keys `cfn_gemini_source_v1`, `cfn_relay_url_v1`. Tests added to `nei-caption_commit_test.js`.
 - **v0.22 (5 Dec 2026):** top-bar vertical padding is 4px, so the Settings button can be 95% of the full bar height (on a wrapped phone row, 95% of its own line). The button sits 15px in from the right edge. Scrollbars are hidden everywhere; scrolling still works.
 - **v0.21 (5 Dec 2026):** larger Settings button (a square, 95% of the top-row height, with the ⚙ filling most of it). About moves into a modal on the page, opened from Settings; `about.html` is removed. The modal starts closed and is not remembered.
 - **v0.20 (5 Dec 2026):** tidy top bar. Start/Stop, the status LED, the gain meter and the Gain slider stay visible; other controls move into a Settings panel (starts closed). The parked translation feature (C-R2) still needs its own future version number.

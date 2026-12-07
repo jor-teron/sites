@@ -1,17 +1,18 @@
 /**
- * Caption for NEI (Caption for North East India) — caption-for-nei_config.js
- * Version: 0.24
+ * NEI Caption — nei-caption_config.js
+ * Version: 0.25
  * First release: 27 Sep 2026
  * Last edit: 7 Dec 2026
  * Credit: personal project (Karbi Anglong / Assam)
  *
- * Loaded first (before the caption-for-nei_roman*.js files and caption-for-nei_logic.js).
+ * Loaded first (before the nei-caption_roman*.js files and nei-caption_logic.js).
  * window.CFN_CONFIG is merged into CONFIG and also read by the romanizer.
  * Edit tunables, languages, storage keys and UI text here; leave the logic file for logic.
  * Never put a real API key in this file (the site is public). Use Settings → Connection,
  * or the shared (restricted) key file ../../../shared/script/api_keys.js (v0.17).
  * v0.23: Gemini source = MOAB relay or My API key.
  * v0.24: Settings grouped; Transcribe via and Translation via are separate (relay or My API key).
+ * v0.25: renamed to NEI Caption; localStorage keys use the nc_ prefix.
  */
 window.CFN_CONFIG = {
   /*
@@ -60,7 +61,7 @@ window.CFN_CONFIG = {
    * Time-windowed blocks. Every line finalised during one window goes into
    * that window's block, and the window gets ONE chat request (only its own
    * text, no earlier blocks). Empty windows send nothing and draw nothing.
-   * v0.15: set here only (no top-bar field; the old cfn_window_sec_v1 key is ignored).
+   * v0.15: set here only (no top-bar field; the old window-sec key is ignored).
    */
   WINDOW_SEC: 5,
   /*
@@ -89,7 +90,7 @@ window.CFN_CONFIG = {
   TEE_CHECK_MS: 15000,
   /*
    * ABC (romanized line under each original line) default mode: "off" | "local" | "ai".
-   * local = caption-for-nei_roman.js (rules + word lists, no network).
+   * local = nei-caption_roman.js (rules + word lists, no network).
    * ai = ask the chat model too (falls back to local). The user's choice is
    * remembered in localStorage (STORAGE.ABC_MODE) and wins over this.
    * Input English: no ABC line at all (any mode), and AI never asks for it.
@@ -168,7 +169,7 @@ window.CFN_CONFIG = {
     nasalLabial: "m",               /* ं before p/b/m: sambandh */
   },
   /*
-   * Per-language overrides on top of caption-for-nei_roman_deva.js /
+   * Per-language overrides on top of nei-caption_roman_deva.js /
    * _beng.js langs (keys: inherent, consonants, initialVowels, style,
    * glideY, diphthong, medialBlockAfterInitial, keepFinalAfterCluster, suffixes).
    */
@@ -199,7 +200,7 @@ window.CFN_CONFIG = {
   /*
    * Transcribe via / Translation via (v0.24). Each is "key" (My API key, straight
    * to Google) or "relay" (MOAB's Gemini relay; the key stays on the server).
-   * Choices are remembered separately. A v0.23 cfn_gemini_source_v1 value is
+   * Choices are remembered separately. A leftover v0.23 Gemini-source value is
    * migrated to Translation via only; Transcribe via defaults to "key".
    * Relay URL: base only, no key. Live = <base>/ws (http→ws, https→wss);
    * chat = <base>/v1beta/models/<model>:generateContent; health = <base>/health.
@@ -281,54 +282,67 @@ window.CFN_CONFIG = {
   FALLBACK_OUTPUT_NAME: "English",
 
   /*
-   * localStorage keys (prefix cfn_). Hour logs are HOUR_PREFIX + YYYY-MM-DD_HH (IST).
+   * localStorage keys (prefix nc_). Hour logs are HOUR_PREFIX + YYYY-MM-DD_HH (IST).
    */
   STORAGE: {
-    API_KEY: "cfn_gemini_api_key_v01",
-    RPD: "cfn_rpd_utc_v1",
-    HOUR_PREFIX: "cfn_hour_",
+    API_KEY: "nc_gemini_api_key_v01",
+    RPD: "nc_rpd_utc_v1",
+    HOUR_PREFIX: "nc_hour_",
     /* ABC mode chosen on the top bar: off | local | ai */
-    ABC_MODE: "cfn_abc_mode_v1",
+    ABC_MODE: "nc_abc_mode_v1",
     /* Output / Translation engine target: off | en | hi | as | bn | ne (v0.18).
        New key, so a first visit still uses DEFAULT_OUTPUT ("off"). Saved
        choices are remembered; ABC's existing key is not bumped. */
-    OUTPUT: "cfn_output_v1",
+    OUTPUT: "nc_output_v1",
     /* Mic gain from the Gain slider (v0.17; the slider is in Settings since v0.23) */
-    MIC_GAIN: "cfn_mic_gain_v1",
+    MIC_GAIN: "nc_mic_gain_v1",
     /* Input language: auto or an INPUT_LANGUAGES code */
-    INPUT: "cfn_input_v1",
+    INPUT: "nc_input_v1",
     /* Model dropdown: auto or a MODELS[].id that is On */
-    MODEL: "cfn_model_v1",
+    MODEL: "nc_model_v1",
     /* Transcribe via (v0.24): key | relay. Default "key". */
-    TRANSCRIBE_SOURCE: "cfn_transcribe_source_v1",
-    /* Translation via (v0.24): relay | key. Default "relay". Stored as cfn_translate_source_v1. */
-    TRANSLATE_SOURCE: "cfn_translate_source_v1",
+    TRANSCRIBE_SOURCE: "nc_transcribe_source_v1",
+    /* Translation via (v0.24): relay | key. Default "relay". Stored as nc_translate_source_v1. */
+    TRANSLATE_SOURCE: "nc_translate_source_v1",
     /* v0.23 single source; migrated to TRANSLATE_SOURCE only, then left in place. */
-    GEMINI_SOURCE: "cfn_gemini_source_v1",
+    GEMINI_SOURCE: "nc_gemini_source_v1",
     /* Relay URL override (v0.23); empty = DEFAULT_RELAY_URL */
-    RELAY_URL: "cfn_relay_url_v1",
+    RELAY_URL: "nc_relay_url_v1",
   },
   /* Rough browser quota shown in the Log panel */
   STORAGE_QUOTA_KB: 5000,
   /*
-   * One-time migration from the old "Live Subtitle for Assam" keys (v0.11).
-   * migrateLegacyStorage() copies old → new only when the new key is empty.
-   * Old keys are left in place.
+   * One-time migration onto the nc_ prefix (v0.25). Old names appear only here.
+   * migrateLegacyStorage() copies old → new only when the new key is empty,
+   * then removes the old key. Leftover Live Subtitle for Assam (lsa_*) keys
+   * are also copied onto the same nc_ keys.
    */
   LEGACY_STORAGE_KEYS: {
-    lsa_gemini_api_key_v01: "cfn_gemini_api_key_v01",
-    lsa_rpd_utc_v1: "cfn_rpd_utc_v1",
+    cfn_gemini_api_key_v01: "nc_gemini_api_key_v01",
+    cfn_rpd_utc_v1: "nc_rpd_utc_v1",
+    cfn_abc_mode_v1: "nc_abc_mode_v1",
+    cfn_output_v1: "nc_output_v1",
+    cfn_mic_gain_v1: "nc_mic_gain_v1",
+    cfn_input_v1: "nc_input_v1",
+    cfn_model_v1: "nc_model_v1",
+    cfn_transcribe_source_v1: "nc_transcribe_source_v1",
+    cfn_translate_source_v1: "nc_translate_source_v1",
+    cfn_gemini_source_v1: "nc_gemini_source_v1",
+    cfn_relay_url_v1: "nc_relay_url_v1",
+    lsa_gemini_api_key_v01: "nc_gemini_api_key_v01",
+    lsa_rpd_utc_v1: "nc_rpd_utc_v1",
   },
-  /* Prefix migration: every lsa_hour_* key → cfn_hour_* */
+  /* Prefix migration: every cfn_* key → nc_* (including hour logs); lsa_hour_* → nc_hour_* */
   LEGACY_STORAGE_PREFIXES: {
-    lsa_hour_: "cfn_hour_",
+    cfn_: "nc_",
+    lsa_hour_: "nc_hour_",
   },
 
   /* Time zone for log stamps and hour buckets */
   TIME_ZONE: "Asia/Kolkata",
   TIME_ZONE_LABEL: "IST",
   /* Downloaded log file names: <prefix>YYYY-MM-DD_HH.txt and <prefix>all-YYYY-MM-DD.txt */
-  LOG_FILE_PREFIX: "cfn-",
+  LOG_FILE_PREFIX: "nc-",
   /* Hour log entry (one per window block): stamp, then each original line with
      "ABC: <roman>" under it (when shown), then "TR: <translation>" (when there is one) */
   LOG_ABC_PREFIX: "ABC: ",
@@ -379,7 +393,7 @@ window.CFN_CONFIG = {
     keySaved: "Key saved on this device.",
     keyCleared: "Key cleared.",
     rpmCap: "All chat models at RPM cap. Wait.",
-    providerOff: "Turn that provider on and add KEYS in caption-for-nei_config.js",
+    providerOff: "Turn that provider on and add KEYS in nei-caption_config.js",
     translateFailedShort: "Translation failed",
     translateFailed: "Translation failed.",
     /* Faint placeholder in a block's translation line while its request runs */

@@ -1,12 +1,12 @@
 /**
- * Caption for NEI — caption-for-nei_roman_beng.js
+ * NEI Caption — nei-caption_roman_beng.js
  * Version: 0.16
  * First release: 28 Sep 2026
  * Last edit: 28 Sep 2026
  * Credit: personal project (Karbi Anglong / Assam)
  *
  * Bengali-script data tables (Assamese + Bengali) for the local ABC
- * romanizer (caption-for-nei_roman.js). Data only, no logic.
+ * romanizer (nei-caption_roman.js). Data only, no logic.
  * Tokens: "@A" "@I" "@U" long vowels, "@N" nasal (see the deva file).
  * ড় ঢ় য় are stored as base + nukta (়) because Unicode NFC splits them.
  */

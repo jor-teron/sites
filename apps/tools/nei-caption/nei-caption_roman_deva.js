@@ -1,12 +1,12 @@
 /**
- * Caption for NEI — caption-for-nei_roman_deva.js
+ * NEI Caption — nei-caption_roman_deva.js
  * Version: 0.16
  * First release: 28 Sep 2026
  * Last edit: 28 Sep 2026
  * Credit: personal project (Karbi Anglong / Assam)
  *
  * Devanagari data tables (Hindi + Nepali) for the local ABC romanizer
- * (caption-for-nei_roman.js). Data only, no logic.
+ * (nei-caption_roman.js). Data only, no logic.
  *
  * Tokens resolved by the engine using CFN_CONFIG.ROMAN_STYLE:
  *   "@A" long a (aa / a)   "@I" long i (ee / i)   "@U" long u (oo / u)

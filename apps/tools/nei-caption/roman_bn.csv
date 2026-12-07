@@ -1,5 +1,5 @@
-# Caption for NEI — roman_bn.csv
-# Bengali word list for the local ABC romanizer (caption-for-nei_roman.js).
+# NEI Caption — roman_bn.csv
+# Bengali word list for the local ABC romanizer (nei-caption_roman.js).
 # Whole words here win over the rules. Format: native,roman (one per line).
 # Version 0.16 | 28 Sep 2026
 আমি,ami

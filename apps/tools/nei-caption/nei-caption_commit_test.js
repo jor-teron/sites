@@ -1,7 +1,7 @@
 /**
- * Caption for NEI C-R3 — node simulation of live-row → card commit logic.
- * Loads caption-for-nei_config.js and caption-for-nei_logic.js with a minimal
- * DOM stub (no mic, no network). Run: node caption-for-nei_commit_test.js
+ * NEI Caption v0.25 — node simulation of live-row → card commit logic.
+ * Loads nei-caption_config.js and nei-caption_logic.js with a minimal
+ * DOM stub (no mic, no network). Run: node nei-caption_commit_test.js
  */
 "use strict";
 
@@ -206,8 +206,8 @@ function load(name) {
   vm.runInNewContext(code, sandbox, { filename: name });
 }
 
-load("caption-for-nei_config.js");
-load("caption-for-nei_logic.js");
+load("nei-caption_config.js");
+load("nei-caption_logic.js");
 
 const api = sandbox.CFN_TEST_API;
 if (!api) {
@@ -318,16 +318,16 @@ check("defaults: WINDOW_SEC and SPLIT_SECONDS are 5, Output off, ABC local", fun
   assert.strictEqual(cfg.DEFAULT_OUTPUT, "off");
   assert.strictEqual(cfg.ABC_MODE, "local");
   assert.strictEqual(cfg.TRANSCRIBE_MODE, "VERBATIM");
-  assert.strictEqual(cfg.STORAGE.ABC_MODE, "cfn_abc_mode_v1");
-  assert.strictEqual(cfg.STORAGE.OUTPUT, "cfn_output_v1");
-  assert.strictEqual(cfg.STORAGE.INPUT, "cfn_input_v1");
-  assert.strictEqual(cfg.STORAGE.MODEL, "cfn_model_v1");
-  assert.strictEqual(cfg.STORAGE.MIC_GAIN, "cfn_mic_gain_v1");
+  assert.strictEqual(cfg.STORAGE.ABC_MODE, "nc_abc_mode_v1");
+  assert.strictEqual(cfg.STORAGE.OUTPUT, "nc_output_v1");
+  assert.strictEqual(cfg.STORAGE.INPUT, "nc_input_v1");
+  assert.strictEqual(cfg.STORAGE.MODEL, "nc_model_v1");
+  assert.strictEqual(cfg.STORAGE.MIC_GAIN, "nc_mic_gain_v1");
   assert.strictEqual(cfg.DEFAULT_INPUT, "auto");
   assert.strictEqual(cfg.PINNED_MODEL, "auto");
 });
 
-check("v0.23 Gain: default 2.0, saved cfn_mic_gain_v1 is loaded, set saves live", function () {
+check("v0.23 Gain: default 2.0, saved nc_mic_gain_v1 is loaded, set saves live", function () {
   const cfg = sandbox.window.CFN_CONFIG;
   const g = api.gain;
   delete store[cfg.STORAGE.MIC_GAIN];
@@ -424,14 +424,56 @@ async function checkAsync(name, fn) {
   await checkAsync("defaults: Transcribe via key, Translation via relay, storage keys", async function () {
     assert.strictEqual(cfg24.DEFAULT_TRANSCRIBE_SOURCE, "key");
     assert.strictEqual(cfg24.DEFAULT_TRANSLATE_SOURCE, "relay");
-    assert.strictEqual(cfg24.STORAGE.TRANSCRIBE_SOURCE, "cfn_transcribe_source_v1");
-    assert.strictEqual(cfg24.STORAGE.TRANSLATE_SOURCE, "cfn_translate_source_v1");
-    assert.strictEqual(cfg24.STORAGE.GEMINI_SOURCE, "cfn_gemini_source_v1");
+    assert.strictEqual(cfg24.STORAGE.TRANSCRIBE_SOURCE, "nc_transcribe_source_v1");
+    assert.strictEqual(cfg24.STORAGE.TRANSLATE_SOURCE, "nc_translate_source_v1");
+    assert.strictEqual(cfg24.STORAGE.GEMINI_SOURCE, "nc_gemini_source_v1");
     assert.strictEqual(src.readSavedTranscribe(), "key");
     assert.strictEqual(src.readSavedTranslate(), "relay");
   });
 
-  await checkAsync("migrate cfn_gemini_source_v1 to Translation via only, not Transcribe via", async function () {
+  await checkAsync("v0.25: copy cfn_ keys to nc_ when empty, then remove the old keys", async function () {
+    const hourOld = "cfn_hour_2026-12-07_18";
+    const hourNew = "nc_hour_2026-12-07_18";
+    const pairs = [
+      ["cfn_gemini_api_key_v01", cfg24.STORAGE.API_KEY, FAKE_KEY],
+      ["cfn_mic_gain_v1", cfg24.STORAGE.MIC_GAIN, "3.5"],
+      ["cfn_abc_mode_v1", cfg24.STORAGE.ABC_MODE, "ai"],
+      ["cfn_input_v1", cfg24.STORAGE.INPUT, "hi-IN"],
+      ["cfn_output_v1", cfg24.STORAGE.OUTPUT, "en"],
+      ["cfn_model_v1", cfg24.STORAGE.MODEL, "auto"],
+      ["cfn_transcribe_source_v1", cfg24.STORAGE.TRANSCRIBE_SOURCE, "relay"],
+      ["cfn_translate_source_v1", cfg24.STORAGE.TRANSLATE_SOURCE, "key"],
+      ["cfn_relay_url_v1", cfg24.STORAGE.RELAY_URL, "http://127.0.0.1:9/server/relay/gemini"],
+    ];
+    pairs.forEach(function (row) {
+      delete store[row[1]];
+      store[row[0]] = row[2];
+    });
+    delete store[hourNew];
+    store[hourOld] = "# hour log\n";
+    src.migrateLegacyStorage();
+    pairs.forEach(function (row) {
+      assert.strictEqual(store[row[1]], row[2], "copied " + row[0]);
+      assert.strictEqual(store[row[0]], undefined, "removed " + row[0]);
+    });
+    assert.strictEqual(store[hourNew], "# hour log\n");
+    assert.strictEqual(store[hourOld], undefined, "removed hour log prefix key");
+    /* new key already set: do not overwrite, still drop the old key */
+    store[cfg24.STORAGE.ABC_MODE] = "local";
+    store["cfn_abc_mode_v1"] = "off";
+    src.migrateLegacyStorage();
+    assert.strictEqual(store[cfg24.STORAGE.ABC_MODE], "local");
+    assert.strictEqual(store["cfn_abc_mode_v1"], undefined);
+    /* leftover lsa_ key also moves when nc_ is empty */
+    delete store[cfg24.STORAGE.API_KEY];
+    store["lsa_gemini_api_key_v01"] = FAKE_KEY;
+    src.migrateLegacyStorage();
+    assert.strictEqual(store[cfg24.STORAGE.API_KEY], FAKE_KEY);
+    assert.strictEqual(store["lsa_gemini_api_key_v01"], undefined);
+  });
+
+
+  await checkAsync("migrate leftover GEMINI_SOURCE to Translation via only, not Transcribe via", async function () {
     delete store[cfg24.STORAGE.TRANSLATE_SOURCE];
     delete store[cfg24.STORAGE.TRANSCRIBE_SOURCE];
     store[cfg24.STORAGE.GEMINI_SOURCE] = "key";

@@ -1,13 +1,13 @@
 <!DOCTYPE html>
 <!--
-  Caption for NEI (Caption for North East India) — caption-for-nei.html
-  Version: 0.24 | First release: 27 Sep 2026 | Last edit: 7 Dec 2026
+  NEI Caption — nei-caption.html
+  Version: 0.25 | First release: 27 Sep 2026 | Last edit: 7 Dec 2026
   Credit: Jor Teron (Karbi Anglong / Assam)
   The one page (was the Full settings page in v0.17–v0.18). Top bar + caption
-  panel (markup only). Styles: caption-for-nei.css.
-  Logic: caption-for-nei_logic.js. Tunables, text, languages: caption-for-nei_config.js.
+  panel (markup only). Styles: nei-caption.css.
+  Logic: nei-caption_logic.js. Tunables, text, languages: nei-caption_config.js.
   Spoken language / Translation language dropdowns are filled from CFN_CONFIG at load.
-  Romanization: Off / Local (caption-for-nei_roman*.js) / AI; default from
+  Romanization: Off / Local (nei-caption_roman*.js) / AI; default from
   CFN_CONFIG.ABC_MODE, the choice is remembered in localStorage.
   Caption blocks = time windows of CFN_CONFIG.WINDOW_SEC seconds (config only since
   v0.15), one translation request per block, one line per sentence.
@@ -24,21 +24,22 @@
   v0.24: Settings is grouped (Input, Transcribe, Romanization, Translation,
   Connection, Tools). Transcribe via (My API key default) and Translation via
   (MOAB relay default) are separate. Errors stay in the Connection status line.
+  v0.25: renamed to NEI Caption; files and localStorage keys use the nc_ prefix.
   Optional shared key file ../../script/api_keys.js (window.SITES_KEYS.GEMINI).
 -->
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Caption for NEI v0.24</title>
+  <title>NEI Caption v0.25</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <!-- No ?v= tags on file links (NV3): browsers fetch the latest -->
-  <link rel="stylesheet" href="caption-for-nei.css" />
+  <link rel="stylesheet" href="nei-caption.css" />
 </head>
 <body>
   <div class="topbar">
     <div class="topbar-main">
-      <span class="brand">Caption for NEI</span>
+      <span class="brand">NEI Caption</span>
 
       <button type="button" id="toggleBtn" class="primary">Start</button>
       <span id="liveWrap">
@@ -171,9 +172,9 @@
   <div id="aboutModal" hidden>
     <div id="aboutDialog" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
       <button type="button" id="aboutCloseBtn" aria-label="Close">✕</button>
-      <h2 id="aboutTitle">About Caption for North East India</h2>
+      <h2 id="aboutTitle">About NEI Caption</h2>
       <p class="about-meta">
-        Version <strong>0.24</strong> · API Edition · personal use<br />
+        Version <strong>0.25</strong> · API Edition · personal use<br />
         First release: 27 Sep 2026<br />
         Last edit: 7 Dec 2026<br />
         Formerly “Live Subtitle for Assam”
@@ -189,7 +190,7 @@
         <p><strong>What it does</strong></p>
         <ul>
           <li>Spoken language: Auto / English / Assamese / Hindi / Bengali / Nepali → live transcript</li>
-          <li>Time windows: everything spoken in one window (5 s, set in caption-for-nei_config.js) goes into one coloured block. Top: Translation of the whole window (larger); under it one line per sentence (split at . ? ! । ॥; long lines cut after 15 words), each with its romanization line (everyday Latin letters, only for Indic script) indented below</li>
+          <li>Time windows: everything spoken in one window (5 s, set in nei-caption_config.js) goes into one coloured block. Top: Translation of the whole window (larger); under it one line per sentence (split at . ? ! । ॥; long lines cut after 15 words), each with its romanization line (everyday Latin letters, only for Indic script) indented below</li>
           <li>Romanization: Off / Local (rule-based romanizer on this device, with word lists roman_hi / roman_ne / roman_as / roman_bn .csv) / AI (chat model, falls back to Local; uses the same source as Translation via). Default Local, remembered in this browser</li>
           <li>Translation Off = transcript only. English / Hindi / Assamese / Bengali / Nepali = one Translation request per window (only that window’s text). Silent windows send nothing. Translation = the spoken language sends nothing (“same language, no translation”); English spoken language never shows a romanization line</li>
           <li>A window closes at once on a sentence end; mid-sentence it waits up to 1.25 s for a pause, then moves the unfinished sentence into the next block. The card keeps the live-row transcript word for word; a later server final does not replace it</li>
@@ -198,7 +199,7 @@
           <li>Mic bar shows loudness. LED green = caption session ready, amber = connecting / reconnecting. If the browser holds audio back, the bar says “Tap anywhere to start audio”</li>
           <li>The top row keeps Start/Stop, the status LED and the gain meter. Settings (⚙) starts closed and is grouped: Input (Device, Gain), Transcribe (Spoken language, Transcribe via, Model), Romanization, Translation (language and Translation via), Connection (Gemini API key, relay URL when needed, status line), Tools (Copy, Clear, Log, About)</li>
           <li>Drops are reconnected automatically (1 s, 2 s, 4 s … up to 15 s, 20 tries; “Reconnecting… (n)”), before the ~10-minute cut too (server GoAway), without asking for the mic again and without losing the open caption block. Stop cancels it</li>
-          <li>RPD counters reset 00:00 UTC (set limits in caption-for-nei_config.js)</li>
+          <li>RPD counters reset 00:00 UTC (set limits in nei-caption_config.js)</li>
           <li>Vocab files: city.csv, town.csv, surname.csv, vocab.csv</li>
           <li>Hour logs keep one entry per window: original lines, romanization lines and the Translation</li>
         </ul>
@@ -225,12 +226,12 @@
     </div>
   </div>
 
-  <script src="caption-for-nei_config.js"></script>
+  <script src="nei-caption_config.js"></script>
   <!-- Optional shared key file (may be missing; the app still works) -->
   <script src="../../../shared/script/api_keys.js"></script>
-  <script src="caption-for-nei_roman_deva.js"></script>
-  <script src="caption-for-nei_roman_beng.js"></script>
-  <script src="caption-for-nei_roman.js"></script>
-  <script src="caption-for-nei_logic.js"></script>
+  <script src="nei-caption_roman_deva.js"></script>
+  <script src="nei-caption_roman_beng.js"></script>
+  <script src="nei-caption_roman.js"></script>
+  <script src="nei-caption_logic.js"></script>
 </body>
 </html>
