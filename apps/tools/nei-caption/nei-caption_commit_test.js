@@ -1,5 +1,5 @@
 /**
- * NEI Caption v0.25 — node simulation of live-row → card commit logic.
+ * NEI Caption v0.26 — node simulation of live-row → card commit logic.
  * Loads nei-caption_config.js and nei-caption_logic.js with a minimal
  * DOM stub (no mic, no network). Run: node nei-caption_commit_test.js
  */
@@ -325,6 +325,23 @@ check("defaults: WINDOW_SEC and SPLIT_SECONDS are 5, Output off, ABC local", fun
   assert.strictEqual(cfg.STORAGE.MIC_GAIN, "nc_mic_gain_v1");
   assert.strictEqual(cfg.DEFAULT_INPUT, "auto");
   assert.strictEqual(cfg.PINNED_MODEL, "auto");
+});
+
+check("v0.26: Model sits in Translation after Translation via, not in Transcribe", function () {
+  const html = fs.readFileSync(path.join(dir, "nei-caption.html"), "utf8");
+  const transcribe = html.match(/id="transcribeGroup"[\s\S]*?<\/section>/)[0];
+  const translation = html.match(/id="translationGroup"[\s\S]*?<\/section>/)[0];
+  assert.ok(transcribe.indexOf('id="listenSelect"') !== -1);
+  assert.ok(transcribe.indexOf('id="transcribeSelect"') !== -1);
+  assert.ok(transcribe.indexOf('id="modelSelect"') === -1, "Model must leave Transcribe");
+  assert.ok(transcribe.indexOf('id="rpdNote"') === -1, "RPD note follows the Model control");
+  assert.ok(translation.indexOf('id="translateSelect"') !== -1);
+  assert.ok(translation.indexOf('id="sourceSelect"') !== -1);
+  assert.ok(translation.indexOf('id="modelSelect"') !== -1);
+  const iLang = translation.indexOf('id="translateSelect"');
+  const iVia = translation.indexOf('id="sourceSelect"');
+  const iModel = translation.indexOf('id="modelSelect"');
+  assert.ok(iLang < iVia && iVia < iModel, "Translation order: language, via, Model");
 });
 
 check("v0.23 Gain: default 2.0, saved nc_mic_gain_v1 is loaded, set saves live", function () {

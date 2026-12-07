@@ -6,7 +6,7 @@ Formerly **Live Subtitle for Assam** (`tools/live-subtitle-assam/`, v0.11) and *
 
 | | |
 |---|---|
-| Version | **0.25** (API Edition) |
+| Version | **0.26** (API Edition) |
 | First release | 27 Sep 2026 |
 | Last edit | 7 Dec 2026 |
 | Credit | Personal project (Karbi Anglong / Assam) |
@@ -21,7 +21,7 @@ Formerly **Live Subtitle for Assam** (`tools/live-subtitle-assam/`, v0.11) and *
 
 Open `nei-caption.html` (or the folder / `index.html`, which redirects) in Chrome over **https** or **localhost**. GitHub Pages works.
 
-**Page (v0.25):** `nei-caption.html` is the only page. The top row shows Start/Stop, the status LED, the gain meter, and a square Settings button (⚙, 95% of the full top-bar height, 15px in from the right edge). Settings starts closed and is grouped: **Input** (Device — Microphone only for now, Gain), **Transcribe** (Spoken language, Transcribe via, Model), **Romanization**, **Translation** (language and Translation via), **Connection** (Gemini API key, always visible; MOAB relay URL when either via-setting is the relay; status/error line), **Tools** (Copy, Clear, Log, About). About opens a modal on this page (`about.html` is removed). Scrollbars are hidden; the page still scrolls. `index.html` still redirects to it. The old `caption-for-nei_full.html` and `caption-for-nei_lite.html` URLs are removed.
+**Page (v0.26):** `nei-caption.html` is the only page. The top row shows Start/Stop, the status LED, the gain meter, and a square Settings button (⚙, 95% of the full top-bar height, 15px in from the right edge). Settings starts closed and is grouped: **Input** (Device — Microphone only for now, Gain), **Transcribe** (Spoken language, Transcribe via), **Romanization**, **Translation** (language, Translation via, Model), **Connection** (Gemini API key, always visible; MOAB relay URL when either via-setting is the relay; status/error line), **Tools** (Copy, Clear, Log, About). About opens a modal on this page (`about.html` is removed). Scrollbars are hidden; the page still scrolls. `index.html` still redirects to it. The old `caption-for-nei_full.html` and `caption-for-nei_lite.html` URLs are removed.
 
 **Mic (v0.17):** `MIC_GAIN` (2.0, clamped 0.5–4) boosts the mic with a GainNode before audio goes to Google and to the level bar. The Gain slider (in Settings since v0.23) changes it live and saves it (`nc_mic_gain_v1`). The mic level meter stays on the top bar. `MIC_NOISE_SUPPRESSION` false, `MIC_AUTO_GAIN` true, `MIC_ECHO_CANCEL` true.
 
@@ -193,6 +193,7 @@ TR: My name is Jor. How are you?
 
 ## Changelog
 
+- **v0.26 (7 Dec 2026):** Model moves from the Transcribe group into Translation (language, Translation via, Model). The Model dropdown still picks the chat model used for Translation and Romanization AI (`pickChatModel()`, `nc_model_v1`); live captions keep using the fixed Transcribe Live model (`TRANSCRIBE_MODEL`).
 - **v0.25 (7 Dec 2026):** renamed to **NEI Caption**. The app folder is `apps/tools/nei-caption/`, files are `nei-caption*`, and localStorage keys use the `nc_` prefix (a one-time copy from the old `cfn_` keys keeps the API key and settings, then the old keys are removed). The old `caption-for-nei/` and `live-subtitle-assam/` folders are gone (no redirect).
 - **v0.24 (7 Dec 2026):** Settings is grouped into Input, Transcribe, Romanization, Translation, Connection and Tools. **Transcribe via** (My API key default, or MOAB relay) and **Translation via** (MOAB relay default, or My API key) are saved separately (`cfn_transcribe_source_v1`, `cfn_translate_source_v1`). A leftover `cfn_gemini_source_v1` is migrated to Translation via only. If the chosen relay is down and a key is saved, that path falls back to the key for this session. Transcribe via My API key does not health-check the relay on Start. The Gemini API key field is always visible in Connection (the separate Key button is gone); Start with no key opens Settings and focuses that field. The Input Device list has Microphone only for now. Errors are shown only in Settings → Connection, not on the caption screen.
 - **v0.23 (7 Dec 2026):** the Gain slider and its value move from the top bar into Settings (still live, still saved as `cfn_mic_gain_v1`, default `MIC_GAIN` 2.0). The mic level meter stays on the top bar.
