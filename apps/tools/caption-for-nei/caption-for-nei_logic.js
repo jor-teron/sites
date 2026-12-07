@@ -34,7 +34,7 @@
  *   v0.20: Settings button toggles #settingsPanel (starts closed).
  *   v0.21: About modal (#aboutBtn / #aboutModal); Settings button is a square.
  *   v0.22: Settings button fills 95% of the top bar; scrollbars hidden.
- *   v0.24: Transcribe via (My API key default, or MOAB relay) and Translate via
+ *   v0.24: Transcribe via (My API key default, or MOAB relay) and Output via
  *   (MOAB relay default, or My API key) are separate. A relay path falls back to
  *   a saved key for this session if the relay is down. Errors stay in Settings.
  *
@@ -443,7 +443,7 @@ function renderKeyPlaceholder() {
 }
 
 /* ---------------------------------------------------------------------------
- * Transcribe via / Translate via (v0.24). Each is "key" or "relay".
+ * Transcribe via / Output via (v0.24). Each is "key" or "relay".
  * transcribeSource / translateSource are the SAVED choices (a fallback never
  * writes them). sessionTranscribe / sessionSource are what this session uses.
  * No key is ever sent to, or logged by, the relay code.
@@ -473,7 +473,7 @@ function readSavedTranscribeSource() {
 }
 
 /**
- * Translate via: default "relay". If cfn_translate_source_v1 is empty, a
+ * Output via: default "relay". If cfn_translate_source_v1 is empty, a
  * leftover cfn_gemini_source_v1 (v0.23) is copied here once and then left.
  */
 function readSavedTranslateSource() {
@@ -1912,7 +1912,7 @@ function onTranscribeChange() {
   }
 }
 
-/** Translate via changed: remember it. Does not restart live captions. */
+/** Output via changed: remember it. Does not restart live captions. */
 function onSourceChange() {
   const v = sourceSelect ? sourceSelect.value : "";
   translateSource = GEMINI_SOURCES.indexOf(v) !== -1 ? v : "relay";

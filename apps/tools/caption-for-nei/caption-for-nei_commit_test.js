@@ -342,7 +342,7 @@ check("v0.23 Gain: default 2.0, saved cfn_mic_gain_v1 is loaded, set saves live"
   delete store[cfg.STORAGE.MIC_GAIN];
 });
 
-/* ---- v0.24: Transcribe via and Translate via are separate ---- */
+/* ---- v0.24: Transcribe via and Output via are separate ---- */
 const src = api.source;
 const cfg24 = sandbox.window.CFN_CONFIG;
 const TEXT24 = cfg24.TEXT;
@@ -402,7 +402,7 @@ async function checkAsync(name, fn) {
 }
 
 (async function () {
-  await checkAsync("defaults: Transcribe via key, Translate via relay, storage keys", async function () {
+  await checkAsync("defaults: Transcribe via key, Output via relay, storage keys", async function () {
     assert.strictEqual(cfg24.DEFAULT_TRANSCRIBE_SOURCE, "key");
     assert.strictEqual(cfg24.DEFAULT_TRANSLATE_SOURCE, "relay");
     assert.strictEqual(cfg24.STORAGE.TRANSCRIBE_SOURCE, "cfn_transcribe_source_v1");
@@ -412,7 +412,7 @@ async function checkAsync(name, fn) {
     assert.strictEqual(src.readSavedTranslate(), "relay");
   });
 
-  await checkAsync("migrate cfn_gemini_source_v1 to Translate via only, not Transcribe via", async function () {
+  await checkAsync("migrate cfn_gemini_source_v1 to Output via only, not Transcribe via", async function () {
     delete store[cfg24.STORAGE.TRANSLATE_SOURCE];
     delete store[cfg24.STORAGE.TRANSCRIBE_SOURCE];
     store[cfg24.STORAGE.GEMINI_SOURCE] = "key";

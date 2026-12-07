@@ -8,7 +8,7 @@
  * v0.22: 4px top-bar padding; Settings button is 95% of the full bar,
  * 15px in from the right edge; scrollbars hidden, scrolling kept.
  * v0.23: Gemini source select and MOAB relay URL row in Settings.
- * v0.24: Translate via in Settings; error text only in #settingsNote, not on the caption screen.
+ * v0.24: Transcribe via and Output via in Settings; error text only in #settingsNote, not on the caption screen.
  */
 /* Compact caption tool: top bar in normal page flow (scrolls away with the page);
    the whole page scrolls, newest caption lines at the top, scrollbar hidden */
