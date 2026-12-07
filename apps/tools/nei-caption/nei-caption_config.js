@@ -1,6 +1,6 @@
 /**
  * NEI Caption — nei-caption_config.js
- * Version: 0.25
+ * Version: 0.26
  * First release: 27 Sep 2026
  * Last edit: 7 Dec 2026
  * Credit: personal project (Karbi Anglong / Assam)
@@ -13,6 +13,7 @@
  * v0.23: Gemini source = MOAB relay or My API key.
  * v0.24: Settings grouped; Transcribe via and Translation via are separate (relay or My API key).
  * v0.25: renamed to NEI Caption; localStorage keys use the nc_ prefix.
+ * v0.26: Model dropdown lives in Settings → Translation, not Transcribe.
  */
 window.CFN_CONFIG = {
   /*
@@ -138,8 +139,10 @@ window.CFN_CONFIG = {
   TRANSLATE_MODEL: "gemini-3.5-live-translate-preview",
   /* chat = translateLine(). live = unused Live Translate path */
   OUTPUT_ENGINE: "chat",
-  /* Model dropdown default: "auto" or a MODELS[].id.
-     The user's choice is remembered in localStorage (STORAGE.MODEL). */
+  /* Model dropdown (Settings → Translation) default: "auto" or a MODELS[].id.
+     The user's choice is remembered in localStorage (STORAGE.MODEL).
+     This is the chat model for Translation and Romanization AI, not the
+     Live transcribe model (TRANSCRIBE_MODEL). */
   PINNED_MODEL: "auto",
   /* loadVocabCsv() fetches these into CUSTOM_VOCAB */
   VOCAB_FILES: ["city.csv", "town.csv", "surname.csv", "vocab.csv"],

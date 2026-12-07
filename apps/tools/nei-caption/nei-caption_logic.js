@@ -1,6 +1,6 @@
 /**
  * NEI Caption — nei-caption_logic.js
- * Version: 0.25
+ * Version: 0.26
  * First release: 27 Sep 2026
  * Last edit: 7 Dec 2026
  * Credit: personal project (Karbi Anglong / Assam)
@@ -39,6 +39,8 @@
  *   path falls back to a saved key for this session if the relay is down. Errors
  *   stay in Settings → Connection. The Key field is always visible there.
  *   v0.25: renamed to NEI Caption; localStorage keys use the nc_ prefix.
+ *   v0.26: Model dropdown is in Settings → Translation (chat model for
+ *   Translation and Romanization AI). Live captions still use TRANSCRIBE_MODEL.
  *
  * Does not name the cloud vendor in the UI.
  */
