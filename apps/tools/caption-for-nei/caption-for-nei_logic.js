@@ -34,10 +34,9 @@
  *   v0.20: Settings button toggles #settingsPanel (starts closed).
  *   v0.21: About modal (#aboutBtn / #aboutModal); Settings button is a square.
  *   v0.22: Settings button fills 95% of the top bar; scrollbars hidden.
- *   v0.24: live captions always use your API key (Google Live WebSocket).
- *   Translate via (MOAB relay by default, or My API key) applies only to Output /
- *   ABC-AI REST calls. Errors are shown only in Settings (#settingsNote), never
- *   on the caption screen; the status LED may still change colour.
+ *   v0.24: Transcribe via (My API key default, or MOAB relay) and Translate via
+ *   (MOAB relay default, or My API key) are separate. A relay path falls back to
+ *   a saved key for this session if the relay is down. Errors stay in Settings.
  *
  * Does not name the cloud vendor in the UI.
  */
@@ -212,6 +211,7 @@ const clearKeyBtn = document.getElementById("clearKeyBtn");
 const keyToggleBtn = document.getElementById("keyToggleBtn");
 const keyPanel = document.getElementById("keyPanel");
 const sourceSelect = document.getElementById("sourceSelect");
+const transcribeSelect = document.getElementById("transcribeSelect");
 const relayPanel = document.getElementById("relayPanel");
 const relayUrlInput = document.getElementById("relayUrl");
 const relaySaveBtn = document.getElementById("relaySaveBtn");
@@ -443,20 +443,49 @@ function renderKeyPlaceholder() {
 }
 
 /* ---------------------------------------------------------------------------
- * Gemini source (v0.23): "relay" = MOAB relay (no key in the browser),
- * "key" = My API key straight to Google. geminiSource is the SAVED choice and
- * is never changed by a fallback; sessionSource is what the running (or last)
- * session really uses. No key is ever sent to, or logged by, the relay code.
+ * Transcribe via / Translate via (v0.24). Each is "key" or "relay".
+ * transcribeSource / translateSource are the SAVED choices (a fallback never
+ * writes them). sessionTranscribe / sessionSource are what this session uses.
+ * No key is ever sent to, or logged by, the relay code.
  * ------------------------------------------------------------------------- */
 const GEMINI_SOURCES = ["relay", "key"];
 
-function readSavedSource() {
+function readStoredSource(storageKey, fallback) {
   let v = "";
   try {
-    v = (STORAGE.GEMINI_SOURCE && localStorage.getItem(STORAGE.GEMINI_SOURCE)) || "";
+    v = (storageKey && localStorage.getItem(storageKey)) || "";
   } catch (err) {}
   if (GEMINI_SOURCES.indexOf(v) !== -1) return v;
-  return GEMINI_SOURCES.indexOf(CONFIG.DEFAULT_GEMINI_SOURCE) !== -1 ? CONFIG.DEFAULT_GEMINI_SOURCE : "relay";
+  return GEMINI_SOURCES.indexOf(fallback) !== -1 ? fallback : "";
+}
+
+function writeStoredSource(storageKey, value) {
+  try {
+    if (storageKey) localStorage.setItem(storageKey, value);
+  } catch (err) {}
+}
+
+/** Transcribe via: default "key". Not migrated from the old single source. */
+function readSavedTranscribeSource() {
+  const def = CONFIG.DEFAULT_TRANSCRIBE_SOURCE || "key";
+  const v = readStoredSource(STORAGE.TRANSCRIBE_SOURCE, def);
+  return v || "key";
+}
+
+/**
+ * Translate via: default "relay". If cfn_translate_source_v1 is empty, a
+ * leftover cfn_gemini_source_v1 (v0.23) is copied here once and then left.
+ */
+function readSavedTranslateSource() {
+  const def = CONFIG.DEFAULT_TRANSLATE_SOURCE || CONFIG.DEFAULT_GEMINI_SOURCE || "relay";
+  let v = readStoredSource(STORAGE.TRANSLATE_SOURCE, "");
+  if (v) return v;
+  const legacy = readStoredSource(STORAGE.GEMINI_SOURCE, "");
+  if (legacy) {
+    writeStoredSource(STORAGE.TRANSLATE_SOURCE, legacy);
+    return legacy;
+  }
+  return GEMINI_SOURCES.indexOf(def) !== -1 ? def : "relay";
 }
 
 /** "https://host/path/" → "https://host/path"; anything else (or a query / space) → "". */
@@ -473,9 +502,11 @@ function readSavedRelayUrl() {
   }
 }
 
-let geminiSource = readSavedSource();
+let transcribeSource = readSavedTranscribeSource();
+let translateSource = readSavedTranslateSource();
 let relayUrlSaved = readSavedRelayUrl();
-let sessionSource = geminiSource;
+let sessionTranscribe = transcribeSource;
+let sessionSource = translateSource;
 /* Relay socket bookkeeping for this session (reset on Start) */
 let relayEverReady = false;
 let relayFails = 0;
@@ -488,9 +519,10 @@ function relayBase() {
   return relayUrlSaved || cleanRelayUrl(CONFIG.DEFAULT_RELAY_URL);
 }
 
-/** Live Transcribe socket: always Google, always with the in-app API key (v0.24). */
-function liveWsUrl(apiKey) {
-  return WS_BASE + "?key=" + encodeURIComponent(apiKey);
+/** Live Transcribe socket: relay = <base>/ws (no key); key = Google with ?key=. */
+function liveWsUrl(source, apiKey) {
+  if (source === "relay") return relayBase().replace(/^http/i, "ws") + "/ws";
+  return WS_BASE + "?key=" + encodeURIComponent(apiKey || "");
 }
 
 /** Chat translate URL: relay = <base>/v1beta/models/<id>:generateContent (no key). */
@@ -546,13 +578,20 @@ function relayErrorText(reason) {
  * a key is saved → key for this session only (note set); not ok and no key →
  * {source:"", error}. Key saved: key (the caller checks that a key exists).
  */
-/** Which source Output / ABC-AI translation uses (never live captions). */
-async function chooseTranslateSource() {
-  if (geminiSource !== "relay") return { source: "key", note: "" };
+async function chooseSourceFor(saved) {
+  if (saved !== "relay") return { source: "key", note: "" };
   const r = await checkRelay();
   if (r.ok) return { source: "relay", note: "" };
   if (getApiKey()) return { source: "key", note: TEXT.relayFallback, reason: r.reason };
   return { source: "", error: relayErrorText(r.reason), reason: r.reason };
+}
+
+function chooseTranscribeSource() {
+  return chooseSourceFor(transcribeSource);
+}
+
+function chooseTranslateSource() {
+  return chooseSourceFor(translateSource);
 }
 
 /**
@@ -562,7 +601,7 @@ async function chooseTranslateSource() {
  * there is no key; "retry" = leave it to the normal reconnect backoff.
  */
 function relayFailAction(info) {
-  if (sessionSource !== "relay" || !info || !info.preSetup) return "retry";
+  if (sessionTranscribe !== "relay" || !info || !info.preSetup) return "retry";
   relayFails++;
   const limit = relayEverReady ? Number(CONFIG.RELAY_RECONNECT_FALLBACK_TRIES) || 3 : 1;
   if (relayFails < limit) return "retry";
@@ -572,9 +611,8 @@ function relayFailAction(info) {
 
 /** This session only: run on Google with the saved key. The saved choice stays. */
 function switchSessionToKey() {
-  sessionSource = "key";
-  noteSource = TEXT.relayFallback || "";
-  renderSessionNote();
+  sessionTranscribe = "key";
+  setSettingsNote(TEXT.relayFallback, "bad");
   resumeHandle = "";
   reconnectTries = 0;
   logSessionEvent(TEXT.relayFallback);
@@ -583,12 +621,15 @@ function switchSessionToKey() {
 /** Relay first connect failed and there is no key: stop with a short error. */
 function giveUpRelay() {
   const prompt = startPrompted;
+  const msg = TEXT.relayUnavailable || "";
   stopSession().then(function () {
-    noteSource = TEXT.relayUnavailable || "";
-    renderSessionNote();
-    setStatus(TEXT.relayUnavailable, "bad");
-    if (relayNoteEl) relayNoteEl.textContent = TEXT.relayUnavailable + " " + (TEXT.relayAddKeyHint || "");
-    if (prompt) openKeyPanel();
+    setSettingsNote(msg, "bad");
+    if (relayNoteEl) relayNoteEl.textContent = msg + " " + (TEXT.relayAddKeyHint || "");
+    if (prompt) {
+      openKeyPanel();
+    } else {
+      /* AUTO_START: keep Settings closed; the LED is already off */
+    }
   });
 }
 
@@ -1826,48 +1867,59 @@ function setAboutOpen(on) {
   }
 }
 
-/**
- * Fill #sourceSelect (MOAB relay / My API key) with the saved choice and show
- * the relay URL row only while MOAB relay is selected.
- */
-function fillSourceSelect() {
-  if (!sourceSelect) return;
-  sourceSelect.innerHTML = "";
-  [
-    ["relay", TEXT.sourceRelay],
-    ["key", TEXT.sourceKey],
-  ].forEach(function (o) {
+function fillOneSourceSelect(sel, value, keyFirst) {
+  if (!sel) return;
+  sel.innerHTML = "";
+  const opts = keyFirst
+    ? [["key", TEXT.sourceKey], ["relay", TEXT.sourceRelay]]
+    : [["relay", TEXT.sourceRelay], ["key", TEXT.sourceKey]];
+  opts.forEach(function (o) {
     const opt = document.createElement("option");
     opt.value = o[0];
     opt.textContent = o[1];
-    sourceSelect.appendChild(opt);
+    sel.appendChild(opt);
   });
-  sourceSelect.value = geminiSource;
+  sel.value = value;
+}
+
+function fillSourceSelects() {
+  fillOneSourceSelect(transcribeSelect, transcribeSource, true);
+  fillOneSourceSelect(sourceSelect, translateSource, false);
   renderRelayUi();
 }
 
 function renderRelayUi() {
-  if (relayPanel) relayPanel.classList.toggle("open", geminiSource === "relay");
+  const show = transcribeSource === "relay" || translateSource === "relay";
+  if (relayPanel) relayPanel.classList.toggle("open", show);
   if (relayUrlInput) {
     relayUrlInput.value = relayUrlSaved;
     relayUrlInput.placeholder = cleanRelayUrl(CONFIG.DEFAULT_RELAY_URL) || "MOAB relay URL";
   }
 }
 
-/**
- * Gemini select changed: remember the choice (a fallback never does this).
- * A running session stops; the user presses Start again.
- */
-function onSourceChange() {
-  const v = sourceSelect ? sourceSelect.value : "";
-  geminiSource = GEMINI_SOURCES.indexOf(v) !== -1 ? v : "relay";
-  sessionSource = geminiSource;
-  try {
-    localStorage.setItem(STORAGE.GEMINI_SOURCE, geminiSource);
-  } catch (err) {}
+/** Transcribe via changed: remember it (a fallback never does this). Restart if live. */
+function onTranscribeChange() {
+  const v = transcribeSelect ? transcribeSelect.value : "";
+  transcribeSource = GEMINI_SOURCES.indexOf(v) !== -1 ? v : "key";
+  sessionTranscribe = transcribeSource;
+  writeStoredSource(STORAGE.TRANSCRIBE_SOURCE, transcribeSource);
   if (relayNoteEl) relayNoteEl.textContent = "";
   renderRelayUi();
-  sessionSource = geminiSource;
+  if (isRunning) {
+    stopSession().then(function () {
+      startSession();
+    });
+  }
+}
+
+/** Translate via changed: remember it. Does not restart live captions. */
+function onSourceChange() {
+  const v = sourceSelect ? sourceSelect.value : "";
+  translateSource = GEMINI_SOURCES.indexOf(v) !== -1 ? v : "relay";
+  sessionSource = translateSource;
+  writeStoredSource(STORAGE.TRANSLATE_SOURCE, translateSource);
+  if (relayNoteEl) relayNoteEl.textContent = "";
+  renderRelayUi();
 }
 
 /** Save the relay URL field (empty = default). Returns true when it is valid. */
@@ -2319,17 +2371,43 @@ async function startSession(opts) {
      on page load, so the app opens on the captions screen with panels closed. */
   startPrompted = !!(opts && opts.promptKey);
   const tok = ++startToken;
-  const apiKey = getApiKey();
-  if (!apiKey) {
-    if (startPrompted) {
-      openKeyPanel();
-      setSettingsNote(TEXT.addKeyFirst, "bad");
+  if (transcribeSource !== "relay") {
+    /* Transcribe via My API key: no relay health check. */
+    if (!getApiKey()) {
+      if (startPrompted) {
+        openKeyPanel();
+        setSettingsNote(TEXT.addKeyFirst, "bad");
+      }
+      return;
     }
-    return;
+    sessionTranscribe = "key";
+    setSettingsNote("");
+  } else {
+    /* Transcribe via MOAB relay: one health check, then maybe fall back to a key. */
+    wantRunning = true;
+    setToggleUi(true);
+    if (ledEl) ledEl.className = "wait";
+    const pick = await chooseTranscribeSource();
+    if (tok !== startToken) return;
+    if (!pick.source) {
+      wantRunning = false;
+      setToggleUi(false);
+      setSettingsNote(pick.error, "bad");
+      if (startPrompted) openKeyPanel();
+      return;
+    }
+    sessionTranscribe = pick.source;
+    if (pick.note) {
+      setSettingsNote(pick.note, "bad");
+      logSessionEvent(pick.note);
+    } else {
+      setSettingsNote("");
+    }
   }
-  setSettingsNote("");
   wantRunning = true;
   reconnectTries = 0;
+  relayEverReady = false;
+  relayFails = 0;
   reconnecting = false;
   preSetupFailures = 0;
   pcmLeftover = new Int16Array(0);
@@ -2391,7 +2469,7 @@ function openSocket() {
   reconnectTimer = 0;
   if (!wantRunning) return;
   const apiKey = getApiKey();
-  if (!apiKey) {
+  if (sessionTranscribe !== "relay" && !apiKey) {
     wantRunning = false;
     setToggleUi(false);
     if (startPrompted) {
@@ -2403,7 +2481,7 @@ function openSocket() {
   const gen = ++socketGen;
   sessionReady = false;
   pcmLeftover = new Int16Array(0);
-  const ws = new WebSocket(liveWsUrl(apiKey));
+  const ws = new WebSocket(liveWsUrl(sessionTranscribe, apiKey));
   socket = ws;
   ws.onopen = function () {
     if (gen !== socketGen) return;
@@ -2513,6 +2591,16 @@ function handleDisconnect(info) {
   if (!wantRunning) {
     setToggleUi(false);
     setStatus(TEXT.stoppedServer);
+    return;
+  }
+  const act = relayFailAction(info);
+  if (act === "fallback") {
+    switchSessionToKey();
+    scheduleReconnect(0, info.reason);
+    return;
+  }
+  if (act === "giveup") {
+    giveUpRelay();
     return;
   }
   if (info.preSetup && setupUsedResumption) {
@@ -2733,18 +2821,38 @@ function exportTestApi() {
     },
     /* v0.23 Gemini source hooks (tests only) */
     source: {
-      readSavedSource: readSavedSource,
+      readSavedTranscribe: readSavedTranscribeSource,
+      readSavedTranslate: readSavedTranslateSource,
+      readSavedSource: readSavedTranslateSource,
+      savedTranscribe: function () {
+        return transcribeSource;
+      },
+      savedTranslate: function () {
+        return translateSource;
+      },
       saved: function () {
-        return geminiSource;
+        return translateSource;
+      },
+      setSavedTranscribe: function (v) {
+        transcribeSource = v;
+        sessionTranscribe = v;
+      },
+      setSavedTranslate: function (v) {
+        translateSource = v;
+        sessionSource = v;
       },
       setSaved: function (v) {
-        geminiSource = v;
+        translateSource = v;
         sessionSource = v;
+      },
+      sessionTranscribe: function () {
+        return sessionTranscribe;
       },
       session: function () {
         return sessionSource;
       },
       setSession: function (o) {
+        if ("transcribe" in o) sessionTranscribe = o.transcribe;
         if ("source" in o) sessionSource = o.source;
         if ("wantRunning" in o) wantRunning = o.wantRunning;
         if ("everReady" in o) relayEverReady = o.everReady;
@@ -2761,9 +2869,12 @@ function exportTestApi() {
       liveWsUrl: liveWsUrl,
       chatUrl: chatUrl,
       checkRelay: checkRelay,
+      chooseTranscribe: chooseTranscribeSource,
       chooseSource: chooseTranslateSource,
+      failAction: relayFailAction,
       handleDisconnect: handleDisconnect,
       startSession: startSession,
+      onTranscribeChange: onTranscribeChange,
       onSourceChange: onSourceChange,
       saveRelayUrl: saveRelayUrl,
       translateWindow: translateWindow,
@@ -2809,6 +2920,7 @@ if (gainSlider) {
 }
 setMicGain(micGain, false);
 saveKeyBtn.addEventListener("click", saveKey);
+if (transcribeSelect) transcribeSelect.addEventListener("change", onTranscribeChange);
 if (sourceSelect) sourceSelect.addEventListener("change", onSourceChange);
 if (relaySaveBtn) relaySaveBtn.addEventListener("click", saveRelayUrl);
 if (relayResetBtn) relayResetBtn.addEventListener("click", resetRelayUrl);
@@ -2870,7 +2982,7 @@ if (abcSelect) abcSelect.value = abcMode;
 if (translateSelect) translateSelect.value = translateTarget;
 loadSavedKey();
 renderKeyPlaceholder();
-fillSourceSelect();
+fillSourceSelects();
 loadRomanWords();
 loadVocabCsv();
 fillModelSelect();

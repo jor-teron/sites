@@ -21,8 +21,8 @@
   (about.html removed).
   v0.22: Settings button is 95% of the full top bar, 15px from the right;
   scrollbars hidden.
-  v0.24: live captions always use your API key. Translate via (MOAB relay, default, or
-  My API key) is only for Output / ABC-AI. Errors are shown only in Settings.
+  v0.24: Transcribe via (My API key, default, or MOAB relay) and Translate via
+  (MOAB relay, default, or My API key) are separate Settings. Errors stay in Settings.
   Optional shared key file ../../script/api_keys.js (window.SITES_KEYS.GEMINI).
 -->
 <html lang="en">
@@ -74,6 +74,11 @@
       <label class="field">
         <span>Model</span>
         <select id="modelSelect"></select>
+      </label>
+
+      <label class="field" id="transcribeSourceField">
+        <span>Transcribe via</span>
+        <select id="transcribeSelect"></select>
       </label>
 
       <label class="field" id="sourceField">
@@ -152,9 +157,9 @@
           <li>Output Off = transcript only. English / Hindi / Assamese / Bengali / Nepali = chat translate, one request per window (only that window’s text). Silent windows send nothing. Output = the Input language sends nothing (“same language, no translation”); English Input never shows an ABC line</li>
           <li>A window closes at once on a sentence end; mid-sentence it waits up to 1.25 s for a pause, then moves the unfinished sentence into the next block. The card keeps the live-row transcript word for word; a later server final does not replace it</li>
           <li>Model: Auto rotate or pin 3.5 Lite / 3.1 Lite</li>
-          <li>Live captions always use your API key (Settings → Key). Translate via: MOAB relay (default, for Output / ABC-AI) or My API key. If the relay is down and a key is saved, translation falls back to the key; the saved choice is not changed. Errors are shown only in Settings, not on the caption screen</li>
+          <li>Transcribe via: My API key (default) or MOAB relay. Translate via: MOAB relay (default, for Output / ABC-AI) or My API key. If the chosen relay is down and a key is saved, that path falls back to the key for this session; the saved choice is not changed. Errors are shown only in Settings, not on the caption screen</li>
           <li>Mic bar shows loudness. LED green = caption session ready, amber = connecting / reconnecting. If the browser holds audio back, the bar says “Tap anywhere to start audio”</li>
-          <li>The top row keeps Start/Stop, the status LED and the gain meter. Input, ABC, Output, Model, Translate via, Gain (slider, live, remembered), Copy, Clear, Log, Key and the requests-left note are in Settings (⚙), which starts closed. About opens a modal from Settings</li>
+          <li>The top row keeps Start/Stop, the status LED and the gain meter. Input, ABC, Output, Model, Transcribe via, Translate via, Gain (slider, live, remembered), Copy, Clear, Log, Key and the requests-left note are in Settings (⚙), which starts closed. About opens a modal from Settings</li>
           <li>Drops are reconnected automatically (1 s, 2 s, 4 s … up to 15 s, 20 tries; “Reconnecting… (n)”), before the ~10-minute cut too (server GoAway), without asking for the mic again and without losing the open caption block. Stop cancels it</li>
           <li>RPD counters reset 00:00 UTC (set limits in caption-for-nei_config.js)</li>
           <li>Vocab files: city.csv, town.csv, surname.csv, vocab.csv</li>
@@ -174,7 +179,7 @@
       <div class="about-card">
         <p><strong>Notes</strong></p>
         <ul>
-          <li>Live captions need an API key in this browser. Do not publish it. The MOAB relay is only used for translation.</li>
+          <li>API key stays in this browser. Do not publish it. Live captions default to your key; translation defaults to the MOAB relay. You can choose either source for each.</li>
           <li>Audio is sent to the cloud while Start is on.</li>
           <li>A live connection ends after about 10 minutes; the app renews it by itself.</li>
           <li>500 RPD on Lite is a hard project cap if Google applies it that way.</li>

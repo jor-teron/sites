@@ -197,17 +197,23 @@ window.CFN_CONFIG = {
   CHAT_API_BASE: "https://generativelanguage.googleapis.com/v1beta/models/",
 
   /*
-   * Translate via (v0.24; was Gemini source in v0.23). Applies only to Output /
-   * ABC-AI REST calls, never to live captions.
-   * "relay" = MOAB's Gemini relay (the key stays on the server); "key" = My API
-   * key, straight to Google. The user's choice is remembered (STORAGE.GEMINI_SOURCE).
-   * Relay URL: base only, no key. Chat = <base>/v1beta/models/<model>:generateContent;
-   * health = <base>/health (Check button). Live Transcribe always uses WS_BASE + key.
+   * Transcribe via / Translate via (v0.24). Each is "key" (My API key, straight
+   * to Google) or "relay" (MOAB's Gemini relay; the key stays on the server).
+   * Choices are remembered separately. A v0.23 cfn_gemini_source_v1 value is
+   * migrated to Translate via only; Transcribe via defaults to "key".
+   * Relay URL: base only, no key. Live = <base>/ws (http→ws, https→wss);
+   * chat = <base>/v1beta/models/<model>:generateContent; health = <base>/health.
    */
+  DEFAULT_TRANSCRIBE_SOURCE: "key",
+  DEFAULT_TRANSLATE_SOURCE: "relay",
+  /* Kept as an alias of DEFAULT_TRANSLATE_SOURCE (v0.23 name). */
   DEFAULT_GEMINI_SOURCE: "relay",
   DEFAULT_RELAY_URL: "https://debian.tail94ffdb.ts.net/server/relay/gemini",
-  /* Health check timeout for the Check button and for translate fallback (no polling) */
+  /* Health check timeout (transcribe-via-relay Start, Check button, translate fallback) */
   RELAY_HEALTH_TIMEOUT_MS: 4000,
+  /* Relay Live socket fails this many times in a row before a saved key takes over
+     (1 on the first connect of a session, this many after it was ready). */
+  RELAY_RECONNECT_FALLBACK_TRIES: 3,
 
   /* Audio pipeline */
   AUDIO: {
@@ -293,7 +299,11 @@ window.CFN_CONFIG = {
     INPUT: "cfn_input_v1",
     /* Model dropdown: auto or a MODELS[].id that is On */
     MODEL: "cfn_model_v1",
-    /* Translate via (v0.24): relay | key. Live captions always use API_KEY. */
+    /* Transcribe via (v0.24): key | relay. Default "key". */
+    TRANSCRIBE_SOURCE: "cfn_transcribe_source_v1",
+    /* Translate via (v0.24): relay | key. Default "relay". */
+    TRANSLATE_SOURCE: "cfn_translate_source_v1",
+    /* v0.23 single source; migrated to TRANSLATE_SOURCE only, then left in place. */
     GEMINI_SOURCE: "cfn_gemini_source_v1",
     /* Relay URL override (v0.23); empty = DEFAULT_RELAY_URL */
     RELAY_URL: "cfn_relay_url_v1",
