@@ -1,5 +1,5 @@
 /**
- * NEI Caption v0.26 — node simulation of live-row → card commit logic.
+ * NEI Caption v0.27 — node simulation of live-row → card commit logic.
  * Loads nei-caption_config.js and nei-caption_logic.js with a minimal
  * DOM stub (no mic, no network). Run: node nei-caption_commit_test.js
  */
@@ -77,6 +77,7 @@ function makeEl(id) {
     addEventListener: function () {},
     setAttribute: function () {},
     focus: function () { elm._focused = true; },
+    getBoundingClientRect: function () { return { height: 0, width: 0, top: 0, left: 0 }; },
   };
   Object.defineProperty(elm, "innerHTML", {
     get: function () {
@@ -389,6 +390,8 @@ function resetSource() {
   src.setSavedTranslate("relay");
   src.setRelayUrl("");
   src.setSession({ transcribe: "key", source: "relay", wantRunning: false, everReady: false, fails: 0 });
+  src.resetFallbacks();
+  src.resetModelHits();
   sandbox.fetch = function () {
     return Promise.reject(new Error("no fetch in test"));
   };
@@ -438,14 +441,21 @@ async function checkAsync(name, fn) {
     assert.ok(TEXT24.missingKey === undefined || TEXT24.missingKey.indexOf("Output") === -1);
   });
 
-  await checkAsync("defaults: Transcribe via key, Translation via relay, storage keys", async function () {
+  await checkAsync("defaults: Transcribe via key, Translation via key (v0.27), storage keys", async function () {
     assert.strictEqual(cfg24.DEFAULT_TRANSCRIBE_SOURCE, "key");
-    assert.strictEqual(cfg24.DEFAULT_TRANSLATE_SOURCE, "relay");
+    assert.strictEqual(cfg24.DEFAULT_TRANSLATE_SOURCE, "key");
     assert.strictEqual(cfg24.STORAGE.TRANSCRIBE_SOURCE, "nc_transcribe_source_v1");
     assert.strictEqual(cfg24.STORAGE.TRANSLATE_SOURCE, "nc_translate_source_v1");
     assert.strictEqual(cfg24.STORAGE.GEMINI_SOURCE, "nc_gemini_source_v1");
     assert.strictEqual(src.readSavedTranscribe(), "key");
+    assert.strictEqual(src.readSavedTranslate(), "key");
+    /* a saved choice is kept, even when it differs from the new default */
+    store[cfg24.STORAGE.TRANSLATE_SOURCE] = "relay";
+    store[cfg24.STORAGE.TRANSCRIBE_SOURCE] = "relay";
     assert.strictEqual(src.readSavedTranslate(), "relay");
+    assert.strictEqual(src.readSavedTranscribe(), "relay");
+    delete store[cfg24.STORAGE.TRANSLATE_SOURCE];
+    delete store[cfg24.STORAGE.TRANSCRIBE_SOURCE];
   });
 
   await checkAsync("v0.25: copy cfn_ keys to nc_ when empty, then remove the old keys", async function () {
@@ -526,7 +536,7 @@ async function checkAsync(name, fn) {
     );
   });
 
-  await checkAsync("Start, Transcribe via key, no key: Settings + focus key field, no health check, no homepage error", async function () {
+  await checkAsync("Start, Transcribe via key, no key, relay down: tries the relay, then Settings + focus key field on button only", async function () {
     src.setSavedTranscribe("key");
     let fetched = 0;
     sandbox.fetch = function () {
@@ -534,18 +544,18 @@ async function checkAsync(name, fn) {
       return Promise.reject(new TypeError("offline"));
     };
     await src.startSession({});
-    assert.strictEqual(src.settingsNote(), "");
+    assert.strictEqual(src.settingsNote(), TEXT24.addKeyFirst);
     assert.strictEqual(src.sessionNote(), "");
-    assert.ok(!src.keyPanelOpen());
+    assert.ok(!src.keyPanelOpen(), "no Key prompt on load");
     assert.ok(!src.settingsOpen());
-    assert.strictEqual(fetched, 0);
+    assert.strictEqual(fetched, 1, "v0.27: no key → one relay health check");
     await src.startSession({ promptKey: true });
     assert.ok(src.keyPanelOpen());
     assert.ok(src.settingsOpen());
     assert.ok(src.keyFieldFocused(), "Start with no key focuses the API key field");
     assert.strictEqual(src.settingsNote(), TEXT24.addKeyFirst);
     assert.strictEqual(src.sessionNote(), "");
-    assert.strictEqual(fetched, 0);
+    assert.strictEqual(fetched, 2);
   });
 
   await checkAsync("Start, Transcribe via key and a key saved: no relay health check", async function () {
@@ -713,6 +723,264 @@ async function checkAsync(name, fn) {
     assert.strictEqual(src.settingsNote(), TEXT24.relayFallback);
     assert.strictEqual(src.sessionNote(), "");
     assert.strictEqual(src.savedTranslate(), "relay");
+  });
+
+  /* ---- v0.27: Model + RPD note only when Translation via = My API key ---- */
+  const cfg27 = sandbox.window.CFN_CONFIG;
+  const modelIds27 = (cfg27.MODELS || []).filter(function (m) { return m.on; }).map(function (m) { return m.id; });
+  const savedModel27 = modelIds27[0];
+
+  function setVia27(v) {
+    byId.sourceSelect.value = v;
+    src.onSourceChange();
+  }
+
+  check("v0.27: Model field + RPD note hide for Translation via relay, show for API key; saved model kept", function () {
+    assert.ok(savedModel27, "need at least one On model");
+    store[cfg27.STORAGE.MODEL] = savedModel27;
+    setVia27("relay");
+    assert.strictEqual(byId.modelField.hidden, true, "Model field hidden on relay");
+    assert.strictEqual(byId.rpdNote.hidden, true, "RPD note hidden on relay");
+    assert.strictEqual(store[cfg27.STORAGE.MODEL], savedModel27, "hidden must not clear nc_model_v1");
+    setVia27("key");
+    assert.strictEqual(byId.modelField.hidden, false, "Model field shown on API key");
+    assert.strictEqual(byId.rpdNote.hidden, false, "RPD note shown on API key");
+    assert.strictEqual(byId.modelSelect.value, savedModel27, "saved model restored in the dropdown");
+    assert.strictEqual(store[cfg27.STORAGE.MODEL], savedModel27);
+    setVia27("relay");
+    assert.strictEqual(byId.modelField.hidden, true);
+    assert.strictEqual(byId.rpdNote.hidden, true);
+    assert.strictEqual(store[cfg27.STORAGE.MODEL], savedModel27, "switching back to relay keeps nc_model_v1");
+  });
+
+  check("v0.27: a session fallback to the key does not show Model while saved Translation via is relay", function () {
+    setVia27("relay");
+    src.setSession({ source: "key" });
+    src.renderModelFieldVisibility();
+    assert.strictEqual(byId.modelField.hidden, true);
+    assert.strictEqual(byId.rpdNote.hidden, true);
+    src.setSession({ source: "relay" });
+  });
+
+  check("v0.27: changing Transcribe via does not change Model visibility", function () {
+    setVia27("key");
+    byId.transcribeSelect.value = "relay";
+    src.onTranscribeChange();
+    assert.strictEqual(byId.modelField.hidden, false);
+    byId.transcribeSelect.value = "key";
+    src.onTranscribeChange();
+    assert.strictEqual(byId.modelField.hidden, false);
+  });
+
+  /* Fresh page load in a new sandbox, with preset localStorage. */
+  function freshLoad27(preset) {
+    const st = Object.assign({}, preset);
+    const ls = {
+      getItem: function (k) { return Object.prototype.hasOwnProperty.call(st, k) ? st[k] : null; },
+      setItem: function (k, v) { st[k] = String(v); },
+      removeItem: function (k) { delete st[k]; },
+      get length() { return Object.keys(st).length; },
+      key: function (i) { return Object.keys(st)[i]; },
+    };
+    const els = {};
+    const doc = {
+      getElementById: function (id) { if (!els[id]) els[id] = makeEl(id); return els[id]; },
+      createElement: function (tag) { const e = makeEl(""); e.tagName = String(tag || "div").toUpperCase(); return e; },
+      addEventListener: function () {},
+    };
+    const sb = {
+      console: console, Date: Date, Intl: Intl, Number: Number, String: String, Object: Object, Array: Array,
+      Math: Math, JSON: JSON, parseInt: parseInt, parseFloat: parseFloat,
+      setTimeout: setTimeout, clearTimeout: clearTimeout,
+      setInterval: function () { return 0; }, clearInterval: function () {},
+      fetch: function () { return Promise.reject(new Error("no fetch in test")); },
+      localStorage: ls, document: doc,
+      btoa: sandbox.btoa, atob: sandbox.atob,
+    };
+    sb.globalThis = sb; sb.window = sb; sb.self = sb;
+    sb.addEventListener = function () {};
+    sb.removeEventListener = function () {};
+    ["nei-caption_config.js", "nei-caption_logic.js"].forEach(function (n) {
+      vm.runInNewContext(fs.readFileSync(path.join(dir, n), "utf8"), sb, { filename: n });
+    });
+    return { els: els, st: st };
+  }
+
+  check("v0.27: initial load with saved Translation via = relay hides Model and RPD note, keeps nc_model_v1", function () {
+    const r = freshLoad27({ nc_translate_source_v1: "relay", nc_model_v1: savedModel27 });
+    assert.strictEqual(r.els.modelField.hidden, true);
+    assert.strictEqual(r.els.rpdNote.hidden, true);
+    assert.strictEqual(r.st.nc_model_v1, savedModel27);
+  });
+
+  check("v0.27: initial load with no saved Translation via (default My API key) shows Model and RPD note", function () {
+    const r = freshLoad27({ nc_model_v1: savedModel27 });
+    assert.strictEqual(r.els.modelField.hidden, false);
+    assert.strictEqual(r.els.rpdNote.hidden, false);
+    assert.strictEqual(r.els.modelSelect.value, savedModel27);
+  });
+
+  check("v0.27: initial load with saved Translation via = key shows Model with the saved nc_model_v1 value", function () {
+    const r = freshLoad27({ nc_translate_source_v1: "key", nc_model_v1: savedModel27 });
+    assert.strictEqual(r.els.modelField.hidden, false);
+    assert.strictEqual(r.els.rpdNote.hidden, false);
+    assert.strictEqual(r.els.modelSelect.value, savedModel27);
+    assert.strictEqual(r.st.nc_model_v1, savedModel27);
+  });
+
+  check("v0.27: HTML wraps Model in #modelField; CSS lets [hidden] win over .field display:flex; live keeps TRANSCRIBE_MODEL", function () {
+    const html = fs.readFileSync(path.join(dir, "nei-caption.html"), "utf8");
+    assert.ok(/<label class="field" id="modelField">\s*<span>Model<\/span>\s*<select id="modelSelect">/.test(html));
+    const css = fs.readFileSync(path.join(dir, "nei-caption.css"), "utf8");
+    assert.ok(/#modelField\[hidden\],\s*#rpdNote\[hidden\]\s*\{\s*display:\s*none;\s*\}/.test(css));
+    const logic = fs.readFileSync(path.join(dir, "nei-caption_logic.js"), "utf8");
+    assert.ok(logic.indexOf('model: "models/" + CONFIG.TRANSCRIBE_MODEL') !== -1);
+  });
+
+  /* ---- v0.27: My API key default for both; key → relay fallback ---- */
+  function okChat27(url, seen) {
+    seen.push(String(url));
+    return Promise.resolve({
+      status: 200, ok: true,
+      json: function () { return Promise.resolve({ candidates: [{ content: { parts: [{ text: "namaste" }] } }] }); },
+    });
+  }
+  function errChat27(url, status, seen) {
+    seen.push(String(url));
+    return Promise.resolve({
+      status: status, ok: false,
+      json: function () { return Promise.resolve({ error: { code: status, message: "err " + status } }); },
+    });
+  }
+  function blk27() {
+    return { lines: [{ source: "hello" }], pending: true, outBox: makeEl("out"), text: "hello" };
+  }
+  const isRelay27 = function (u) { return u.indexOf("debian") !== -1; };
+  const isGoogle27 = function (u) { return u.indexOf("generativelanguage.googleapis.com") !== -1; };
+
+  await checkAsync("v0.27 fresh install: both Transcribe via and Translation via are My API key", async function () {
+    const r = freshLoad27({});
+    assert.strictEqual(r.st.nc_translate_source_v1, undefined);
+    assert.strictEqual(cfg24.DEFAULT_TRANSCRIBE_SOURCE, "key");
+    assert.strictEqual(cfg24.DEFAULT_TRANSLATE_SOURCE, "key");
+    assert.strictEqual(cfg24.DEFAULT_GEMINI_SOURCE, "key");
+  });
+
+  await checkAsync("v0.27 Start, Transcribe via key, no key, relay healthy: live runs on the relay this session", async function () {
+    src.setSavedTranscribe("key");
+    let health = 0;
+    sandbox.fetch = function (url) {
+      if (String(url).indexOf("/health") !== -1) health++;
+      return healthResponse(200, { ok: true, key_configured: true });
+    };
+    await src.startSession({ promptKey: true });
+    assert.strictEqual(health, 1);
+    assert.strictEqual(src.sessionTranscribe(), "relay");
+    assert.strictEqual(src.savedTranscribe(), "key", "saved choice kept");
+    assert.strictEqual(src.fellBack().transcribe, true);
+    /* Settings may be open only because the test env has no mic (micDenied) */
+    assert.ok(src.settingsNote() === TEXT24.keyFallback || src.settingsNote() === TEXT24.micDenied, src.settingsNote());
+  });
+
+  await checkAsync("v0.27 key Live socket fails on first connect: falls back to the MOAB relay, saved choice kept", async function () {
+    byId.apiKey.value = FAKE_KEY;
+    src.setSavedTranscribe("key");
+    src.setSession({ transcribe: "key", wantRunning: true, everReady: false, fails: 0 });
+    src.handleDisconnect({ preSetup: true, reason: "closed 1006" });
+    assert.strictEqual(src.sessionTranscribe(), "relay");
+    assert.strictEqual(src.savedTranscribe(), "key");
+    assert.strictEqual(src.settingsNote(), TEXT24.keyFallback);
+    /* relay also fails: no bounce back to the key */
+    src.setSession({ wantRunning: true, everReady: false, fails: 0 });
+    src.handleDisconnect({ preSetup: true, reason: "closed 1006" });
+    assert.strictEqual(src.sessionTranscribe(), "relay");
+  });
+
+  await checkAsync("v0.27 relay Live socket fallback to key: key then fails, no bounce back to relay", async function () {
+    byId.apiKey.value = FAKE_KEY;
+    src.setSavedTranscribe("relay");
+    src.setSession({ transcribe: "relay", wantRunning: true, everReady: false, fails: 0 });
+    src.handleDisconnect({ preSetup: true, reason: "closed 1006" });
+    assert.strictEqual(src.sessionTranscribe(), "key");
+    src.setSession({ wantRunning: true, everReady: false, fails: 0 });
+    src.handleDisconnect({ preSetup: true, reason: "closed 1006" });
+    assert.strictEqual(src.sessionTranscribe(), "key");
+  });
+
+  await checkAsync("v0.27 translate, Translation via key, no key: uses the MOAB relay", async function () {
+    src.setSavedTranslate("key");
+    src.setSession({ source: "key" });
+    const seen = [];
+    sandbox.fetch = function (url) { return okChat27(url, seen); };
+    const b = blk27();
+    await src.translateWindow(b, true, false);
+    assert.strictEqual(seen.length, 1);
+    assert.ok(isRelay27(seen[0]), seen[0]);
+    assert.ok(seen[0].indexOf("key=") === -1);
+    assert.strictEqual(b.outBox.value, "namaste");
+    assert.strictEqual(src.session(), "relay");
+    assert.strictEqual(src.savedTranslate(), "key");
+    assert.strictEqual(src.settingsNote(), TEXT24.keyFallback);
+  });
+
+  for (const status of [429, 403, 401, 503]) {
+    await checkAsync("v0.27 translate, key call fails with " + status + ": retries on the MOAB relay", async function () {
+      byId.apiKey.value = FAKE_KEY;
+      src.setSavedTranslate("key");
+      src.setSession({ source: "key" });
+      const seen = [];
+      sandbox.fetch = function (url) {
+        return isRelay27(String(url)) ? okChat27(url, seen) : errChat27(url, status, seen);
+      };
+      const b = blk27();
+      await src.translateWindow(b, true, false);
+      assert.ok(seen.length >= 2, seen.join(" "));
+      assert.ok(isGoogle27(seen[0]), seen[0]);
+      assert.ok(isRelay27(seen[seen.length - 1]), seen.join(" "));
+      assert.strictEqual(b.outBox.value, "namaste");
+      assert.strictEqual(src.session(), "relay");
+      assert.strictEqual(src.savedTranslate(), "key");
+    });
+  }
+
+  await checkAsync("v0.27 translate, key call network error: retries on the MOAB relay", async function () {
+    byId.apiKey.value = FAKE_KEY;
+    src.setSavedTranslate("key");
+    src.setSession({ source: "key" });
+    const seen = [];
+    sandbox.fetch = function (url) {
+      if (isRelay27(String(url))) return okChat27(url, seen);
+      seen.push(String(url));
+      return Promise.reject(new TypeError("Failed to fetch"));
+    };
+    const b = blk27();
+    await src.translateWindow(b, true, false);
+    assert.ok(isGoogle27(seen[0]));
+    assert.ok(isRelay27(seen[seen.length - 1]));
+    assert.strictEqual(b.outBox.value, "namaste");
+    assert.strictEqual(src.session(), "relay");
+  });
+
+  await checkAsync("v0.27 translate: key fails → relay fails → no bounce back to the key", async function () {
+    src.resetModelHits();
+    byId.apiKey.value = FAKE_KEY;
+    src.setSavedTranslate("key");
+    src.setSession({ source: "key" });
+    const seen = [];
+    sandbox.fetch = function (url) { return errChat27(url, 429, seen); };
+    await src.translateWindow(blk27(), true, false);
+    assert.ok(seen.some(isGoogle27) && seen.some(isRelay27));
+    const afterFirst = seen.filter(isGoogle27).length;
+    assert.strictEqual(afterFirst, 1, "key tried once: " + seen.join(" "));
+    assert.strictEqual(src.session(), "relay");
+  });
+
+  await checkAsync("v0.27 Model stays visible when saved Translation via = key, even after a session fallback to relay", async function () {
+    src.setSavedTranslate("key");
+    src.setSession({ source: "relay" });
+    src.renderModelFieldVisibility();
+    assert.strictEqual(byId.modelField.hidden, false);
+    assert.strictEqual(byId.rpdNote.hidden, false);
   });
 
   console.log("");

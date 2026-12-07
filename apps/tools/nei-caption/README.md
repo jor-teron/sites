@@ -6,9 +6,9 @@ Formerly **Live Subtitle for Assam** (`tools/live-subtitle-assam/`, v0.11) and *
 
 | | |
 |---|---|
-| Version | **0.26** (API Edition) |
+| Version | **0.27** (API Edition) |
 | First release | 27 Sep 2026 |
-| Last edit | 7 Dec 2026 |
+| Last edit | 8 Dec 2026 |
 | Credit | Personal project (Karbi Anglong / Assam) |
 
 **Input engine:** `gemini-3.5-transcribe-live`  
@@ -37,7 +37,7 @@ python3 -m http.server 8080
 4. Translation (English, Hindi, Assamese, Bengali, Nepali) only when you need Translation (uses Flash-Lite quota)
 5. Romanization: Off / Local / AI (default Local; AI uses the same source as Translation via)
 
-Every user setting is remembered in this browser: Spoken language (`nc_input_v1`), Romanization (`nc_abc_mode_v1`), Translation (`nc_output_v1`), Model (`nc_model_v1`), Gain (`nc_mic_gain_v1`), Transcribe via (`nc_transcribe_source_v1`: `key` or `relay`, default `key`), Translation via (`nc_translate_source_v1`: `relay` or `key`, default `relay`), the relay URL (`nc_relay_url_v1`, empty = default) and the API key (`nc_gemini_api_key_v01`). A leftover v0.23 `nc_gemini_source_v1` is copied to Translation via only. A saved Spoken language or Model that is no longer a valid option falls back to the default. Settings and Log start closed and are not remembered. The API key field is always visible in Connection. Pressing Start when a key is required and missing opens Settings and focuses the key field; a page load never does. Errors are shown only in Settings → Connection, not on the caption screen. Do not commit a real key.
+Every user setting is remembered in this browser: Spoken language (`nc_input_v1`), Romanization (`nc_abc_mode_v1`), Translation (`nc_output_v1`), Model (`nc_model_v1`), Gain (`nc_mic_gain_v1`), Transcribe via (`nc_transcribe_source_v1`: `key` or `relay`, default `key`), Translation via (`nc_translate_source_v1`: `relay` or `key`, default `key` since v0.27), the relay URL (`nc_relay_url_v1`, empty = default) and the API key (`nc_gemini_api_key_v01`). A leftover v0.23 `nc_gemini_source_v1` is copied to Translation via only. A saved Spoken language or Model that is no longer a valid option falls back to the default. Settings and Log start closed and are not remembered. The API key field is always visible in Connection. Pressing Start when a key is required and missing opens Settings and focuses the key field; a page load never does. Errors are shown only in Settings → Connection, not on the caption screen. Do not commit a real key.
 
 ## Files
 
@@ -69,7 +69,7 @@ Edit `nei-caption_config.js` only when you can. `nei-caption_logic.js` can be re
 - `SPLIT_SECONDS` — commit a stale partial (interim) transcript after this long (5, tied to WINDOW_SEC); a later final does not rewrite the card  
 - `MODELS[].rpm` / `rpd` — per-minute and per-UTC-day caps  
 - `PINNED_MODEL` — `"auto"` or a model id  
-- `DEFAULT_TRANSCRIBE_SOURCE` (`"key"`), `DEFAULT_TRANSLATE_SOURCE` (`"relay"`), `DEFAULT_RELAY_URL`, `RELAY_HEALTH_TIMEOUT_MS` (4000), `RELAY_RECONNECT_FALLBACK_TRIES` (3) — Transcribe via / Translation via defaults (v0.24)  
+- `DEFAULT_TRANSCRIBE_SOURCE` (`"key"`), `DEFAULT_TRANSLATE_SOURCE` (`"key"` since v0.27), `DEFAULT_RELAY_URL`, `RELAY_HEALTH_TIMEOUT_MS` (4000), `RELAY_RECONNECT_FALLBACK_TRIES` (3) — Transcribe via / Translation via defaults (v0.24)  
 - `VOCAB_FILES` — extra csv lists  
 - `ABC_MODE` — default ABC mode (`"off"`, `"local"`, `"ai"`); the top-bar choice is saved in `nc_abc_mode_v1`
 - `DEFAULT_OUTPUT` — Output default (`"off"`); the choice is saved in `nc_output_v1`  
@@ -96,11 +96,11 @@ Settings has two separate choices, each remembered on its own.
 | Setting | Options | Default | Used for |
 |---|---|---|---|
 | **Transcribe via** | My API key / MOAB relay | My API key | Live captions (`gemini-3.5-transcribe-live` WebSocket) |
-| **Translation via** | MOAB relay / My API key | MOAB relay | Translation / Romanization-AI REST calls |
+| **Translation via** | My API key / MOAB relay | My API key (v0.27) | Translation / Romanization-AI REST calls |
 
-- **My API key:** Google, with the key from Settings → Connection (or the shared key file). Transcribe via this option does not health-check the relay on Start.
+- **My API key:** Google, with the key from Settings → Connection (or the shared key file). With a key saved, Transcribe via this option does not health-check the relay on Start.
 - **MOAB relay:** `wss://<relay>/ws` for live captions, `POST <relay>/v1beta/models/<model>:generateContent` for Translation. No key is sent. Default relay URL `https://debian.tail94ffdb.ts.net/server/relay/gemini` (`DEFAULT_RELAY_URL`, saved as `nc_relay_url_v1`). The URL row is shown when either setting is MOAB relay.
-- **Fallback:** if the chosen relay is down, has no key, is off, or refuses the origin, **and a key is saved**, that path uses the key for this session only and Settings says *MOAB relay unavailable, using your API key*. The saved choice is not changed. No key = a short error in Settings → Connection; the Start button also opens Settings and focuses the key field. A page load never opens a panel.
+- **Fallback:** if the chosen relay is down, has no key, is off, or refuses the origin, **and a key is saved**, that path uses the key for this session only and Settings says *MOAB relay unavailable, using your API key*. **v0.27, the other way:** if the saved choice is **My API key** but no key is saved, or the key call fails (no key, auth error 401/403, quota 429, server 5xx, network error), that path uses the **MOAB relay** for this session and Settings says *API key unavailable, using MOAB relay*. Each path falls back at most once per session (no bouncing back and forth). The saved choice is not changed. No key = a short error in Settings → Connection; the Start button also opens Settings and focuses the key field. A page load never opens a panel.
 - A leftover v0.23 `nc_gemini_source_v1` is copied once to `nc_translate_source_v1` (Translation via only). Transcribe via is not migrated and stays at its default (My API key) until the user changes it.
 - **Errors stay in Settings → Connection** (`#settingsNote`). The caption screen does not show error banners or notes. The status LED may still turn amber or off. *Tap anywhere to start audio* can still appear on the top bar (that is a prompt, not an error).
 
@@ -193,6 +193,7 @@ TR: My name is Jor. How are you?
 
 ## Changelog
 
+- **v0.27 (8 Dec 2026):** On a fresh install, **Translation via** now defaults to **My API key** (was MOAB relay), like Transcribe via; a saved choice is kept. If the saved choice is My API key but no key is saved, or the key call fails, live captions and Translation / Romanization AI fall back to the MOAB relay for that session; users who picked the relay still fall back to their key as before. Each path falls back at most once per session. The Model dropdown and its RPD note follow the **saved** Translation via, so they stay visible during a session fallback to the relay. In Settings → Translation, the Model dropdown and its RPD note show only when **Translation via** is My API key. When Translation via is the MOAB relay, both are hidden; switching back to My API key shows them again with the saved Model (`nc_model_v1`), which is never cleared while hidden. The same applies on page load from the saved Translation-via setting. Live captions keep using the fixed Transcribe Live model (`TRANSCRIBE_MODEL`).
 - **v0.26 (7 Dec 2026):** Model moves from the Transcribe group into Translation (language, Translation via, Model). The Model dropdown still picks the chat model used for Translation and Romanization AI (`pickChatModel()`, `nc_model_v1`); live captions keep using the fixed Transcribe Live model (`TRANSCRIBE_MODEL`).
 - **v0.25 (7 Dec 2026):** renamed to **NEI Caption**. The app folder is `apps/tools/nei-caption/`, files are `nei-caption*`, and localStorage keys use the `nc_` prefix (a one-time copy from the old `cfn_` keys keeps the API key and settings, then the old keys are removed). The old `caption-for-nei/` and `live-subtitle-assam/` folders are gone (no redirect).
 - **v0.24 (7 Dec 2026):** Settings is grouped into Input, Transcribe, Romanization, Translation, Connection and Tools. **Transcribe via** (My API key default, or MOAB relay) and **Translation via** (MOAB relay default, or My API key) are saved separately (`cfn_transcribe_source_v1`, `cfn_translate_source_v1`). A leftover `cfn_gemini_source_v1` is migrated to Translation via only. If the chosen relay is down and a key is saved, that path falls back to the key for this session. Transcribe via My API key does not health-check the relay on Start. The Gemini API key field is always visible in Connection (the separate Key button is gone); Start with no key opens Settings and focuses that field. The Input Device list has Microphone only for now. Errors are shown only in Settings → Connection, not on the caption screen.
