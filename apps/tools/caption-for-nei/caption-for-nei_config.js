@@ -400,10 +400,13 @@ window.CFN_CONFIG = {
     relayChecking: "Checking MOAB relay…",
     relayOk: "MOAB relay is ready.",
     relayFallback: "MOAB relay unavailable, using your API key",
-    relayUnavailable: "MOAB relay unavailable (laptop offline?). Add an API key in Settings → Key, or try again later.",
-    relayNoKey: "MOAB has no Gemini key configured. Add your own API key in Settings → Key.",
-    relayOff: "MOAB relay is turned off. Add an API key in Settings → Key, or try again later.",
-    relayOrigin: "This page is not allowed on the MOAB relay. Add an API key in Settings → Key.",
+    /* Short: shown in the top bar (#sessionNote, one line) */
+    relayUnavailable: "MOAB relay unavailable (laptop offline?)",
+    relayNoKey: "MOAB relay has no Gemini key",
+    relayOff: "MOAB relay is off",
+    relayOrigin: "MOAB relay: this page is not allowed",
+    /* Shown in the relay row when Start fails and no key is saved */
+    relayAddKeyHint: "Add your own API key (Key button), or try again later.",
     relayDown: "MOAB relay unavailable",
     relayUrlSaved: "Relay URL saved.",
     relayUrlReset: "Relay URL reset to the default.",
