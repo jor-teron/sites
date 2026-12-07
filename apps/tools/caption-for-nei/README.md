@@ -21,9 +21,9 @@ Formerly **Live Subtitle for Assam** (`tools/live-subtitle-assam/`, v0.11). The 
 
 Open `caption-for-nei.html` (or the folder / `index.html`, which redirects) in Chrome over **https** or **localhost**. GitHub Pages works.
 
-**Page (v0.22, unchanged in v0.23 except for the Gemini row below):** `caption-for-nei.html` is the only page. The top row shows Start/Stop, the status LED, the gain meter, the Gain slider, and a square Settings button (⚙, 95% of the full top-bar height, 15px in from the right edge). Input, ABC, Output, Model, Gemini, Copy, Clear, Log, Key, the requests-left note and About are in the Settings panel, which starts closed. About opens a modal on this page (`about.html` is removed). Scrollbars are hidden; the page still scrolls. `index.html` still redirects to it. The old `caption-for-nei_full.html` and `caption-for-nei_lite.html` URLs are removed.
+**Page (v0.22, unchanged in v0.23 except for the Gemini row below):** `caption-for-nei.html` is the only page. The top row shows Start/Stop, the status LED, the gain meter, and a square Settings button (⚙, 95% of the full top-bar height, 15px in from the right edge). Input, ABC, Output, Model, Gemini, Copy, Clear, Log, Key, the requests-left note and About are in the Settings panel, which starts closed. About opens a modal on this page (`about.html` is removed). Scrollbars are hidden; the page still scrolls. `index.html` still redirects to it. The old `caption-for-nei_full.html` and `caption-for-nei_lite.html` URLs are removed.
 
-**Mic (v0.17):** `MIC_GAIN` (2.0, clamped 0.5–4) boosts the mic with a GainNode before audio goes to Google and to the level bar; the Gain slider changes it live and saves it. `MIC_NOISE_SUPPRESSION` false, `MIC_AUTO_GAIN` true, `MIC_ECHO_CANCEL` true.
+**Mic (v0.17, slider hidden in v0.23):** `MIC_GAIN` (2.0, clamped 0.5–4) boosts the mic with a GainNode before audio goes to Google and to the level bar. The Gain slider is hidden; the app always uses this default, and a leftover `cfn_mic_gain_v1` is ignored. `MIC_NOISE_SUPPRESSION` false, `MIC_AUTO_GAIN` true, `MIC_ECHO_CANCEL` true.
 
 **Shared key (v0.17):** the page loads `../../script/api_keys.js` (optional; `window.SITES_KEYS.GEMINI`, template `script/api_keys.sample.js`). Key order: saved in this browser → shared key (non-empty, not `PASTE_YOUR_KEY_HERE`) → the Key row asks. That file is public: restrict the key in Google Cloud (referrers, Generative Language API only, no billing).
 
@@ -37,7 +37,7 @@ python3 -m http.server 8080
 4. Output (English, Hindi, Assamese, Bengali, Nepali) only when you need translation (uses Flash-Lite quota)
 5. ABC: Off / Local / AI (default Local)
 
-Every user setting is remembered in this browser: Input (`cfn_input_v1`), ABC (`cfn_abc_mode_v1`), Output (`cfn_output_v1`), Model (`cfn_model_v1`), Gain (`cfn_mic_gain_v1`), the Gemini source (`cfn_gemini_source_v1`: `relay` or `key`, default `relay`), the relay URL (`cfn_relay_url_v1`, empty = default) and the API key (`cfn_gemini_api_key_v01`). A saved Input or Model that is no longer a valid option (for example a model now turned Off) falls back to the default. The Settings, Log and Key panels start closed and are not remembered. With My API key, pressing Start with no key opens Settings so you can paste one; a page load never opens the Key panel. Do not commit a real key.
+Every user setting is remembered in this browser: Input (`cfn_input_v1`), ABC (`cfn_abc_mode_v1`), Output (`cfn_output_v1`), Model (`cfn_model_v1`), the Gemini source (`cfn_gemini_source_v1`: `relay` or `key`, default `relay`), the relay URL (`cfn_relay_url_v1`, empty = default) and the API key (`cfn_gemini_api_key_v01`). A saved Input or Model that is no longer a valid option (for example a model now turned Off) falls back to the default. The Settings, Log and Key panels start closed and are not remembered. With My API key, pressing Start with no key opens Settings so you can paste one; a page load never opens the Key panel. Do not commit a real key.
 
 ## Files
 
@@ -195,6 +195,7 @@ TR: My name is Jor. How are you?
 
 ## Changelog
 
+- **v0.23 (7 Dec 2026):** the Gain slider is hidden from the top bar. Mic boost is always `MIC_GAIN` (2.0); a leftover `cfn_mic_gain_v1` is ignored so an old odd value cannot stick. The gain logic is still in the code.
 - **v0.23 (7 Dec 2026):** Gemini source. Settings gets a **Gemini** select: **MOAB relay** (default, no key in this browser) or **My API key** (as before), plus a relay URL row (Save / Default / Check). Relay Start does one health check; if the relay is down, has no key, is off, or its socket will not open, and a key is saved, the session runs on the key and the saved choice is kept (short top-bar note). No key = short relay error and the Key row on the Start button. Relay URLs never carry a key. Auto start no longer needs a key with MOAB relay. New storage keys `cfn_gemini_source_v1`, `cfn_relay_url_v1`. Tests added to `caption-for-nei_commit_test.js`.
 - **v0.22 (5 Dec 2026):** top-bar vertical padding is 4px, so the Settings button can be 95% of the full bar height (on a wrapped phone row, 95% of its own line). The button sits 15px in from the right edge. Scrollbars are hidden everywhere; scrolling still works.
 - **v0.21 (5 Dec 2026):** larger Settings button (a square, 95% of the top-row height, with the ⚙ filling most of it). About moves into a modal on the page, opened from Settings; `about.html` is removed. The modal starts closed and is not remembered.

@@ -13,6 +13,7 @@
   v0.15), one translation request per block, one line per sentence.
   #sessionNote (v0.16): "Tap anywhere to start audio" / "Reconnecting… (n)".
   v0.17: Gain slider = mic boost (CFN_CONFIG.MIC_GAIN, saved).
+  v0.23: the Gain slider is hidden; mic boost is always MIC_GAIN (2.0).
   v0.19: only this page remains; index.html still redirects here.
   v0.20: tidy top bar — Start/Stop, status LED, gain meter and slider stay
   visible; other controls live in a Settings panel (starts closed).
@@ -45,7 +46,7 @@
         <span id="sessionNote" hidden></span>
         <span id="micMeter"><i id="micFill"></i></span>
       </span>
-      <label class="field" id="gainField">
+      <label class="field" id="gainField" hidden>
         <span>Gain</span>
         <input type="range" id="gainSlider" min="0.5" max="4" step="0.1" value="2" />
         <span id="gainValue"></span>
@@ -151,7 +152,7 @@
           <li>Model: Auto rotate or pin 3.5 Lite / 3.1 Lite</li>
           <li>Gemini: MOAB relay (default, no key in this browser; the relay URL can be changed) or My API key. If the relay is down when you press Start and a key is saved, the session starts on the key; your choice is not changed</li>
           <li>Mic bar shows loudness. LED green = caption session ready, amber = connecting / reconnecting. If the browser holds audio back, the bar says “Tap anywhere to start audio”</li>
-          <li>The top row keeps Start/Stop, the status LED, the gain meter and the Gain slider. Input, ABC, Output, Model, Gemini, Copy, Clear, Log, Key and the requests-left note are in Settings (⚙), which starts closed. About opens a modal from Settings</li>
+          <li>The top row keeps Start/Stop, the status LED and the gain meter. Input, ABC, Output, Model, Gemini, Copy, Clear, Log, Key and the requests-left note are in Settings (⚙), which starts closed. About opens a modal from Settings. The Gain slider is hidden; mic boost is the default (2.0)</li>
           <li>Drops are reconnected automatically (1 s, 2 s, 4 s … up to 15 s, 20 tries; “Reconnecting… (n)”), before the ~10-minute cut too (server GoAway), without asking for the mic again and without losing the open caption block. Stop cancels it</li>
           <li>RPD counters reset 00:00 UTC (set limits in caption-for-nei_config.js)</li>
           <li>Vocab files: city.csv, town.csv, surname.csv, vocab.csv</li>

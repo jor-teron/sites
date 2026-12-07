@@ -15,8 +15,10 @@
 window.CFN_CONFIG = {
   /*
    * Mic (v0.17). MIC_GAIN = software boost (GainNode) before the audio goes to
-   * Google and to the level bar, clamped to MIC_GAIN_MIN … MIC_GAIN_MAX. The Gain
-   * slider changes it live; its value is saved (STORAGE.MIC_GAIN).
+   * Google and to the level bar, clamped to MIC_GAIN_MIN … MIC_GAIN_MAX.
+   * v0.23: the Gain slider is hidden; the app always uses this default (2.0).
+   * A leftover value in STORAGE.MIC_GAIN is ignored so an old odd setting cannot
+   * stick. The slider code is still in the logic file but is not shown.
    * getUserMedia switches: noise suppression off keeps quiet / far voices,
    * auto gain on lets the browser level the mic, echo cancel as before (on).
    */
@@ -288,7 +290,7 @@ window.CFN_CONFIG = {
        New key, so a first visit still uses DEFAULT_OUTPUT ("off"). Saved
        choices are remembered; ABC's existing key is not bumped. */
     OUTPUT: "cfn_output_v1",
-    /* Mic gain from the Gain slider (v0.17) */
+    /* Mic gain was saved here by the Gain slider (v0.17). Ignored since v0.23. */
     MIC_GAIN: "cfn_mic_gain_v1",
     /* Input language: auto or an INPUT_LANGUAGES code */
     INPUT: "cfn_input_v1",
