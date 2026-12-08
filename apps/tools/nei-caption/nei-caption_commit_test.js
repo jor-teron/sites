@@ -1,5 +1,5 @@
 /**
- * NEI Caption v0.28 — node simulation of live-row → card commit logic.
+ * NEI Caption v0.29 — node simulation of live-row → card commit logic.
  * Loads nei-caption_config.js and nei-caption_logic.js with a minimal
  * DOM stub (no mic, no network). Run: node nei-caption_commit_test.js
  */
@@ -1455,6 +1455,84 @@ async function checkAsync(name, fn) {
     } finally {
       await releaseMic();
     }
+  });
+
+  /* ---- v0.29: plain translation prompt names the spoken language ---- */
+  await checkAsync("v0.29 plain translation prompt: says 'Assamese' when Input = as-IN (key and relay, streamed, key → relay fallback); Auto uses the auto hint", async function () {
+    byId.apiKey.value = FAKE_KEY;
+    const prompts = [];
+    function bodyPrompt(o) {
+      return JSON.parse(o.body).contents[0].parts[0].text;
+    }
+    function blkAs() {
+      const b = { lines: [{ source: "ইটা", indic: true, lang: "as-IN" }], pending: true, outBox: makeEl("out"), text: "ইটা", lang: "as-IN" };
+      b.outBox.classList.add("pending");
+      return b;
+    }
+    src.setSession({ input: "as-IN", target: "en" });
+    /* key path, streamed */
+    src.setSavedTranslate("key");
+    src.setSession({ source: "key" });
+    prompts.length = 0;
+    sandbox.fetch = function (url, o) {
+      prompts.push({ url: String(url), text: bodyPrompt(o) });
+      return Promise.resolve(sseRes([sseEvent("brick")]));
+    };
+    await src.translateWindow(blkAs(), true, false);
+    assert.strictEqual(prompts.length, 1);
+    assert.ok(prompts[0].url.indexOf("generativelanguage") !== -1 && prompts[0].url.indexOf(":streamGenerateContent?alt=sse") !== -1);
+    assert.ok(prompts[0].text.indexOf("The speech is in Assamese.") === 0, prompts[0].text);
+    assert.ok(prompts[0].text.indexOf("as Assamese speakers mean them") !== -1);
+    assert.ok(prompts[0].text.indexOf("Translate into English.") !== -1);
+    assert.ok(prompts[0].text.indexOf("Return only the translation.") !== -1);
+    /* relay path, streamed */
+    src.setSavedTranslate("relay");
+    src.setSession({ source: "relay" });
+    prompts.length = 0;
+    await src.translateWindow(blkAs(), true, false);
+    assert.strictEqual(prompts.length, 1);
+    assert.ok(prompts[0].url.indexOf("debian") !== -1 && prompts[0].url.indexOf(":streamGenerateContent?alt=sse") !== -1);
+    assert.ok(prompts[0].text.indexOf("The speech is in Assamese.") === 0);
+    /* key → relay fallback on 429 keeps the prompt */
+    src.resetModelHits();
+    src.setSavedTranslate("key");
+    src.setSession({ source: "key" });
+    prompts.length = 0;
+    sandbox.fetch = function (url, o) {
+      prompts.push({ url: String(url), text: bodyPrompt(o) });
+      if (String(url).indexOf("debian") === -1) return Promise.resolve({ status: 429, ok: false, json: function () { return Promise.resolve({ error: { message: "rate" } }); } });
+      return Promise.resolve(sseRes([sseEvent("brick")]));
+    };
+    await src.translateWindow(blkAs(), true, false);
+    assert.ok(prompts.length >= 2);
+    assert.ok(prompts[prompts.length - 1].url.indexOf("debian") !== -1);
+    prompts.forEach(function (p) { assert.ok(p.text.indexOf("The speech is in Assamese.") === 0); });
+    /* Spoken language = Auto: the existing auto hint */
+    src.setSession({ input: "auto", source: "key" });
+    prompts.length = 0;
+    sandbox.fetch = function (url, o) {
+      prompts.push({ url: String(url), text: bodyPrompt(o) });
+      return Promise.resolve(sseRes([sseEvent("brick")]));
+    };
+    const auto = blkAs();
+    auto.lang = "auto";
+    auto.lines[0].lang = "auto";
+    await src.translateWindow(auto, true, false);
+    assert.strictEqual(prompts.length, 1);
+    assert.ok(prompts[0].text.indexOf("The speech is in " + TEXT24.autoSourceName + ".") === 0, prompts[0].text);
+    assert.strictEqual(TEXT24.autoSourceName, "an Indian language (Assamese, Hindi, Bengali or Nepali)");
+    /* other languages use their own name */
+    src.setSession({ input: "bn-IN" });
+    prompts.length = 0;
+    const bn = blkAs();
+    bn.lang = "bn-IN";
+    await src.translateWindow(bn, true, false);
+    assert.ok(prompts[0].text.indexOf("The speech is in Bengali.") === 0);
+    /* the block keeps the language it was recorded in if the Input dropdown changed later */
+    src.setSession({ input: "auto" });
+    prompts.length = 0;
+    await src.translateWindow(blkAs(), true, false);
+    assert.ok(prompts[0].text.indexOf("The speech is in Assamese.") === 0);
   });
 
   console.log("");

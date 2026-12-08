@@ -1,6 +1,6 @@
 /**
  * NEI Caption — nei-caption_config.js
- * Version: 0.28
+ * Version: 0.29
  * First release: 27 Sep 2026
  * Last edit: 8 Dec 2026
  * Credit: personal project (Karbi Anglong / Assam)
@@ -18,6 +18,7 @@
  * v0.27: DEFAULT_TRANSLATE_SOURCE is "key"; key → relay fallback added.
  * v0.28: Start opens the socket at once (no relay health check), in parallel with the mic prompt; translation streams (SSE); relay connect timeout 6 s; GoAway swaps to a pre-connected second socket (gapless). Audio is untouched.
  * v0.28: RELAY_CONNECT_TIMEOUT_MS added; GoAway hands over to a second socket (gapless).
+ * v0.29: the plain translation prompt names the spoken language ({src} = Spoken / Input language, the Auto hint when Auto).
  */
 window.CFN_CONFIG = {
   /*
@@ -415,9 +416,10 @@ window.CFN_CONFIG = {
     /* Translation line when no model could translate the window */
     translateNoModel: "(no model free — try later)",
     translateNoKey: "(add an API key for Translation)",
-    /* {lang} = OUTPUT_LANGUAGES[].name, {text} = the window's lines (one per row) */
+    /* v0.29: {src} = Spoken / Input language name (TEXT.autoSourceName on Auto);
+       {lang} = OUTPUT_LANGUAGES[].name, {text} = the window's lines (one per row) */
     translatePrompt:
-      "Translate into {lang}. The lines are one short stretch of live speech; translate them together as one text. Return only the translation.\n\n{text}",
+      "The speech is in {src}. Translate into {lang}. The lines are one short stretch of live speech; translate them together as one text. Choose word meanings from the sentence's context, as {src} speakers mean them. Return only the translation.\n\n{text}",
     /* Romanization = AI (same single request per window): {src} = Spoken language name,
        {lang} = Translation language name, {lines} = JSON array of the window's lines */
     aiRomanBothPrompt:
