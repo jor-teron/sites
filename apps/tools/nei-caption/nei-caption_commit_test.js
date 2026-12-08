@@ -1,5 +1,5 @@
 /**
- * NEI Caption v0.27 — node simulation of live-row → card commit logic.
+ * NEI Caption v0.28 — node simulation of live-row → card commit logic.
  * Loads nei-caption_config.js and nei-caption_logic.js with a minimal
  * DOM stub (no mic, no network). Run: node nei-caption_commit_test.js
  */
@@ -167,7 +167,36 @@ const document = {
   },
 };
 
+/* v0.28: a fake WebSocket (never opens by itself) and a TextDecoder for SSE */
+const wsInstances = [];
+function FakeWebSocket(url) {
+  this.url = url;
+  this.readyState = 0;
+  this.sent = [];
+  this.closed = false;
+  wsInstances.push(this);
+}
+FakeWebSocket.CONNECTING = 0;
+FakeWebSocket.OPEN = 1;
+FakeWebSocket.CLOSED = 3;
+FakeWebSocket.prototype.send = function (d) { this.sent.push(d); };
+FakeWebSocket.prototype.close = function () { this.closed = true; this.readyState = 3; };
+FakeWebSocket.prototype.open = function () { this.readyState = 1; if (this.onopen) this.onopen(); };
+FakeWebSocket.prototype.serverClose = function (code) {
+  this.readyState = 3;
+  if (this.onclose) this.onclose({ code: code || 1006, reason: "" });
+};
+/* long timers (connect / setup) must not hold the test process open */
+function testSetTimeout(fn, ms) {
+  const t = setTimeout(fn, ms);
+  if (ms >= 5000 && t && t.unref) t.unref();
+  return t;
+}
+
 const sandbox = {
+  WebSocket: FakeWebSocket,
+  TextDecoder: TextDecoder,
+  Blob: Blob,
   console: console,
   Date: Date,
   Intl: Intl,
@@ -179,7 +208,7 @@ const sandbox = {
   JSON: JSON,
   parseInt: parseInt,
   parseFloat: parseFloat,
-  setTimeout: setTimeout,
+  setTimeout: testSetTimeout,
   clearTimeout: clearTimeout,
   setInterval: function () {
     return 0;
@@ -372,6 +401,7 @@ const GOOGLE_WS = cfg24.WS_BASE;
 const RELAY_WS = "wss://debian.tail94ffdb.ts.net/server/relay/gemini/ws";
 
 function resetSource() {
+  wsInstances.length = 0;
   delete store[cfg24.STORAGE.TRANSCRIBE_SOURCE];
   delete store[cfg24.STORAGE.TRANSLATE_SOURCE];
   delete store[cfg24.STORAGE.GEMINI_SOURCE];
@@ -406,6 +436,35 @@ function healthResponse(status, body) {
       return Promise.resolve(body);
     },
   });
+}
+
+/* v0.28: hold the mic permission prompt open (getUserMedia never answers) so a
+   Start stays "running" while the test drives the socket; release rejects it. */
+let pendingMic = null;
+let micMode = "denied";
+/* default: the mic is denied (asynchronously, like a browser); holdMic = prompt open */
+sandbox.navigator = {
+  mediaDevices: {
+    getUserMedia: function () {
+      if (micMode === "hold") {
+        return new Promise(function (res, rej) {
+          pendingMic = { res: res, rej: rej };
+        });
+      }
+      return Promise.reject(new Error("denied"));
+    },
+  },
+};
+function holdMic() {
+  micMode = "hold";
+}
+async function releaseMic() {
+  micMode = "denied";
+  if (pendingMic) {
+    pendingMic.rej(new Error("denied"));
+    pendingMic = null;
+  }
+  await new Promise(function (r) { setTimeout(r, 5); });
 }
 
 async function checkAsync(name, fn) {
@@ -524,41 +583,55 @@ async function checkAsync(name, fn) {
     assert.strictEqual(src.liveWsUrl("relay", ""), "ws://127.0.0.1:9999/server/relay/gemini/ws");
   });
 
-  await checkAsync("chat URL: relay has no key=; key source talks to Google", async function () {
+  await checkAsync("chat URL (v0.28): streamGenerateContent?alt=sse; relay has no key=; key source talks to Google", async function () {
     assert.strictEqual(
       src.chatUrl("relay", "gemini-3.5-flash-lite", FAKE_KEY),
-      DEFAULT_RELAY + "/v1beta/models/gemini-3.5-flash-lite:generateContent"
+      DEFAULT_RELAY + "/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse"
     );
     assert.ok(src.chatUrl("relay", "m", FAKE_KEY).indexOf("key=") === -1);
     assert.strictEqual(
       src.chatUrl("key", "gemini-3.5-flash-lite", "abc"),
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=abc"
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:streamGenerateContent?alt=sse&key=abc"
     );
   });
 
-  await checkAsync("Start, Transcribe via key, no key, relay down: tries the relay, then Settings + focus key field on button only", async function () {
-    src.setSavedTranscribe("key");
-    let fetched = 0;
-    sandbox.fetch = function () {
-      fetched++;
-      return Promise.reject(new TypeError("offline"));
-    };
-    await src.startSession({});
-    assert.strictEqual(src.settingsNote(), TEXT24.addKeyFirst);
-    assert.strictEqual(src.sessionNote(), "");
-    assert.ok(!src.keyPanelOpen(), "no Key prompt on load");
-    assert.ok(!src.settingsOpen());
-    assert.strictEqual(fetched, 1, "v0.27: no key → one relay health check");
-    await src.startSession({ promptKey: true });
-    assert.ok(src.keyPanelOpen());
-    assert.ok(src.settingsOpen());
-    assert.ok(src.keyFieldFocused(), "Start with no key focuses the API key field");
-    assert.strictEqual(src.settingsNote(), TEXT24.addKeyFirst);
-    assert.strictEqual(src.sessionNote(), "");
-    assert.strictEqual(fetched, 2);
+  await checkAsync("v0.28 Start, Transcribe via key, no key: socket opens on the relay at once (no health check); relay refuses → Settings + focus key field on button only", async function () {
+    holdMic();
+    try {
+      src.setSavedTranscribe("key");
+      let fetched = 0;
+      sandbox.fetch = function () {
+        fetched++;
+        return Promise.reject(new TypeError("offline"));
+      };
+      const p = src.startSession({});
+      assert.strictEqual(wsInstances.length, 1, "socket opens before anything is awaited");
+      assert.strictEqual(wsInstances[0].url, RELAY_WS);
+      assert.strictEqual(src.sessionTranscribe(), "relay");
+      assert.strictEqual(src.savedTranscribe(), "key");
+      assert.strictEqual(src.fellBack().transcribe, true);
+      assert.strictEqual(src.settingsNote(), TEXT24.keyFallback);
+      wsInstances[0].serverClose(1006);
+      await new Promise(function (r) { setTimeout(r, 5); });
+      assert.strictEqual(src.settingsNote(), TEXT24.addKeyFirst);
+      assert.strictEqual(src.sessionNote(), "");
+      assert.ok(!src.keyPanelOpen(), "no Key prompt on load");
+      assert.ok(!src.settingsOpen());
+      assert.strictEqual(fetched, 0, "no relay health check");
+      const p2 = src.startSession({ promptKey: true });
+      wsInstances[wsInstances.length - 1].serverClose(1006);
+      await new Promise(function (r) { setTimeout(r, 5); });
+      assert.ok(src.keyPanelOpen());
+      assert.ok(src.settingsOpen());
+      assert.ok(src.keyFieldFocused(), "Start with no key focuses the API key field");
+      assert.strictEqual(src.settingsNote(), TEXT24.addKeyFirst);
+      assert.strictEqual(fetched, 0);
+    } finally {
+      await releaseMic();
+    }
   });
 
-  await checkAsync("Start, Transcribe via key and a key saved: no relay health check", async function () {
+  await checkAsync("v0.28 Start, Transcribe via key and a key saved: Google socket, no relay request at all", async function () {
     byId.apiKey.value = FAKE_KEY;
     src.setSavedTranscribe("key");
     src.setSavedTranslate("relay");
@@ -569,55 +642,76 @@ async function checkAsync(name, fn) {
     };
     await src.startSession({ promptKey: true });
     assert.strictEqual(fetched, 0);
+    assert.strictEqual(wsInstances[0].url, GOOGLE_WS + "?key=" + FAKE_KEY);
     assert.strictEqual(src.sessionTranscribe(), "key");
     assert.strictEqual(src.sessionNote(), "");
   });
 
-  await checkAsync("Start, Transcribe via relay, health ok, no key: starts on the relay", async function () {
+  await checkAsync("v0.28 Start, Transcribe via relay: relay socket straight away, no health check, no key needed", async function () {
     src.setSavedTranscribe("relay");
-    sandbox.fetch = function (url) {
-      assert.ok(String(url).indexOf("/health") !== -1);
-      return healthResponse(200, { ok: true, key_configured: true });
+    let fetched = 0;
+    sandbox.fetch = function () {
+      fetched++;
+      return Promise.reject(new TypeError("no request expected"));
     };
-    await src.startSession({});
+    const p = src.startSession({});
+    assert.strictEqual(wsInstances.length, 1);
+    assert.strictEqual(wsInstances[0].url, RELAY_WS);
     assert.strictEqual(src.sessionTranscribe(), "relay");
     assert.strictEqual(src.savedTranscribe(), "relay");
+    assert.strictEqual(src.fellBack().transcribe, false);
+    await p;
+    assert.strictEqual(fetched, 0);
     assert.ok(!src.keyPanelOpen());
   });
 
-  await checkAsync("Start, Transcribe via relay down + saved key: fallback this session, saved choice kept, error in Settings only", async function () {
-    byId.apiKey.value = FAKE_KEY;
-    src.setSavedTranscribe("relay");
-    sandbox.fetch = function () {
-      return Promise.reject(new TypeError("offline"));
-    };
-    await src.startSession({ promptKey: true });
-    assert.strictEqual(src.sessionTranscribe(), "key");
-    assert.strictEqual(src.savedTranscribe(), "relay");
-    assert.strictEqual(src.sessionNote(), "");
-    /* test env has no mic, so a later micDenied may replace the fallback line */
-    assert.ok(
-      src.settingsNote() === TEXT24.relayFallback || src.settingsNote() === TEXT24.micDenied,
-      src.settingsNote()
-    );
+  await checkAsync("v0.28 Start, Transcribe via relay refuses the socket + saved key: falls back to the key this session, saved choice kept, Settings only", async function () {
+    holdMic();
+    try {
+      byId.apiKey.value = FAKE_KEY;
+      src.setSavedTranscribe("relay");
+      const p = src.startSession({ promptKey: true });
+      assert.strictEqual(wsInstances[0].url, RELAY_WS);
+      wsInstances[0].serverClose(1006);
+      assert.strictEqual(src.sessionTranscribe(), "key");
+      assert.strictEqual(src.savedTranscribe(), "relay");
+      assert.strictEqual(src.sessionNote(), "");
+      assert.strictEqual(src.settingsNote(), TEXT24.relayFallback);
+      await new Promise(function (r) { setTimeout(r, 5); });
+      assert.strictEqual(wsInstances.length >= 2 ? wsInstances[1].url : "", GOOGLE_WS + "?key=" + FAKE_KEY, "reconnects on the key");
+    } finally {
+      await releaseMic();
+    }
   });
 
-  await checkAsync("Start, Transcribe via relay down, no key: Settings error, focus key field on button only", async function () {
-    src.setSavedTranscribe("relay");
-    sandbox.fetch = function () {
-      return healthResponse(200, { ok: true, key_configured: false });
-    };
-    await src.startSession({});
-    assert.strictEqual(src.settingsNote(), TEXT24.relayNoKey);
-    assert.strictEqual(src.sessionNote(), "");
-    assert.ok(!src.keyPanelOpen(), "no Key prompt on load");
-    await src.startSession({ promptKey: true });
-    assert.ok(src.keyPanelOpen());
-    assert.ok(src.settingsOpen());
-    assert.ok(src.keyFieldFocused(), "Start with no key focuses the API key field");
-    assert.strictEqual(src.settingsNote(), TEXT24.relayNoKey);
-    assert.strictEqual(src.sessionNote(), "");
-    assert.strictEqual(src.savedTranscribe(), "relay");
+  await checkAsync("v0.28 Start, Transcribe via relay refuses the socket, no key: Settings error (reason looked up once), focus key field on button only", async function () {
+    holdMic();
+    try {
+      src.setSavedTranscribe("relay");
+      let health = 0;
+      sandbox.fetch = function (url) {
+        assert.ok(String(url).indexOf("/health") !== -1);
+        health++;
+        return healthResponse(200, { ok: true, key_configured: false });
+      };
+      const p = src.startSession({});
+      wsInstances[0].serverClose(1006);
+      await new Promise(function (r) { setTimeout(r, 20); });
+      assert.strictEqual(health, 1, "reason looked up once after giving up");
+      assert.strictEqual(src.settingsNote(), TEXT24.relayNoKey);
+      assert.strictEqual(src.sessionNote(), "");
+      assert.ok(!src.keyPanelOpen(), "no Key prompt on load");
+      const p2 = src.startSession({ promptKey: true });
+      wsInstances[wsInstances.length - 1].serverClose(1006);
+      await new Promise(function (r) { setTimeout(r, 20); });
+      assert.ok(src.keyPanelOpen());
+      assert.ok(src.settingsOpen());
+      assert.ok(src.keyFieldFocused(), "Start with no key focuses the API key field");
+      assert.strictEqual(src.settingsNote(), TEXT24.relayNoKey);
+      assert.strictEqual(src.savedTranscribe(), "relay");
+    } finally {
+      await releaseMic();
+    }
   });
 
   await checkAsync("relay Live socket fails on first connect, key saved: falls back to the key", async function () {
@@ -639,20 +733,18 @@ async function checkAsync(name, fn) {
     assert.strictEqual(src.sessionNote(), "");
   });
 
-  await checkAsync("chooseTranslateSource: relay ok / key fallback; saved translate choice unchanged", async function () {
-    sandbox.fetch = function () {
-      return healthResponse(200, { ok: true, key_configured: true });
-    };
-    src.setSavedTranslate("relay");
-    assert.strictEqual((await src.chooseSource()).source, "relay");
-    sandbox.fetch = function () {
-      return healthResponse(200, { ok: true, key_configured: false });
-    };
+  await checkAsync("v0.28 pickTranscribeStart: relay saved → relay; key saved + key → key; key saved, no key → relay with the key→relay note", async function () {
+    src.setSavedTranscribe("relay");
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(src.pickTranscribeStart())), { source: "relay", note: "" });
+    src.setSavedTranscribe("key");
     byId.apiKey.value = FAKE_KEY;
-    const pick = await src.chooseSource();
-    assert.strictEqual(pick.source, "key");
-    assert.strictEqual(pick.note, TEXT24.relayFallback);
-    assert.strictEqual(src.savedTranslate(), "relay");
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(src.pickTranscribeStart())), { source: "key", note: "" });
+    byId.apiKey.value = "";
+    const pick = src.pickTranscribeStart();
+    assert.strictEqual(pick.source, "relay");
+    assert.strictEqual(pick.note, TEXT24.keyFallback);
+    assert.strictEqual(pick.fallback, true);
+    assert.strictEqual(src.savedTranscribe(), "key");
   });
 
   await checkAsync("selects save independently; relay URL row / validation unchanged", async function () {
@@ -696,7 +788,7 @@ async function checkAsync(name, fn) {
     src.setSession({ source: "key" });
     await src.translateWindow(makeBlk(), true, false);
     assert.ok(seen[1].indexOf("generativelanguage.googleapis.com") !== -1);
-    assert.ok(seen[1].indexOf("?key=" + FAKE_KEY) !== -1);
+    assert.ok(seen[1].indexOf("&key=" + FAKE_KEY) !== -1);
   });
 
   await checkAsync("translate via relay 503 + saved key: fallback, Settings only, block keeps the translation", async function () {
@@ -791,7 +883,7 @@ async function checkAsync(name, fn) {
     const sb = {
       console: console, Date: Date, Intl: Intl, Number: Number, String: String, Object: Object, Array: Array,
       Math: Math, JSON: JSON, parseInt: parseInt, parseFloat: parseFloat,
-      setTimeout: setTimeout, clearTimeout: clearTimeout,
+      setTimeout: testSetTimeout, clearTimeout: clearTimeout, WebSocket: FakeWebSocket, TextDecoder: TextDecoder,
       setInterval: function () { return 0; }, clearInterval: function () {},
       fetch: function () { return Promise.reject(new Error("no fetch in test")); },
       localStorage: ls, document: doc,
@@ -866,20 +958,24 @@ async function checkAsync(name, fn) {
     assert.strictEqual(cfg24.DEFAULT_GEMINI_SOURCE, "key");
   });
 
-  await checkAsync("v0.27 Start, Transcribe via key, no key, relay healthy: live runs on the relay this session", async function () {
-    src.setSavedTranscribe("key");
-    let health = 0;
-    sandbox.fetch = function (url) {
-      if (String(url).indexOf("/health") !== -1) health++;
-      return healthResponse(200, { ok: true, key_configured: true });
-    };
-    await src.startSession({ promptKey: true });
-    assert.strictEqual(health, 1);
-    assert.strictEqual(src.sessionTranscribe(), "relay");
-    assert.strictEqual(src.savedTranscribe(), "key", "saved choice kept");
-    assert.strictEqual(src.fellBack().transcribe, true);
-    /* Settings may be open only because the test env has no mic (micDenied) */
-    assert.ok(src.settingsNote() === TEXT24.keyFallback || src.settingsNote() === TEXT24.micDenied, src.settingsNote());
+  await checkAsync("v0.28 Start, Transcribe via key, no key: live runs on the relay this session, no health request", async function () {
+    holdMic();
+    try {
+      src.setSavedTranscribe("key");
+      let fetched = 0;
+      sandbox.fetch = function () {
+        fetched++;
+        return healthResponse(200, { ok: true, key_configured: true });
+      };
+      const p = src.startSession({ promptKey: true });
+      assert.strictEqual(fetched, 0);
+      assert.strictEqual(src.sessionTranscribe(), "relay");
+      assert.strictEqual(src.savedTranscribe(), "key", "saved choice kept");
+      assert.strictEqual(src.fellBack().transcribe, true);
+      assert.strictEqual(src.settingsNote(), TEXT24.keyFallback);
+    } finally {
+      await releaseMic();
+    }
   });
 
   await checkAsync("v0.27 key Live socket fails on first connect: falls back to the MOAB relay, saved choice kept", async function () {
@@ -983,7 +1079,386 @@ async function checkAsync(name, fn) {
     assert.strictEqual(byId.rpdNote.hidden, false);
   });
 
+  /* ---- v0.28: socket opens in parallel with the mic; no relay health check ---- */
+  await checkAsync("v0.28 socket opens before the mic answers; setup runs, but no audio is sent until the mic is ready; mic denied closes the socket", async function () {
+    holdMic();
+    try {
+      byId.apiKey.value = FAKE_KEY;
+      src.setSavedTranscribe("key");
+      const p = src.startSession({});
+      assert.strictEqual(wsInstances.length, 1, "socket exists while the mic prompt is still open");
+      assert.ok(pendingMic, "getUserMedia was asked too");
+      const ws = wsInstances[0];
+      ws.open();
+      assert.strictEqual(ws.sent.length, 1, "only the setup message goes out");
+      assert.ok(JSON.parse(ws.sent[0]).setup);
+      api.handleServerMessage({ setupComplete: {} });
+      assert.notStrictEqual(byId.status.textContent, TEXT24.listening, "not Listening until the mic graph runs");
+      assert.strictEqual(ws.sent.length, 1, "no realtimeInput without the mic");
+      pendingMic.rej(new Error("denied"));
+      await p;
+      assert.strictEqual(ws.closed, true, "mic denied closes the socket");
+    } finally {
+      await releaseMic();
+    }
+  });
+
+  await checkAsync("v0.28 relay socket that never opens: connect timeout fails over to the saved key; timer is cleared on open; key sockets have none", async function () {
+    holdMic();
+    const realSet = sandbox.setTimeout;
+    const realClear = sandbox.clearTimeout;
+    const timers = [];
+    sandbox.setTimeout = function (fn, ms) { timers.push({ fn: fn, ms: ms, dead: false }); return timers.length; };
+    sandbox.clearTimeout = function (id) { if (timers[id - 1]) timers[id - 1].dead = true; };
+    try {
+      byId.apiKey.value = FAKE_KEY;
+      /* key socket: no connect timer */
+      src.setSavedTranscribe("key");
+      src.startSession({});
+      assert.strictEqual(timers.filter(function (t) { return t.ms === 6000 && !t.dead; }).length, 0);
+      src.setSession({ wantRunning: false });
+      wsInstances.length = 0;
+      timers.length = 0;
+      /* relay socket that opens: timer cleared, firing it does nothing */
+      src.setSavedTranscribe("relay");
+      src.startSession({});
+      let ct = timers.filter(function (t) { return t.ms === 6000; })[0];
+      assert.ok(ct, "relay socket arms a 6 s connect timer");
+      wsInstances[0].open();
+      assert.strictEqual(ct.dead, true, "open clears the connect timer");
+      src.setSession({ wantRunning: false });
+      wsInstances.length = 0;
+      timers.length = 0;
+      /* relay socket that never opens */
+      src.startSession({});
+      ct = timers.filter(function (t) { return t.ms === 6000 && !t.dead; })[0];
+      assert.ok(ct);
+      ct.fn();
+      assert.strictEqual(wsInstances[0].closed, true, "stuck socket is abandoned");
+      assert.strictEqual(src.sessionTranscribe(), "key", "falls back to the saved key");
+      assert.strictEqual(src.savedTranscribe(), "relay");
+      assert.strictEqual(src.settingsNote(), TEXT24.relayFallback);
+    } finally {
+      sandbox.setTimeout = realSet;
+      sandbox.clearTimeout = realClear;
+      await releaseMic();
+    }
+  });
+
+  await checkAsync("v0.28 gives up on a stuck relay when no key is saved (generic Settings error, no key prompt on load)", async function () {
+    holdMic();
+    const realSet = sandbox.setTimeout;
+    const timers = [];
+    sandbox.setTimeout = function (fn, ms) { timers.push({ fn: fn, ms: ms }); return timers.length; };
+    sandbox.fetch = function () { return Promise.reject(new TypeError("offline")); };
+    try {
+      src.setSavedTranscribe("relay");
+      src.startSession({});
+      timers.filter(function (t) { return t.ms === 6000; })[0].fn();
+      sandbox.setTimeout = realSet;
+      await new Promise(function (r) { setTimeout(r, 20); });
+      assert.strictEqual(src.settingsNote(), TEXT24.relayUnavailable);
+      assert.ok(!src.keyPanelOpen());
+    } finally {
+      sandbox.setTimeout = realSet;
+      await releaseMic();
+    }
+  });
+
+  /* ---- v0.28: streamed translation (Server-Sent Events) ---- */
+  function sseEvent(text) {
+    return "data: " + JSON.stringify({ candidates: [{ content: { parts: [{ text: text }] } }] }) + "\r\n\r\n";
+  }
+  function sseRes(chunks, onRead, breakAt) {
+    let i = 0;
+    return {
+      status: 200,
+      ok: true,
+      headers: { get: function (k) { return /content-type/i.test(k) ? "text/event-stream" : null; } },
+      body: {
+        getReader: function () {
+          return {
+            read: function () {
+              if (onRead) onRead(i);
+              if (breakAt !== undefined && i === breakAt) return Promise.reject(new TypeError("network error"));
+              if (i >= chunks.length) return Promise.resolve({ done: true });
+              return Promise.resolve({ done: false, value: Buffer.from(chunks[i++]) });
+            },
+          };
+        },
+      },
+    };
+  }
+  function pendingBlk() {
+    const b = { lines: [{ source: "hello", indic: false, lang: "en" }], pending: true, outBox: makeEl("out"), text: "hello", lang: "en" };
+    b.outBox.classList.add("pending");
+    return b;
+  }
+
+  for (const via of ["key", "relay"]) {
+    await checkAsync("v0.28 translation streams on the " + via + " path: text shows as it arrives (event split across chunks), final on completion", async function () {
+      byId.apiKey.value = FAKE_KEY;
+      src.setSavedTranslate(via);
+      src.setSession({ source: via });
+      const urls = [];
+      const b = pendingBlk();
+      const snaps = [];
+      const e1 = sseEvent("nam");
+      sandbox.fetch = function (url) {
+        urls.push(String(url));
+        return Promise.resolve(sseRes([e1.slice(0, 12), e1.slice(12) + sseEvent("aste"), sseEvent(" jee")], function (i) { snaps.push(b.outBox.value); }));
+      };
+      await src.translateWindow(b, true, false);
+      assert.strictEqual(urls.length, 1);
+      assert.ok(urls[0].indexOf(":streamGenerateContent?alt=sse") !== -1, urls[0]);
+      if (via === "relay") assert.ok(urls[0].indexOf("key=") === -1 && urls[0].indexOf("debian") !== -1);
+      else assert.ok(urls[0].indexOf("&key=" + FAKE_KEY) !== -1);
+      assert.strictEqual(snaps[1], "", "nothing complete after the first, partial chunk");
+      assert.strictEqual(snaps[2], "namaste", "text so far is visible before the stream ends");
+      assert.strictEqual(b.outBox.value, "namaste jee");
+      assert.strictEqual(b.pending, false);
+      assert.ok(!b.outBox.classList.contains("pending"));
+    });
+  }
+
+  await checkAsync("v0.28 AI Romanization JSON is not shown while streaming, only applied when complete", async function () {
+    byId.apiKey.value = FAKE_KEY;
+    src.setSavedTranslate("key");
+    src.setSession({ source: "key" });
+    const b = pendingBlk();
+    const snaps = [];
+    const whole = '{"roman":["x"],"translation":"hola"}';
+    sandbox.fetch = function () {
+      return Promise.resolve(sseRes([sseEvent(whole.slice(0, 20)), sseEvent(whole.slice(20))], function () { snaps.push(b.outBox.value); }));
+    };
+    await src.translateWindow(b, true, true);
+    snaps.forEach(function (v) { assert.strictEqual(v, "", "no partial JSON on screen"); });
+    assert.strictEqual(b.outBox.value, "hola");
+    assert.strictEqual(b.pending, false);
+  });
+
+  await checkAsync("v0.28 stream error event and a stream that breaks mid-way: next model is tried, partial text is replaced", async function () {
+    byId.apiKey.value = FAKE_KEY;
+    src.setSavedTranslate("key");
+    src.setSession({ source: "key" });
+    const b = pendingBlk();
+    let calls = 0;
+    sandbox.fetch = function () {
+      calls++;
+      if (calls === 1) return Promise.resolve(sseRes([sseEvent("par")], null, 1));
+      return Promise.resolve(sseRes([sseEvent("full "), sseEvent("text")]));
+    };
+    await src.translateWindow(b, true, false);
+    assert.strictEqual(calls, 2);
+    assert.strictEqual(b.outBox.value, "full text");
+    assert.strictEqual(b.pending, false);
+    /* an SSE error event is not text */
+    src.resetModelHits();
+    const b2 = pendingBlk();
+    sandbox.fetch = function () {
+      return Promise.resolve(sseRes(["data: " + JSON.stringify({ error: { message: "quota" } }) + "\n\n"]));
+    };
+    await src.translateWindow(b2, true, false);
+    assert.strictEqual(src.settingsNote(), "quota");
+    assert.strictEqual(b2.pending, false);
+    assert.strictEqual(b2.outBox.value, "");
+  });
+
+  await checkAsync("v0.28 key path 429 on the stream request still falls back to the relay once", async function () {
+    byId.apiKey.value = FAKE_KEY;
+    src.setSavedTranslate("key");
+    src.setSession({ source: "key" });
+    const seen = [];
+    sandbox.fetch = function (url) {
+      seen.push(String(url));
+      if (String(url).indexOf("debian") !== -1) return Promise.resolve(sseRes([sseEvent("via relay")]));
+      return Promise.resolve({ status: 429, ok: false, json: function () { return Promise.resolve({ error: { message: "rate" } }); } });
+    };
+    const b = pendingBlk();
+    await src.translateWindow(b, true, false);
+    assert.ok(seen[0].indexOf("generativelanguage") !== -1);
+    assert.ok(seen[1].indexOf("debian") !== -1 && seen[1].indexOf(":streamGenerateContent?alt=sse") !== -1);
+    assert.strictEqual(b.outBox.value, "via relay");
+    assert.strictEqual(src.session(), "relay");
+  });
+
+  await checkAsync("v0.28 settings: setup timeout (5 s) and reconnect cap (15 s) unchanged, relay connect timeout 6 s", async function () {
+    assert.strictEqual(cfg24.AUDIO.SETUP_TIMEOUT_MS, 5000);
+    assert.strictEqual(cfg24.RECONNECT_MAX_MS, 15000);
+    assert.strictEqual(cfg24.RELAY_CONNECT_TIMEOUT_MS, 6000);
+  });
+
+  /* ---- v0.28: gapless GoAway handover ---- */
+  const tickMs = function (ms) { return new Promise(function (r) { setTimeout(r, ms || 10); }); };
+  const sendMsg = async function (ws, obj) { ws.onmessage({ data: JSON.stringify(obj) }); await tickMs(2); };
+  const frames = function (ws) { return ws.sent.filter(function (m) { return m.indexOf("realtimeInput") !== -1; }); };
+  const pcm = function () { const a = new Int16Array(1600); for (let i = 0; i < a.length; i++) a[i] = (i * 37) % 2000 - 1000; return a; };
+  async function readySession(via) {
+    byId.apiKey.value = FAKE_KEY;
+    src.setSavedTranscribe(via);
+    const p = src.startSession({});
+    const ws = wsInstances[0];
+    ws.open();
+    await sendMsg(ws, { setupComplete: {} });
+    assert.strictEqual(api.isReady(), true);
+    return { p: p, ws: ws };
+  }
+
+  await checkAsync("v0.28 GoAway: second socket, old one keeps the audio until the second is set up, then swap; frames identical, none lost", async function () {
+    holdMic();
+    try {
+      const s0 = await readySession("key");
+      const ws0 = s0.ws;
+      await sendMsg(ws0, { sessionResumptionUpdate: { newHandle: "H1", resumable: true } });
+      api.sendPcm(pcm());
+      assert.strictEqual(frames(ws0).length, 1);
+      await sendMsg(ws0, { goAway: { timeLeft: "10s" } });
+      assert.strictEqual(wsInstances.length, 2, "second socket opened");
+      const ws1 = wsInstances[1];
+      assert.strictEqual(ws1.url, GOOGLE_WS + "?key=" + FAKE_KEY);
+      assert.strictEqual(ws0.closed, false, "old socket still alive");
+      assert.strictEqual(api.hasStandby(), true);
+      /* before the second is open / set up: audio still goes to the old socket */
+      api.sendPcm(pcm());
+      assert.strictEqual(frames(ws0).length, 2);
+      ws1.open();
+      assert.strictEqual(JSON.parse(ws1.sent[0]).setup.sessionResumption.handle, "H1", "resumes with the newest handle");
+      api.sendPcm(pcm());
+      assert.strictEqual(frames(ws0).length, 3);
+      assert.strictEqual(frames(ws1).length, 0, "second socket gets no audio before its setupComplete");
+      assert.strictEqual(ws0.closed, false);
+      /* second socket ready: swap */
+      await sendMsg(ws1, { setupComplete: {} });
+      assert.strictEqual(api.hasStandby(), false);
+      assert.strictEqual(ws0.closed, true, "old socket closed after the swap");
+      api.sendPcm(pcm());
+      assert.strictEqual(frames(ws0).length, 3, "old socket gets nothing more");
+      assert.strictEqual(frames(ws1).length, 1);
+      assert.strictEqual(frames(ws1)[0], frames(ws0)[0], "same PCM gives the identical message on both sockets");
+      assert.strictEqual(api.isReady(), true);
+      /* the old socket's late close is ignored: no reconnect, nothing else opened */
+      ws0.serverClose(1000);
+      await tickMs(15);
+      assert.strictEqual(wsInstances.length, 2);
+      assert.strictEqual(src.sessionNote(), "");
+      /* the new socket is a normal live socket now: its close reconnects */
+      ws1.serverClose(1006);
+      await tickMs(15);
+      assert.strictEqual(wsInstances.length, 2, "reconnect is backed off, not instant");
+    } finally {
+      await releaseMic();
+    }
+  });
+
+  await checkAsync("v0.28 GoAway on the relay: the second socket uses the relay too; a second GoAway during the handover is ignored", async function () {
+    holdMic();
+    try {
+      const s0 = await readySession("relay");
+      await sendMsg(s0.ws, { goAway: {} });
+      assert.strictEqual(wsInstances.length, 2);
+      assert.strictEqual(wsInstances[1].url, RELAY_WS);
+      await sendMsg(s0.ws, { goAway: {} });
+      assert.strictEqual(wsInstances.length, 2, "no third socket");
+    } finally {
+      await releaseMic();
+    }
+  });
+
+  await checkAsync("v0.28 GoAway: second socket closes before it is ready → old teardown + immediate reconnect", async function () {
+    holdMic();
+    try {
+      const s0 = await readySession("key");
+      await sendMsg(s0.ws, { goAway: {} });
+      const ws1 = wsInstances[1];
+      ws1.open();
+      ws1.serverClose(1006);
+      assert.strictEqual(s0.ws.closed, true, "old socket torn down");
+      await tickMs(15);
+      assert.strictEqual(wsInstances.length, 3, "plain reconnect socket opened");
+      assert.strictEqual(wsInstances[2].url, GOOGLE_WS + "?key=" + FAKE_KEY);
+      assert.strictEqual(api.hasStandby(), false);
+    } finally {
+      await releaseMic();
+    }
+  });
+
+  await checkAsync("v0.28 GoAway: second socket never gets set up (timeout) → old teardown + reconnect", async function () {
+    holdMic();
+    const realSet = sandbox.setTimeout;
+    const timers = [];
+    try {
+      const s0 = await readySession("key");
+      sandbox.setTimeout = function (fn, ms) { timers.push({ fn: fn, ms: ms }); return timers.length; };
+      await sendMsg(s0.ws, { goAway: {} });
+      const t = timers.filter(function (x) { return x.ms === 5000; })[0];
+      assert.ok(t, "handover is limited by the 5 s setup timeout");
+      wsInstances[1].open();
+      sandbox.setTimeout = realSet;
+      t.fn();
+      assert.strictEqual(wsInstances[1].closed, true);
+      assert.strictEqual(s0.ws.closed, true);
+      await tickMs(15);
+      assert.strictEqual(wsInstances.length, 3);
+    } finally {
+      sandbox.setTimeout = realSet;
+      await releaseMic();
+    }
+  });
+
+  await checkAsync("v0.28 GoAway: old socket dies before the swap → normal reconnect, second socket discarded", async function () {
+    holdMic();
+    try {
+      const s0 = await readySession("key");
+      await sendMsg(s0.ws, { goAway: {} });
+      const ws1 = wsInstances[1];
+      ws1.open();
+      s0.ws.serverClose(1006);
+      assert.strictEqual(ws1.closed, true, "standby discarded");
+      assert.strictEqual(api.hasStandby(), false);
+      await tickMs(5);
+      assert.strictEqual(api.isReady(), false);
+    } finally {
+      await releaseMic();
+    }
+  });
+
+  await checkAsync("v0.28 GoAway before the session is ready: no handover, plain reconnect (as before)", async function () {
+    holdMic();
+    try {
+      byId.apiKey.value = FAKE_KEY;
+      src.setSavedTranscribe("key");
+      src.startSession({});
+      const ws0 = wsInstances[0];
+      ws0.open();
+      api.handleServerMessage({ goAway: {} });
+      assert.strictEqual(api.hasStandby(), false);
+      assert.strictEqual(ws0.closed, true);
+      await tickMs(15);
+      assert.strictEqual(wsInstances.length, 2);
+    } finally {
+      await releaseMic();
+    }
+  });
+
+  await checkAsync("v0.28 Stop during a handover closes both sockets", async function () {
+    holdMic();
+    try {
+      const s0 = await readySession("key");
+      await sendMsg(s0.ws, { goAway: {} });
+      const ws1 = wsInstances[1];
+      await api.stopSession();
+      assert.strictEqual(ws1.closed, true);
+      assert.strictEqual(s0.ws.closed, true);
+      assert.strictEqual(api.hasStandby(), false);
+      await tickMs(10);
+      assert.strictEqual(wsInstances.length, 2);
+    } finally {
+      await releaseMic();
+    }
+  });
+
   console.log("");
   console.log(passed + " passed, " + failed + " failed");
   if (failed) process.exit(1);
+  process.exit(0);
 })();

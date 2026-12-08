@@ -1,6 +1,6 @@
 /**
  * NEI Caption — nei-caption_config.js
- * Version: 0.27
+ * Version: 0.28
  * First release: 27 Sep 2026
  * Last edit: 8 Dec 2026
  * Credit: personal project (Karbi Anglong / Assam)
@@ -16,6 +16,8 @@
  * v0.26: Model dropdown lives in Settings → Translation, not Transcribe.
  * v0.27: Model dropdown and RPD note show only when Translation via is My API key.
  * v0.27: DEFAULT_TRANSLATE_SOURCE is "key"; key → relay fallback added.
+ * v0.28: Start opens the socket at once (no relay health check), in parallel with the mic prompt; translation streams (SSE); relay connect timeout 6 s; GoAway swaps to a pre-connected second socket (gapless). Audio is untouched.
+ * v0.28: RELAY_CONNECT_TIMEOUT_MS added; GoAway hands over to a second socket (gapless).
  */
 window.CFN_CONFIG = {
   /*
@@ -117,7 +119,8 @@ window.CFN_CONFIG = {
    * try up to RECONNECT_MAX_MS (1 s, 2 s, 4 s, 8 s, 15 s, 15 s …). Give up after
    * RECONNECT_MAX_TRIES tries in a row; the count resets on every good session.
    * The mic and AudioContext stay alive; the open caption window stays open.
-   * A server GoAway (connection ending soon) reconnects at once.
+   * A server GoAway (connection ending soon) opens a second socket, waits for its
+   * setupComplete and then swaps (v0.28); if that fails it reconnects at once.
    */
   RECONNECT_BASE_MS: 1000,
   RECONNECT_MAX_MS: 15000,
@@ -217,6 +220,9 @@ window.CFN_CONFIG = {
   DEFAULT_RELAY_URL: "https://debian.tail94ffdb.ts.net/server/relay/gemini",
   /* Health check timeout (transcribe-via-relay Start, Check button, translate fallback) */
   RELAY_HEALTH_TIMEOUT_MS: 4000,
+  /* v0.28: a relay Live socket that has not opened within this long counts as a
+     failed first connect (replaces the health check before Start) */
+  RELAY_CONNECT_TIMEOUT_MS: 6000,
   /* Relay Live socket fails this many times in a row before a saved key takes over
      (1 on the first connect of a session, this many after it was ready). */
   RELAY_RECONNECT_FALLBACK_TRIES: 3,

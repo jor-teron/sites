@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   NEI Caption — nei-caption.html
-  Version: 0.27 | First release: 27 Sep 2026 | Last edit: 8 Dec 2026
+  Version: 0.28 | First release: 27 Sep 2026 | Last edit: 8 Dec 2026
   Credit: Jor Teron (Karbi Anglong / Assam)
   The one page (was the Full settings page in v0.17–v0.18). Top bar + caption
   panel (markup only). Styles: nei-caption.css.
@@ -30,13 +30,14 @@
   hidden when it is the MOAB relay (the saved nc_model_v1 is kept).
   v0.27: Translation via defaults to My API key (both via-settings default to key);
   saved key with no key or a failed key call falls back to the MOAB relay for the session.
+  v0.28: Start opens the socket at once (no relay health check), in parallel with the mic prompt; translation streams (SSE); relay connect timeout 6 s; GoAway swaps to a pre-connected second socket (gapless). Audio is untouched.
   Optional shared key file ../../script/api_keys.js (window.SITES_KEYS.GEMINI).
 -->
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>NEI Caption v0.27</title>
+  <title>NEI Caption v0.28</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <!-- No ?v= tags on file links (NV3): browsers fetch the latest -->
   <link rel="stylesheet" href="nei-caption.css" />
@@ -179,7 +180,7 @@
       <button type="button" id="aboutCloseBtn" aria-label="Close">✕</button>
       <h2 id="aboutTitle">About NEI Caption</h2>
       <p class="about-meta">
-        Version <strong>0.27</strong> · API Edition · personal use<br />
+        Version <strong>0.28</strong> · API Edition · personal use<br />
         First release: 27 Sep 2026<br />
         Last edit: 8 Dec 2026<br />
         Formerly “Live Subtitle for Assam”
@@ -203,7 +204,7 @@
           <li>Transcribe via: My API key (default) or MOAB relay. Translation via: My API key (default since v0.27, for Translation / Romanization AI) or MOAB relay. If the chosen relay is down and a key is saved, that path falls back to the key for this session. If My API key is chosen but no key is saved, or the key call fails, that path falls back to the MOAB relay for this session. The saved choice is not changed. Errors are shown only in Settings → Connection, not on the caption screen</li>
           <li>Mic bar shows loudness. LED green = caption session ready, amber = connecting / reconnecting. If the browser holds audio back, the bar says “Tap anywhere to start audio”</li>
           <li>The top row keeps Start/Stop, the status LED and the gain meter. Settings (⚙) starts closed and is grouped: Input (Device, Gain), Transcribe (Spoken language, Transcribe via), Romanization, Translation (language, Translation via, Model), Connection (Gemini API key, relay URL when needed, status line), Tools (Copy, Clear, Log, About)</li>
-          <li>Drops are reconnected automatically (1 s, 2 s, 4 s … up to 15 s, 20 tries; “Reconnecting… (n)”), before the ~10-minute cut too (server GoAway), without asking for the mic again and without losing the open caption block. Stop cancels it</li>
+          <li>Drops are reconnected automatically (1 s, 2 s, 4 s … up to 15 s, 20 tries; “Reconnecting… (n)”), before the ~10-minute cut too (server GoAway: a second connection takes over with no audio gap), without asking for the mic again and without losing the open caption block. Stop cancels it</li>
           <li>RPD counters reset 00:00 UTC (set limits in nei-caption_config.js)</li>
           <li>Vocab files: city.csv, town.csv, surname.csv, vocab.csv</li>
           <li>Hour logs keep one entry per window: original lines, romanization lines and the Translation</li>
