@@ -1,6 +1,6 @@
 /**
  * NEI Caption — nei-caption_logic.js
- * Version: 0.28
+ * Version: 0.29
  * First release: 27 Sep 2026
  * Last edit: 8 Dec 2026
  * Credit: personal project (Karbi Anglong / Assam)
@@ -49,6 +49,7 @@
  *   Saved key with no key, or a failed key call, falls back to the MOAB relay for
  *   the session; saved relay still falls back to a saved key. One fallback per session.
  *   v0.28: Start opens the socket at once (no relay health check), in parallel with the mic prompt; translation streams (SSE); relay connect timeout 6 s; GoAway swaps to a pre-connected second socket (gapless). Audio is untouched.
+ *   v0.29: the plain translation prompt names the spoken language ({src} = Spoken / Input language, the Auto hint when Auto).
  *
  * Does not name the cloud vendor in the UI.
  */
@@ -2383,7 +2384,13 @@ async function translateWindow(blk, wantTrans, wantAi) {
     }
   }
   const langName = outputLangName(translateTarget);
-  const plainPrompt = fmtText(TEXT.translatePrompt, { lang: langName, text: text });
+  /* v0.29: tell the model the spoken language (same name as the AI romanization
+     prompts; the Auto hint when Spoken language is Auto) */
+  const plainPrompt = fmtText(TEXT.translatePrompt, {
+    src: inputLangName(blk.lang || (blk.lines[0] || {}).lang),
+    lang: langName,
+    text: text,
+  });
   let prompt = wantAi ? aiWindowPrompt(blk, wantTrans, langName) : plainPrompt;
   const tried = [];
   let lastError = "";
@@ -3215,6 +3222,8 @@ function exportTestApi() {
         if ("wantRunning" in o) wantRunning = o.wantRunning;
         if ("everReady" in o) relayEverReady = o.everReady;
         if ("fails" in o) relayFails = o.fails;
+        if ("input" in o) selectedLang = o.input; /* v0.29 (tests only) */
+        if ("target" in o) translateTarget = o.target; /* v0.29 (tests only) */
       },
       note: function () {
         return noteSource;

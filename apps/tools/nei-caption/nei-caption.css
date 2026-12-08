@@ -1,6 +1,6 @@
 /*
  * NEI Caption — nei-caption.css
- * Version: 0.28 | First release: 27 Sep 2026 | Last edit: 8 Dec 2026
+ * Version: 0.29 | First release: 27 Sep 2026 | Last edit: 8 Dec 2026
  * Credit: personal project (Karbi Anglong / Assam)
  * Styles for nei-caption.html (moved from the inline <style> block).
  * v0.20: tidy top bar + Settings panel.
@@ -13,6 +13,7 @@
  * v0.26: Model control is in the Translation settings group.
  * v0.27: Model field and RPD note hidden when Translation via is the MOAB relay.
  * v0.28: no style change (version bump only).
+ * v0.29: no style change (version bump only).
  */
 /* Compact caption tool: top bar in normal page flow (scrolls away with the page);
    the whole page scrolls, newest caption lines at the top, scrollbar hidden */
