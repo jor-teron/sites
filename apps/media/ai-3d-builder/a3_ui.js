@@ -90,6 +90,17 @@ export function boot() {
     el.dataset.state = ok === false ? 'err' : 'ok';
   }
 
+  function updateNetPill() {
+    const pill = $('netPill');
+    if (!pill) return;
+    const online = typeof navigator === 'undefined' || navigator.onLine !== false;
+    pill.textContent = online ? 'Online' : 'Offline';
+    pill.dataset.net = online ? 'online' : 'offline';
+  }
+  updateNetPill();
+  window.addEventListener('online', updateNetPill);
+  window.addEventListener('offline', updateNetPill);
+
   function renderMetrics(res) {
     const info = formatSize(res && res.inspect);
     if (!info) {
@@ -153,7 +164,7 @@ export function boot() {
     const seq = ++evalSeq;
     const trimmed = String(code || '').trim();
     if (!trimmed) { setStatus('Enter a prompt or Sculta-Pipe script.', false); return; }
-    setStatus('Building geometry in Sculta WASM…', true);
+    setStatus('Building 3D geometry…', true);
     try {
       const res = await sculta.evalAndGlb(trimmed, { strict: true });
       if (seq !== evalSeq) return;
@@ -240,7 +251,7 @@ export function boot() {
       }
       Dlg.open({
         title: 'Export 3D Model',
-        html: '<p>Save offline directly from Sculta WASM, or package as a <code>.h3d</code> project for 3D Builder.</p>' +
+        html: '<p>Export directly offline on this device, or package as a <code>.h3d</code> project for 3D Builder.</p>' +
           '<div class="export-grid" id="exportChoices">' +
           '<button type="button" class="btn secondary-btn" data-fmt="glb">glTF (.glb)</button>' +
           '<button type="button" class="btn secondary-btn" data-fmt="stl">STL (.stl)</button>' +

@@ -40,6 +40,8 @@ html, body { margin: 0; height: 100%; font: 14px/1.4 system-ui, -apple-system, s
   font-size: 11px; padding: 2px 8px; border-radius: 999px;
   background: var(--chip); color: var(--muted);
 }
+.pill[data-net="online"] { color: var(--ok); }
+.pill[data-net="offline"] { color: var(--muted); }
 .bar-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 
 .btn, .seg button, .chip {
