@@ -1,15 +1,19 @@
-/* AI 3D Builder — core/a3_pipeline.js: composable Clipen → Sculta → Hullyeah pipeline. */
+/* AI 3D Builder — core/a3_pipeline.js: composable Clipen → Sculta → Hullyeah → BoneDry → Jolteon pipeline. */
 
 import { buildExtrudedScultaScript } from './a3_clipen.js';
 
 /**
- * Chain Clipen (2D), Sculta (3D), and Hullyeah (mesh conditioning) client-side with stage caching.
- * Optional stages (rig / render) can be attached through hooks later.
+ * Chain Clipen (2D), Sculta (3D), Hullyeah (mesh conditioning), BoneDry (optional rig),
+ * and Jolteon (optional CPU studio render) client-side with stage caching.
+ * Includes an optional envHook slot for future world/environment generation (e.g. Rootcause).
  */
 export function createPipeline(engines) {
   const sculta = engines.sculta;
   const clipen = engines.clipen || null;
   const hullyeah = engines.hullyeah || null;
+  const bonedry = engines.bonedry || null;
+  const jolteon = engines.jolteon || null;
+  const envHook = engines.envHook || null;
 
   let cachedStage1Key = '';
   let cachedStage1 = null;
@@ -59,12 +63,12 @@ export function createPipeline(engines) {
       stagesRan.push('sculta');
     }
 
-    let finalGlb = stage2.glbBytes;
+    let currentGlb = stage2.glbBytes;
     let hullyeahResult = null;
 
     /* Stage 3: Hullyeah mesh conditioning / QEM decimation / UV / collision hulls (optional). */
     if (spec.condition && spec.condition.enabled && hullyeah) {
-      hullyeahResult = await hullyeah.condition(stage2.glbBytes, {
+      hullyeahResult = await hullyeah.condition(currentGlb, {
         weld: spec.condition.weld !== false,
         fixNormals: spec.condition.fixNormals !== false,
         targetTris: spec.condition.targetTris || 0,
@@ -74,12 +78,32 @@ export function createPipeline(engines) {
         includeHulls: !!spec.condition.hulls,
         format: 'glb'
       });
-      finalGlb = hullyeahResult.bytes;
+      currentGlb = hullyeahResult.bytes;
       stagesRan.push('hullyeah');
     }
 
+    let rigResult = null;
+
+    /* Stage 4: BoneDry rigging & procedural animation (optional). */
+    if (spec.rig && spec.rig.enabled && bonedry) {
+      rigResult = await bonedry.rigAndAnimate(currentGlb, {
+        mode: spec.rig.mode || 'turntable',
+        duration: spec.rig.duration || 2.5,
+        outName: 'rigged.glb',
+        strict: false
+      });
+      currentGlb = rigResult.bytes;
+      stagesRan.push('bonedry');
+    }
+
+    /* Optional external environment stage (e.g. Rootcause). */
+    if (spec.env && envHook) {
+      currentGlb = await envHook(currentGlb, spec.env);
+      stagesRan.push('env');
+    }
+
     return {
-      glbBytes: finalGlb,
+      glbBytes: currentGlb,
       rawGlbBytes: stage2.glbBytes,
       svgText: svgText,
       scultaCode: scultaCode,
@@ -87,6 +111,7 @@ export function createPipeline(engines) {
       inspect: stage2.inspect,
       lint: stage2.lint,
       hullyeahStats: hullyeahResult ? hullyeahResult.stats : null,
+      rigInfo: rigResult ? { mode: spec.rig.mode || 'turntable', path: rigResult.path } : null,
       stagesRan: stagesRan
     };
   }
@@ -96,6 +121,14 @@ export function createPipeline(engines) {
     exportConditioned: function (glbBytes, opts) {
       if (!hullyeah) return Promise.reject(new Error('Hullyeah engine is not available.'));
       return hullyeah.condition(glbBytes, opts);
+    },
+    exportRigged: function (glbBytes, opts) {
+      if (!bonedry) return Promise.reject(new Error('BoneDry engine is not available.'));
+      return bonedry.rigAndAnimate(glbBytes, opts);
+    },
+    renderStudio: function (glbBytes, opts) {
+      if (!jolteon) return Promise.reject(new Error('Jolteon engine is not available.'));
+      return jolteon.render(glbBytes, opts);
     }
   };
 }

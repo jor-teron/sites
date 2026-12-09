@@ -1,4 +1,4 @@
-/* AI 3D Builder — ui/a3_ui.js: prompt, sliders, Clipen/Sculta/Hullyeah pipeline & export UI. */
+/* AI 3D Builder — ui/a3_ui.js: prompt, sliders, 5-engine WASM pipeline & export UI. */
 
 import * as Theme from './a3_theme.js';
 import * as Dlg from './a3_dlg.js';
@@ -7,6 +7,8 @@ import { attachStagePanel } from './a3_stage_panel.js';
 import { createScultaClient, buildH3dFromGlb } from '../core/a3_sculta.js';
 import { createClipenClient } from '../core/a3_clipen.js';
 import { createHullyeahClient } from '../core/a3_hullyeah.js';
+import { createBoneDryClient } from '../core/a3_bonedry.js';
+import { createJolteonClient } from '../core/a3_jolteon.js';
 import { createPipeline } from '../core/a3_pipeline.js';
 import { planFromPrompt, buildFromPlan } from '../core/a3_planner.js';
 
@@ -69,7 +71,15 @@ export function boot() {
   const sculta = createScultaClient();
   const clipen = createClipenClient();
   const hullyeah = createHullyeahClient();
-  const pipeline = createPipeline({ sculta: sculta, clipen: clipen, hullyeah: hullyeah });
+  const bonedry = createBoneDryClient();
+  const jolteon = createJolteonClient();
+  const pipeline = createPipeline({
+    sculta: sculta,
+    clipen: clipen,
+    hullyeah: hullyeah,
+    bonedry: bonedry,
+    jolteon: jolteon
+  });
 
   Theme.onChange(function (eff) { viewer.setTheme(eff); });
   viewer.setTheme(Theme.resolve());
@@ -103,6 +113,42 @@ export function boot() {
   window.addEventListener('online', updateNetPill);
   window.addEventListener('offline', updateNetPill);
 
+  async function handleStudioRender(opts) {
+    if (!lastGlb) {
+      Dlg.message('Studio Render', 'Build a 3D model first before rendering.');
+      return;
+    }
+    setStatus('Rendering CPU studio PNG in Jolteon…', true);
+    try {
+      const res = await pipeline.renderStudio(lastGlb, opts);
+      const blob = new Blob([res.bytes], { type: 'image/png' });
+      const url = URL.createObjectURL(blob);
+      setStatus('Studio render complete.', true);
+      Dlg.open({
+        title: 'Studio Render (' + opts.engine.toUpperCase() + ')',
+        html: '<div class="render-preview"><img id="studioRenderImg" alt="Studio CPU render"></div>' +
+          '<p class="cond-stats">' + res.summary.split('\n')[0] + '</p>',
+        actions: [
+          { label: 'Close', cls: 'secondary-btn', fn: function () { URL.revokeObjectURL(url); } },
+          {
+            label: 'Download PNG',
+            cls: 'primary-btn',
+            fn: function () {
+              downloadBytes(res.bytes, 'studio-render.png', 'image/png');
+              URL.revokeObjectURL(url);
+            }
+          }
+        ],
+        onOpen: function () {
+          const img = $('studioRenderImg');
+          if (img) img.src = url;
+        }
+      });
+    } catch (err) {
+      setStatus((err && err.message) || 'Studio render failed.', false);
+    }
+  }
+
   const stagePanel = attachStagePanel({
     is2dActive: function () { return !!(active2dSpec && active2dSpec.enabled); },
     onRun2d: function (spec2d) {
@@ -113,9 +159,10 @@ export function boot() {
       });
       runCurrentPipeline(true);
     },
-    onConditionChange: function () {
+    onStageChange: function () {
       runCurrentPipeline(false);
-    }
+    },
+    onStudioRender: handleStudioRender
   });
 
   function saveLocal() {
@@ -148,6 +195,12 @@ export function boot() {
       const hasHulls = !!(loaded && loaded.hullCount > 0);
       $('hullsBtn').hidden = !hasHulls;
       $('hullsBtn').classList.toggle('on', viewer.getShowHulls());
+    }
+    if ($('playBtn')) {
+      const hasAnim = !!(loaded && loaded.hasAnimation);
+      $('playBtn').hidden = !hasAnim;
+      $('playBtn').textContent = viewer.isPlaying() ? 'Pause' : 'Play';
+      $('playBtn').classList.toggle('on', viewer.isPlaying());
     }
   }
 
@@ -205,6 +258,7 @@ export function boot() {
         mode2d: active2dSpec,
         scultaCode: scultaCode,
         condition: stagePanel.getConditionOpts(),
+        rig: stagePanel.getRigOpts(),
         strict: true
       });
       if (seq !== evalSeq) return;
@@ -213,13 +267,16 @@ export function boot() {
       if (res.scultaCode && $('codeEditor')) $('codeEditor').value = res.scultaCode;
       stagePanel.setSvgPreview(res.svgText);
       stagePanel.setConditionStats(res.hullyeahStats);
+      stagePanel.setRigStats(res.rigInfo);
       const loaded = await viewer.loadGlb(res.glbBytes, !!autoFrame);
       renderMetrics(res, loaded);
       saveLocal();
       const ms = res.obs && res.obs.elapsed_ms != null ? (' in ' + res.obs.elapsed_ms + ' ms') : '';
       const label = active2dSpec ? 'Extruded 2D profile' : (currentPlan ? currentPlan.summary : 'Built');
-      const condNote = res.hullyeahStats ? ' + conditioned' : '';
-      setStatus(label + condNote + ms, true);
+      const extras = [];
+      if (res.hullyeahStats) extras.push('conditioned');
+      if (res.rigInfo) extras.push('rigged');
+      setStatus(label + (extras.length ? ' + ' + extras.join(' + ') : '') + ms, true);
     } catch (err) {
       if (seq !== evalSeq) return;
       setStatus((err && err.message) || 'Could not evaluate 3D pipeline.', false);
@@ -298,6 +355,13 @@ export function boot() {
       $('hullsBtn').setAttribute('aria-pressed', on ? 'true' : 'false');
     });
   }
+  if ($('playBtn')) {
+    $('playBtn').addEventListener('click', function () {
+      const on = viewer.setPlaying(!viewer.isPlaying());
+      $('playBtn').textContent = on ? 'Pause' : 'Play';
+      $('playBtn').classList.toggle('on', on);
+    });
+  }
 
   if ($('exportBtn')) {
     $('exportBtn').addEventListener('click', function () {
@@ -307,6 +371,7 @@ export function boot() {
         return;
       }
       const condOpts = stagePanel.getConditionOpts();
+      const rigOpts = stagePanel.getRigOpts();
       Dlg.open({
         title: 'Export 3D Model',
         html: '<p>Export directly offline on this device, or package as a <code>.h3d</code> project for 3D Builder.</p>' +
@@ -317,6 +382,8 @@ export function boot() {
           '<button type="button" class="btn secondary-btn" data-fmt="step">CAD STEP (.step)</button>' +
           '<button type="button" class="btn secondary-btn" data-fmt="3mf">3MF Print (.3mf)</button>' +
           '<button type="button" class="btn secondary-btn" data-fmt="usdz">Apple USDZ (.usdz)</button>' +
+          '<button type="button" class="btn secondary-btn" data-fmt="urdf">ROS URDF (.urdf)</button>' +
+          '<button type="button" class="btn secondary-btn" data-fmt="mjcf">MuJoCo (.mjcf)</button>' +
           '<button type="button" class="btn secondary-btn" data-fmt="svg">Blueprint (.svg)</button>' +
           '<button type="button" class="btn secondary-btn" data-fmt="h3d">3D Builder (.h3d)</button>' +
           '<button type="button" class="btn secondary-btn" data-fmt="png">PNG View (.png)</button>' +
@@ -342,7 +409,19 @@ export function boot() {
                 Dlg.close();
                 return;
               }
-              if (fmt === 'usdz' || (condOpts.enabled && (fmt === 'glb' || fmt === 'stl' || fmt === 'obj'))) {
+              if (fmt === 'glb' && lastGlb && (condOpts.enabled || rigOpts.enabled)) {
+                downloadBytes(lastGlb, 'ai-model.glb', 'application/octet-stream');
+                Dlg.close();
+                return;
+              }
+              if (fmt === 'urdf' || fmt === 'mjcf') {
+                const src = lastRawGlb || await sculta.exportFormat(code, 'glb');
+                const out = await pipeline.exportRigged(src, { mode: rigOpts.mode, outName: 'ai-model.' + fmt });
+                downloadBytes(out.bytes, 'ai-model.' + fmt, 'application/xml');
+                Dlg.close();
+                return;
+              }
+              if (fmt === 'usdz' || (condOpts.enabled && (fmt === 'stl' || fmt === 'obj'))) {
                 const raw = lastRawGlb || await sculta.exportFormat(code, 'glb');
                 const out = await pipeline.exportConditioned(raw, Object.assign({}, condOpts, {
                   format: fmt,

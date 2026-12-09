@@ -1,27 +1,42 @@
-/* AI 3D Builder — ui/a3_stage_panel.js: Clipen 2D → 3D and Hullyeah conditioning controls. */
+/* AI 3D Builder — ui/a3_stage_panel.js: Clipen 2D, Hullyeah condition, BoneDry rig, Jolteon render controls. */
 
 import { CLIPEN_PRESETS } from '../core/a3_clipen.js';
 
 function $(id) { return document.getElementById(id); }
 
-/** Wire Stage 1 (Clipen 2D) and Stage 3 (Hullyeah) panel controls. */
+/** Wire Stage 1 (Clipen), Stage 3 (Hullyeah), Stage 4 (BoneDry), and Stage 5 (Jolteon) controls. */
 export function attachStagePanel(callbacks) {
   let pendingSvgText = '';
   let condTimer = 0;
 
   function readConditionOpts() {
-    const enabled = !!($('condEnabled') && $('condEnabled').checked);
-    const targetTris = $('condTris') ? Number($('condTris').value) : 0;
-    const uvPack = !!($('condUv') && $('condUv').checked);
-    const hulls = !!($('condHulls') && $('condHulls').checked);
     return {
-      enabled: enabled,
+      enabled: !!($('condEnabled') && $('condEnabled').checked),
       weld: true,
       fixNormals: true,
-      targetTris: targetTris,
-      uvPack: uvPack,
-      hulls: hulls,
+      targetTris: $('condTris') ? Number($('condTris').value) : 0,
+      uvPack: !!($('condUv') && $('condUv').checked),
+      hulls: !!($('condHulls') && $('condHulls').checked),
       maxHulls: 6
+    };
+  }
+
+  function readRigOpts() {
+    return {
+      enabled: !!($('rigEnabled') && $('rigEnabled').checked),
+      mode: ($('rigMode') && $('rigMode').value) || 'turntable',
+      duration: 2.5
+    };
+  }
+
+  function readRenderOpts() {
+    return {
+      engine: ($('renderEngine') && $('renderEngine').value) || 'fast',
+      env: ($('renderEnv') && $('renderEnv').value) || 'studio_3point',
+      format: ($('renderShot') && $('renderShot').value) || 'png',
+      res: 512,
+      spp: 8,
+      tone: 'agx'
     };
   }
 
@@ -108,23 +123,30 @@ export function attachStagePanel(callbacks) {
     });
   }
 
-  function scheduleCond() {
+  function schedulePipelineRefresh() {
     updateLabels();
     clearTimeout(condTimer);
     condTimer = setTimeout(function () {
-      callbacks.onConditionChange(readConditionOpts());
+      callbacks.onStageChange();
     }, 120);
   }
 
-  ['condEnabled', 'condUv', 'condHulls'].forEach(function (id) {
-    if ($(id)) $(id).addEventListener('change', scheduleCond);
+  ['condEnabled', 'condUv', 'condHulls', 'rigEnabled', 'rigMode'].forEach(function (id) {
+    if ($(id)) $(id).addEventListener('change', schedulePipelineRefresh);
   });
-  if ($('condTris')) $('condTris').addEventListener('input', scheduleCond);
+  if ($('condTris')) $('condTris').addEventListener('input', schedulePipelineRefresh);
+
+  if ($('renderBtn')) {
+    $('renderBtn').addEventListener('click', function () {
+      callbacks.onStudioRender(readRenderOpts());
+    });
+  }
 
   updateLabels();
 
   return {
     getConditionOpts: readConditionOpts,
+    getRigOpts: readRigOpts,
     setConditionStats: function (stats) {
       const el = $('condStats');
       if (!el) return;
@@ -134,6 +156,11 @@ export function attachStagePanel(callbacks) {
       if (stats.uvCoverage) bits.push('UV ' + stats.uvCoverage);
       if (stats.hullCount) bits.push(stats.hullCount + ' hulls');
       el.textContent = bits.join(' · ') || 'Conditioned';
+    },
+    setRigStats: function (rigInfo) {
+      const el = $('rigStats');
+      if (!el) return;
+      el.textContent = rigInfo ? ('Active: ' + rigInfo.mode) : 'Off (static GLB)';
     },
     setSvgPreview: function (svgText) {
       const box = $('svg2dPreview');

@@ -70,12 +70,37 @@ export function createViewer(containerEl) {
 
   const loader = new GLTFLoader();
   let raf = 0;
+  let animRaf = 0;
+  let mixer = null;
+  let playing = true;
+  let hasAnim = false;
+  const clock = new THREE.Clock();
   let wireframe = false;
   let showHulls = true;
   let lastTheme = 'light';
   let viewName = 'iso';
   let modelCenter = new THREE.Vector3(0, 0.25, 0);
   let modelSpan = 1;
+
+  function stopAnimLoop() {
+    if (animRaf) {
+      cancelAnimationFrame(animRaf);
+      animRaf = 0;
+    }
+  }
+
+  function tickAnim() {
+    if (!mixer || !playing) { animRaf = 0; return; }
+    mixer.update(Math.min(clock.getDelta(), 0.1));
+    renderer.render(scene, camera);
+    animRaf = requestAnimationFrame(tickAnim);
+  }
+
+  function startAnimLoop() {
+    if (!mixer || !playing || animRaf) return;
+    clock.getDelta();
+    animRaf = requestAnimationFrame(tickAnim);
+  }
 
   function requestRender() {
     if (raf) return;
@@ -148,6 +173,8 @@ export function createViewer(containerEl) {
     const buf = glbBytes.buffer.slice(glbBytes.byteOffset, glbBytes.byteOffset + glbBytes.byteLength);
     return new Promise(function (resolve, reject) {
       loader.parse(buf, '', function (gltf) {
+        stopAnimLoop();
+        if (mixer) { mixer.stopAllAction(); mixer = null; }
         while (modelRoot.children.length) {
           const ch = modelRoot.children[0];
           modelRoot.remove(ch);
@@ -168,9 +195,17 @@ export function createViewer(containerEl) {
           rebuildGrid(modelSpan);
         }
         applyMeshModes();
+        const clips = gltf.animations || [];
+        hasAnim = clips.length > 0;
+        if (hasAnim) {
+          mixer = new THREE.AnimationMixer(root);
+          mixer.clipAction(clips[0]).play();
+          playing = true;
+          startAnimLoop();
+        }
         if (autoFrame) frameModel();
         else requestRender();
-        resolve({ hullCount: hullCount });
+        resolve({ hullCount: hullCount, hasAnimation: hasAnim });
       }, function (err) {
         reject(err instanceof Error ? err : new Error('Failed to parse GLB.'));
       });
@@ -202,6 +237,14 @@ export function createViewer(containerEl) {
     getWireframe: function () { return wireframe; },
     setShowHulls: function (on) { showHulls = !!on; applyMeshModes(); requestRender(); return showHulls; },
     getShowHulls: function () { return showHulls; },
+    hasAnimation: function () { return hasAnim; },
+    isPlaying: function () { return playing; },
+    setPlaying: function (on) {
+      playing = !!on;
+      if (playing) startAnimLoop();
+      else stopAnimLoop();
+      return playing;
+    },
     setTheme: function (eff) {
       lastTheme = eff === 'dark' ? 'dark' : 'light';
       const t = THEME_VIEW[lastTheme];

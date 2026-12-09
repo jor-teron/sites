@@ -30,6 +30,7 @@
         <button type="button" id="frameBtn" class="btn secondary-btn">Frame</button>
         <button type="button" id="wireBtn" class="btn secondary-btn" aria-pressed="false">Wire</button>
         <button type="button" id="hullsBtn" class="btn secondary-btn on" aria-pressed="true" hidden>Hulls</button>
+        <button type="button" id="playBtn" class="btn secondary-btn on" hidden>Pause</button>
         <div class="seg" id="themeSeg" role="group" aria-label="Theme">
           <button type="button" class="on" data-v="auto">Auto</button>
           <button type="button" data-v="light">Light</button>
@@ -107,6 +108,50 @@
           <label class="check-row"><input type="checkbox" id="condUv"> UV Unwrap &amp; Pack</label>
           <label class="check-row"><input type="checkbox" id="condHulls"> Generate Collision Hulls (UCX)</label>
           <div id="condStats" class="cond-stats">Off (raw Sculta solid)</div>
+        </details>
+
+        <details class="code-sec" id="stageRig">
+          <summary>Rig &amp; Animate (BoneDry)</summary>
+          <label class="check-row"><input type="checkbox" id="rigEnabled"> Enable rig / animation pass</label>
+          <label class="select-row">
+            <span>Animation Preset</span>
+            <select id="rigMode">
+              <option value="turntable">Turntable Spin</option>
+              <option value="explode">Exploded Assembly</option>
+              <option value="sway">Wind Sway</option>
+              <option value="rig_only">Static Rig Only</option>
+            </select>
+          </label>
+          <div id="rigStats" class="cond-stats">Off (static GLB)</div>
+        </details>
+
+        <details class="code-sec" id="stageRender">
+          <summary>Studio Render (Jolteon CPU)</summary>
+          <label class="select-row">
+            <span>Engine</span>
+            <select id="renderEngine">
+              <option value="fast">Fast Studio (EEVEE-Lite)</option>
+              <option value="pt">Path Tracer (Cycles-Lite)</option>
+            </select>
+          </label>
+          <label class="select-row">
+            <span>Lighting</span>
+            <select id="renderEnv">
+              <option value="studio_3point">Studio 3-Point</option>
+              <option value="studio_soft">Soft Studio</option>
+              <option value="product_dark_rim">Product Dark Rim</option>
+              <option value="golden_hour_sky">Golden Hour Sky</option>
+            </select>
+          </label>
+          <label class="select-row">
+            <span>Output</span>
+            <select id="renderShot">
+              <option value="png">Single Beauty PNG</option>
+              <option value="4view">4-View Sheet PNG</option>
+              <option value="turn6">6-Angle Turntable PNG</option>
+            </select>
+          </label>
+          <button type="button" id="renderBtn" class="btn secondary-btn">Render CPU PNG</button>
         </details>
 
         <details class="code-sec">
