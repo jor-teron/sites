@@ -1,8 +1,8 @@
 /* AI 3D Builder — a3_viewer.js: Three.js r170 GLB viewport with on-demand rendering. */
 
 import * as THREE from 'three';
-import { OrbitControls } from './vendor/three/examples/jsm/controls/OrbitControls.js';
-import { GLTFLoader } from './vendor/three/examples/jsm/loaders/GLTFLoader.js';
+import { OrbitControls } from '../vendor/three/examples/jsm/controls/OrbitControls.js';
+import { GLTFLoader } from '../vendor/three/examples/jsm/loaders/GLTFLoader.js';
 
 const THEME_VIEW = {
   light: { bg: 0xe8eef5, grid: 0xcbd5e1, gridCenter: 0x64748b },

@@ -1,12 +1,12 @@
 /* AI 3D Builder — a3_sculta_worker.js: runs Sculta WASM in a background Web Worker. */
 
-import { loadSculta } from './vendor/sculta/edge.mjs';
+import { loadSculta } from '../vendor/sculta/edge.mjs';
 
 let enginePromise = null;
 
 function getEngine() {
   if (!enginePromise) {
-    const wasmUrl = new URL('./vendor/sculta/sculta.wasm', import.meta.url);
+    const wasmUrl = new URL('../vendor/sculta/sculta.wasm', import.meta.url);
     enginePromise = loadSculta(wasmUrl).catch(function (err) {
       enginePromise = null;
       throw err;

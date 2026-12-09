@@ -1,8 +1,8 @@
 /* 3D Builder — tb_ui_files.js: New, Save/Open .h3d, Import .glb/.gltf, Export modal. */
 
 import * as Dlg from './tb_dlg.js';
-import { MAX_MODEL_BYTES, downloadH3d, parseProject, makeProject } from './tb_io.js';
-import { downloadBlob, downloadDataURL } from './tb_export.js';
+import { MAX_MODEL_BYTES, downloadH3d, parseProject, makeProject } from '../core/tb_io.js';
+import { downloadBlob, downloadDataURL } from '../core/tb_export.js';
 
 function offerDownload(title, note, doSave) {
   Dlg.open({

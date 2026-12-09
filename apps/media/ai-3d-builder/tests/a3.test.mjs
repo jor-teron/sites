@@ -5,9 +5,9 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 import { loadSculta } from '../vendor/sculta/edge.mjs';
-import { planFromPrompt, buildFromPlan } from '../a3_planner.js';
-import { buildH3dFromGlb } from '../a3_sculta.js';
-import { parseProject } from '../../3d-builder/tb_io.js';
+import { planFromPrompt, buildFromPlan } from '../core/a3_planner.js';
+import { buildH3dFromGlb } from '../core/a3_sculta.js';
+import { parseProject } from '../../3d-builder/core/tb_io.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const appDir = path.resolve(here, '..');

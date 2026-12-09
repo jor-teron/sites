@@ -1,9 +1,9 @@
 /* 3D Builder — tb_export.js: GLB/OBJ/STL export, GLB import, downloads. TD3 */
 
-import { GLTFExporter } from './vendor/three/examples/jsm/exporters/GLTFExporter.js';
-import { OBJExporter } from './vendor/three/examples/jsm/exporters/OBJExporter.js';
-import { STLExporter } from './vendor/three/examples/jsm/exporters/STLExporter.js';
-import { GLTFLoader } from './vendor/three/examples/jsm/loaders/GLTFLoader.js';
+import { GLTFExporter } from '../vendor/three/examples/jsm/exporters/GLTFExporter.js';
+import { OBJExporter } from '../vendor/three/examples/jsm/exporters/OBJExporter.js';
+import { STLExporter } from '../vendor/three/examples/jsm/exporters/STLExporter.js';
+import { GLTFLoader } from '../vendor/three/examples/jsm/loaders/GLTFLoader.js';
 
 export function downloadBlob(blob, filename) {
   const a = document.createElement('a');

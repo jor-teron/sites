@@ -2,8 +2,8 @@
 
 import * as Theme from './tb_theme.js';
 import * as Dlg from './tb_dlg.js';
-import { SHAPE_TYPES, LIGHT_TYPES, TYPE_LABELS, makeId, roundN } from './tb_io.js';
-import { resizeImageToDataURL } from './tb_tex.js';
+import { SHAPE_TYPES, LIGHT_TYPES, TYPE_LABELS, makeId, roundN } from '../core/tb_io.js';
+import { resizeImageToDataURL } from '../core/tb_tex.js';
 
 const HEX_RE = /^#([0-9a-fA-F]{6})$/;
 

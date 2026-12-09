@@ -3,8 +3,8 @@ import {
   RELEASE, FORMAT_VERSION, SHAPE_TYPES, LIGHT_TYPES, ALL_TYPES,
   normalizeObject, normalizeMaterial, normalizeTexture, normalizeLight,
   migrateProject, parseProject, makeProject, parseColorOr, nextName
-} from '../tb_io.js';
-import { alignItems, distributeItems, snapBoxes, boxCenter } from '../tb_align.js';
+} from '../core/tb_io.js';
+import { alignItems, distributeItems, snapBoxes, boxCenter } from '../core/tb_align.js';
 
 let failed = 0;
 let passed = 0;

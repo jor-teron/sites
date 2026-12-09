@@ -1,10 +1,10 @@
 /* 3D Builder — tb_viewport.js: WebGL renderer, camera, controls, gizmo, pick, theme. */
 
 import * as THREE from 'three';
-import { OrbitControls } from './vendor/three/examples/jsm/controls/OrbitControls.js';
-import { TransformControls } from './vendor/three/examples/jsm/controls/TransformControls.js';
-import { SNAP, degToRad, parseColorOr } from './tb_io.js';
-import { createGeometries } from './tb_nodes.js';
+import { OrbitControls } from '../vendor/three/examples/jsm/controls/OrbitControls.js';
+import { TransformControls } from '../vendor/three/examples/jsm/controls/TransformControls.js';
+import { SNAP, degToRad, parseColorOr } from '../core/tb_io.js';
+import { createGeometries } from '../core/tb_nodes.js';
 
 const THEME_VIEW = {
   light: { bg: 0xe8eef5, grid: 0xcbd5e1, gridCenter: 0x64748b, helper: 0xd97706 },

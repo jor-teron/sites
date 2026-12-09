@@ -1,7 +1,7 @@
 /* 3D Builder — tb_scene.js: scene facade wiring viewport, nodes, operations, and IO. TD3
    Renders on demand only (no continuous loop). three.js r170, local vendor. */
 
-import { attachViewport } from './tb_viewport.js';
+import { attachViewport } from '../ui/tb_viewport.js';
 import { attachNodes } from './tb_nodes.js';
 import { attachSceneOps } from './tb_scene_ops.js';
 import { attachSceneIO } from './tb_scene_io.js';

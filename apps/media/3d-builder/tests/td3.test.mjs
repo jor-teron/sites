@@ -2,7 +2,7 @@
 import {
   RELEASE, FORMAT_VERSION, ALL_TYPES, MAX_MODEL_BYTES,
   normalizeObject, migrateProject, parseProject, makeProject
-} from '../tb_io.js';
+} from '../core/tb_io.js';
 
 let failed = 0, passed = 0;
 function assert(cond, msg) {

@@ -1,10 +1,10 @@
 /* 3D Builder — tb_ui.js: boot, toolbar, menus, panels, keyboard, history glue. TD3 */
 
-import { createScene } from './tb_scene.js';
-import { createHistory } from './tb_history.js';
+import { createScene } from '../core/tb_scene.js';
+import { createHistory } from '../core/tb_history.js';
 import * as Theme from './tb_theme.js';
 import * as Dlg from './tb_dlg.js';
-import { SHAPE_TYPES, LIGHT_TYPES, loadAutosaveAsync, saveAutosaveAsync } from './tb_io.js';
+import { SHAPE_TYPES, LIGHT_TYPES, loadAutosaveAsync, saveAutosaveAsync } from '../core/tb_io.js';
 import { attachPanels } from './tb_ui_panels.js';
 import { wireFileActions } from './tb_ui_files.js';
 

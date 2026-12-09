@@ -4,8 +4,8 @@ import {
   radToDeg, degToRad, snapValue, roundN,
   sitHeight, defaultRotationDeg, nextName, nextOffset,
   parseColor, normalizeObject, makeProject, validateProject, parseProject
-} from '../tb_io.js';
-import { createHistory, HISTORY_LIMIT } from '../tb_history.js';
+} from '../core/tb_io.js';
+import { createHistory, HISTORY_LIMIT } from '../core/tb_history.js';
 
 let failed = 0;
 let passed = 0;

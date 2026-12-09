@@ -2,8 +2,8 @@
 
 import * as Theme from './a3_theme.js';
 import * as Dlg from './a3_dlg.js';
-import { createScultaClient, buildH3dFromGlb } from './a3_sculta.js';
-import { planFromPrompt, buildFromPlan } from './a3_planner.js';
+import { createScultaClient, buildH3dFromGlb } from '../core/a3_sculta.js';
+import { planFromPrompt, buildFromPlan } from '../core/a3_planner.js';
 import { createViewer } from './a3_viewer.js';
 
 const STORAGE_KEY = 'ai3dbuilder.state';
