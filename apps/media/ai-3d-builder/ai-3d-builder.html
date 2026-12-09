@@ -29,6 +29,7 @@
         </div>
         <button type="button" id="frameBtn" class="btn secondary-btn">Frame</button>
         <button type="button" id="wireBtn" class="btn secondary-btn" aria-pressed="false">Wire</button>
+        <button type="button" id="hullsBtn" class="btn secondary-btn on" aria-pressed="true" hidden>Hulls</button>
         <div class="seg" id="themeSeg" role="group" aria-label="Theme">
           <button type="button" class="on" data-v="auto">Auto</button>
           <button type="button" data-v="light">Light</button>
@@ -79,6 +80,34 @@
           <div class="sec-head">Parameters</div>
           <div id="slidersWrap" class="sliders"></div>
         </section>
+
+        <details class="code-sec" id="stage2d">
+          <summary>2D Vector → 3D Extrude (Clipen)</summary>
+          <div class="chips" id="chips2dWrap"></div>
+          <label class="slider-row">
+            <span class="slider-head"><span>Extrusion Depth</span><strong id="depth2dVal">12 mm</strong></span>
+            <input type="range" id="depth2dInput" min="2" max="40" step="1" value="12">
+          </label>
+          <div id="svg2dPreview" class="svg-preview" hidden></div>
+          <textarea id="clipenEditor" rows="4" spellcheck="false"></textarea>
+          <div class="code-acts">
+            <button type="button" id="run2dBtn" class="btn secondary-btn">Extrude to 3D</button>
+            <button type="button" id="svgImportBtn" class="btn secondary-btn">Import .svg</button>
+            <input type="file" id="svgImportInput" accept=".svg,image/svg+xml" hidden>
+          </div>
+        </details>
+
+        <details class="code-sec" id="stageCond">
+          <summary>Mesh Condition &amp; Hulls (Hullyeah)</summary>
+          <label class="check-row"><input type="checkbox" id="condEnabled"> Enable conditioning pass</label>
+          <label class="slider-row">
+            <span class="slider-head"><span>Decimate Target</span><strong id="condTrisVal">Original</strong></span>
+            <input type="range" id="condTris" min="0" max="2400" step="40" value="0">
+          </label>
+          <label class="check-row"><input type="checkbox" id="condUv"> UV Unwrap &amp; Pack</label>
+          <label class="check-row"><input type="checkbox" id="condHulls"> Generate Collision Hulls (UCX)</label>
+          <div id="condStats" class="cond-stats">Off (raw Sculta solid)</div>
+        </details>
 
         <details class="code-sec">
           <summary>Sculta-Pipe Script (Editable)</summary>

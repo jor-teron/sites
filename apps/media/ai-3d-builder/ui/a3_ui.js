@@ -1,10 +1,14 @@
-/* AI 3D Builder — a3_ui.js: offline prompt bar, sliders, code runner, viewer & export wiring. */
+/* AI 3D Builder — ui/a3_ui.js: prompt, sliders, Clipen/Sculta/Hullyeah pipeline & export UI. */
 
 import * as Theme from './a3_theme.js';
 import * as Dlg from './a3_dlg.js';
-import { createScultaClient, buildH3dFromGlb } from '../core/a3_sculta.js';
-import { planFromPrompt, buildFromPlan } from '../core/a3_planner.js';
 import { createViewer } from './a3_viewer.js';
+import { attachStagePanel } from './a3_stage_panel.js';
+import { createScultaClient, buildH3dFromGlb } from '../core/a3_sculta.js';
+import { createClipenClient } from '../core/a3_clipen.js';
+import { createHullyeahClient } from '../core/a3_hullyeah.js';
+import { createPipeline } from '../core/a3_pipeline.js';
+import { planFromPrompt, buildFromPlan } from '../core/a3_planner.js';
 
 const STORAGE_KEY = 'ai3dbuilder.state';
 
@@ -33,7 +37,7 @@ function downloadDataUrl(url, filename) {
   setTimeout(function () { document.body.removeChild(a); }, 200);
 }
 
-function formatSize(inspect) {
+function summarizeMetrics(inspect, hullStats) {
   const parts = inspect && inspect.parts ? Object.values(inspect.parts) : [];
   if (!parts.length) return null;
   const min = [Infinity, Infinity, Infinity];
@@ -51,7 +55,9 @@ function formatSize(inspect) {
   const sx = (max[0] - min[0]).toFixed(3);
   const sy = (max[1] - min[1]).toFixed(3);
   const sz = (max[2] - min[2]).toFixed(3);
-  return { count: parts.length, tris: tris, wt: allWt, dims: sx + ' × ' + sy + ' × ' + sz };
+  const faces = hullStats && hullStats.faces != null ? hullStats.faces : tris;
+  const wt = hullStats && hullStats.watertight != null ? hullStats.watertight : allWt;
+  return { count: parts.length, faces: faces, wt: wt, dims: sx + ' × ' + sy + ' × ' + sz, isConditioned: !!hullStats };
 }
 
 /** Boot the AI 3D Builder UI. */
@@ -61,6 +67,10 @@ export function boot() {
 
   const viewer = createViewer(viewport);
   const sculta = createScultaClient();
+  const clipen = createClipenClient();
+  const hullyeah = createHullyeahClient();
+  const pipeline = createPipeline({ sculta: sculta, clipen: clipen, hullyeah: hullyeah });
+
   Theme.onChange(function (eff) { viewer.setTheme(eff); });
   viewer.setTheme(Theme.resolve());
 
@@ -69,19 +79,11 @@ export function boot() {
   }
 
   let currentPlan = null;
+  let active2dSpec = null;
   let lastGlb = null;
+  let lastRawGlb = null;
   let evalSeq = 0;
   let sliderTimer = 0;
-
-  function saveLocal() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        prompt: ($('promptInput') && $('promptInput').value) || '',
-        code: ($('codeEditor') && $('codeEditor').value) || '',
-        plan: currentPlan
-      }));
-    } catch (e) { /* ignore quota */ }
-  }
 
   function setStatus(msg, ok) {
     const el = $('statusMsg');
@@ -101,8 +103,33 @@ export function boot() {
   window.addEventListener('online', updateNetPill);
   window.addEventListener('offline', updateNetPill);
 
-  function renderMetrics(res) {
-    const info = formatSize(res && res.inspect);
+  const stagePanel = attachStagePanel({
+    is2dActive: function () { return !!(active2dSpec && active2dSpec.enabled); },
+    onRun2d: function (spec2d) {
+      currentPlan = null;
+      renderSliders();
+      active2dSpec = Object.assign({}, spec2d, {
+        material: { color: [0.35, 0.58, 0.90], metallic: 0.3, roughness: 0.38 }
+      });
+      runCurrentPipeline(true);
+    },
+    onConditionChange: function () {
+      runCurrentPipeline(false);
+    }
+  });
+
+  function saveLocal() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        prompt: ($('promptInput') && $('promptInput').value) || '',
+        code: ($('codeEditor') && $('codeEditor').value) || '',
+        plan: currentPlan
+      }));
+    } catch (e) { /* ignore quota */ }
+  }
+
+  function renderMetrics(res, loaded) {
+    const info = summarizeMetrics(res && res.inspect, res && res.hullyeahStats);
     if (!info) {
       if ($('metricParts')) $('metricParts').textContent = '0 parts';
       if ($('metricTris')) $('metricTris').textContent = '0 tris';
@@ -111,12 +138,17 @@ export function boot() {
       return;
     }
     if ($('metricParts')) $('metricParts').textContent = info.count + (info.count === 1 ? ' part' : ' parts');
-    if ($('metricTris')) $('metricTris').textContent = info.tris + ' tris';
+    if ($('metricTris')) $('metricTris').textContent = info.faces + (info.isConditioned ? ' faces' : ' tris');
     if ($('metricWt')) {
       $('metricWt').textContent = info.wt ? 'Watertight' : 'Open mesh';
       $('metricWt').dataset.wt = info.wt ? 'ok' : 'warn';
     }
     if ($('metricDims')) $('metricDims').textContent = info.dims;
+    if ($('hullsBtn')) {
+      const hasHulls = !!(loaded && loaded.hullCount > 0);
+      $('hullsBtn').hidden = !hasHulls;
+      $('hullsBtn').classList.toggle('on', viewer.getShowHulls());
+    }
   }
 
   function renderSliders() {
@@ -152,7 +184,7 @@ export function boot() {
         currentPlan = rebuilt;
         if ($('codeEditor')) $('codeEditor').value = rebuilt.code;
         clearTimeout(sliderTimer);
-        sliderTimer = setTimeout(function () { evaluateCode(rebuilt.code, false); }, 130);
+        sliderTimer = setTimeout(function () { runCurrentPipeline(false); }, 130);
       });
       row.appendChild(head);
       row.appendChild(input);
@@ -160,36 +192,52 @@ export function boot() {
     });
   }
 
-  async function evaluateCode(code, autoFrame) {
+  async function runCurrentPipeline(autoFrame) {
     const seq = ++evalSeq;
-    const trimmed = String(code || '').trim();
-    if (!trimmed) { setStatus('Enter a prompt or Sculta-Pipe script.', false); return; }
-    setStatus('Building 3D geometry…', true);
+    const scultaCode = ($('codeEditor') && $('codeEditor').value) || '';
+    if (!active2dSpec && !scultaCode.trim()) {
+      setStatus('Enter a prompt, 2D profile, or Sculta-Pipe script.', false);
+      return;
+    }
+    setStatus('Building 3D pipeline…', true);
     try {
-      const res = await sculta.evalAndGlb(trimmed, { strict: true });
+      const res = await pipeline.run({
+        mode2d: active2dSpec,
+        scultaCode: scultaCode,
+        condition: stagePanel.getConditionOpts(),
+        strict: true
+      });
       if (seq !== evalSeq) return;
       lastGlb = res.glbBytes;
-      await viewer.loadGlb(res.glbBytes, !!autoFrame);
-      renderMetrics(res);
+      lastRawGlb = res.rawGlbBytes;
+      if (res.scultaCode && $('codeEditor')) $('codeEditor').value = res.scultaCode;
+      stagePanel.setSvgPreview(res.svgText);
+      stagePanel.setConditionStats(res.hullyeahStats);
+      const loaded = await viewer.loadGlb(res.glbBytes, !!autoFrame);
+      renderMetrics(res, loaded);
       saveLocal();
       const ms = res.obs && res.obs.elapsed_ms != null ? (' in ' + res.obs.elapsed_ms + ' ms') : '';
-      setStatus((currentPlan ? currentPlan.summary : 'Built') + ms, true);
+      const label = active2dSpec ? 'Extruded 2D profile' : (currentPlan ? currentPlan.summary : 'Built');
+      const condNote = res.hullyeahStats ? ' + conditioned' : '';
+      setStatus(label + condNote + ms, true);
     } catch (err) {
       if (seq !== evalSeq) return;
-      setStatus((err && err.message) || 'Could not evaluate Sculta-Pipe script.', false);
+      setStatus((err && err.message) || 'Could not evaluate 3D pipeline.', false);
     }
   }
 
   function runPrompt(text, forceNew) {
     const p = String(text || '').trim();
     if (!p) return;
+    active2dSpec = null;
+    stagePanel.setSvgPreview('');
     const plan = planFromPrompt(p, forceNew ? null : currentPlan);
     if (!plan) return;
     currentPlan = plan;
     if ($('promptInput')) $('promptInput').value = p;
     if ($('codeEditor')) $('codeEditor').value = plan.code;
     renderSliders();
-    evaluateCode(plan.code, !plan.isFollowUp);
+    runCurrentPipeline(!plan.isFollowUp);
   }
 
   if ($('promptForm')) {
@@ -217,9 +265,11 @@ export function boot() {
   }
   if ($('runCodeBtn')) {
     $('runCodeBtn').addEventListener('click', function () {
+      active2dSpec = null;
       currentPlan = null;
       renderSliders();
-      evaluateCode($('codeEditor').value, true);
+      stagePanel.setSvgPreview('');
+      runCurrentPipeline(true);
     });
   }
 
@@ -241,6 +291,13 @@ export function boot() {
       $('wireBtn').setAttribute('aria-pressed', on ? 'true' : 'false');
     });
   }
+  if ($('hullsBtn')) {
+    $('hullsBtn').addEventListener('click', function () {
+      const on = viewer.setShowHulls(!viewer.getShowHulls());
+      $('hullsBtn').classList.toggle('on', on);
+      $('hullsBtn').setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
 
   if ($('exportBtn')) {
     $('exportBtn').addEventListener('click', function () {
@@ -249,6 +306,7 @@ export function boot() {
         Dlg.message('Export', 'Build a 3D model first before exporting.');
         return;
       }
+      const condOpts = stagePanel.getConditionOpts();
       Dlg.open({
         title: 'Export 3D Model',
         html: '<p>Export directly offline on this device, or package as a <code>.h3d</code> project for 3D Builder.</p>' +
@@ -258,6 +316,7 @@ export function boot() {
           '<button type="button" class="btn secondary-btn" data-fmt="obj">Wavefront (.obj)</button>' +
           '<button type="button" class="btn secondary-btn" data-fmt="step">CAD STEP (.step)</button>' +
           '<button type="button" class="btn secondary-btn" data-fmt="3mf">3MF Print (.3mf)</button>' +
+          '<button type="button" class="btn secondary-btn" data-fmt="usdz">Apple USDZ (.usdz)</button>' +
           '<button type="button" class="btn secondary-btn" data-fmt="svg">Blueprint (.svg)</button>' +
           '<button type="button" class="btn secondary-btn" data-fmt="h3d">3D Builder (.h3d)</button>' +
           '<button type="button" class="btn secondary-btn" data-fmt="png">PNG View (.png)</button>' +
@@ -283,6 +342,16 @@ export function boot() {
                 Dlg.close();
                 return;
               }
+              if (fmt === 'usdz' || (condOpts.enabled && (fmt === 'glb' || fmt === 'stl' || fmt === 'obj'))) {
+                const raw = lastRawGlb || await sculta.exportFormat(code, 'glb');
+                const out = await pipeline.exportConditioned(raw, Object.assign({}, condOpts, {
+                  format: fmt,
+                  includeHulls: !!condOpts.hulls
+                }));
+                downloadBytes(out.bytes, 'ai-model.' + fmt, 'application/octet-stream');
+                Dlg.close();
+                return;
+              }
               const bytes = await sculta.exportFormat(code, fmt);
               const mime = fmt === 'svg' ? 'image/svg+xml' : 'application/octet-stream';
               downloadBytes(bytes, 'ai-model.' + fmt, mime);
@@ -304,7 +373,7 @@ export function boot() {
       if ($('promptInput')) $('promptInput').value = saved.prompt || '';
       if ($('codeEditor')) $('codeEditor').value = saved.code;
       renderSliders();
-      evaluateCode(saved.code, true);
+      runCurrentPipeline(true);
       restored = true;
     }
   } catch (e) { restored = false; }

@@ -1,4 +1,4 @@
-/* AI 3D Builder — a3_viewer.js: Three.js r170 GLB viewport with on-demand rendering. */
+/* AI 3D Builder — ui/a3_viewer.js: Three.js r170 GLB viewport with collision hull overlay. */
 
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/three/examples/jsm/controls/OrbitControls.js';
@@ -8,6 +8,10 @@ const THEME_VIEW = {
   light: { bg: 0xe8eef5, grid: 0xcbd5e1, gridCenter: 0x64748b },
   dark: { bg: 0x0f172a, grid: 0x334155, gridCenter: 0x94a3b8 }
 };
+
+function isHullMesh(node) {
+  return !!(node && typeof node.name === 'string' && node.name.indexOf('UCX_') === 0);
+}
 
 function disposeObject(root) {
   root.traverse(function (n) {
@@ -44,8 +48,7 @@ export function createViewer(containerEl) {
   renderer.domElement.style.height = '100%';
   renderer.domElement.style.touchAction = 'none';
 
-  const hemi = new THREE.HemisphereLight(0xeef4ff, 0x3b4454, 1.25);
-  scene.add(hemi);
+  scene.add(new THREE.HemisphereLight(0xeef4ff, 0x3b4454, 1.25));
   const key = new THREE.DirectionalLight(0xffffff, 1.8);
   key.position.set(4, 7, 5);
   scene.add(key);
@@ -68,6 +71,7 @@ export function createViewer(containerEl) {
   const loader = new GLTFLoader();
   let raf = 0;
   let wireframe = false;
+  let showHulls = true;
   let lastTheme = 'light';
   let viewName = 'iso';
   let modelCenter = new THREE.Vector3(0, 0.25, 0);
@@ -83,13 +87,32 @@ export function createViewer(containerEl) {
 
   orbit.addEventListener('change', requestRender);
 
-  function applyWireframe() {
+  function applyMeshModes() {
     modelRoot.traverse(function (n) {
-      if (n.isMesh && n.material) {
-        const mats = Array.isArray(n.material) ? n.material : [n.material];
-        mats.forEach(function (m) { m.wireframe = wireframe; });
+      if (!n.isMesh || !n.material) return;
+      if (isHullMesh(n)) {
+        n.visible = showHulls;
+        return;
       }
+      const mats = Array.isArray(n.material) ? n.material : [n.material];
+      mats.forEach(function (m) { m.wireframe = wireframe; });
     });
+  }
+
+  function setupHulls(root) {
+    let hullCount = 0;
+    root.traverse(function (n) {
+      if (!n.isMesh || !isHullMesh(n)) return;
+      hullCount += 1;
+      n.material = new THREE.MeshBasicMaterial({
+        color: 0x10b981,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.75
+      });
+      n.visible = showHulls;
+    });
+    return hullCount;
   }
 
   function frameModel() {
@@ -133,6 +156,7 @@ export function createViewer(containerEl) {
         const root = gltf.scene || (gltf.scenes && gltf.scenes[0]);
         if (!root) { reject(new Error('No scene in GLB.')); return; }
         modelRoot.add(root);
+        const hullCount = setupHulls(root);
         modelRoot.updateMatrixWorld(true);
         const box = new THREE.Box3().setFromObject(root);
         if (!box.isEmpty()) {
@@ -143,10 +167,10 @@ export function createViewer(containerEl) {
           modelCenter.set(0, size.y * 0.5, 0);
           rebuildGrid(modelSpan);
         }
-        applyWireframe();
+        applyMeshModes();
         if (autoFrame) frameModel();
         else requestRender();
-        resolve();
+        resolve({ hullCount: hullCount });
       }, function (err) {
         reject(err instanceof Error ? err : new Error('Failed to parse GLB.'));
       });
@@ -169,46 +193,24 @@ export function createViewer(containerEl) {
   window.addEventListener('resize', resize);
   resize();
 
-  function setTheme(eff) {
-    lastTheme = eff === 'dark' ? 'dark' : 'light';
-    const t = THEME_VIEW[lastTheme];
-    renderer.setClearColor(t.bg, 1);
-    scene.background = new THREE.Color(t.bg);
-    rebuildGrid(modelSpan);
-    requestRender();
-  }
-
-  function setView(name) {
-    viewName = name || 'iso';
-    frameModel();
-    return viewName;
-  }
-
-  function setWireframe(on) {
-    wireframe = !!on;
-    applyWireframe();
-    requestRender();
-    return wireframe;
-  }
-
-  function capturePngDataUrl() {
-    renderer.render(scene, camera);
-    return renderer.domElement.toDataURL('image/png');
-  }
-
-  function webglOk() {
-    try { return !!(renderer.getContext()); } catch (e) { return false; }
-  }
-
   return {
-    loadGlb,
-    frameModel,
-    setView,
+    loadGlb: loadGlb,
+    frameModel: frameModel,
+    setView: function (name) { viewName = name || 'iso'; frameModel(); return viewName; },
     getView: function () { return viewName; },
-    setWireframe,
+    setWireframe: function (on) { wireframe = !!on; applyMeshModes(); requestRender(); return wireframe; },
     getWireframe: function () { return wireframe; },
-    setTheme,
-    capturePngDataUrl,
-    webglOk
+    setShowHulls: function (on) { showHulls = !!on; applyMeshModes(); requestRender(); return showHulls; },
+    getShowHulls: function () { return showHulls; },
+    setTheme: function (eff) {
+      lastTheme = eff === 'dark' ? 'dark' : 'light';
+      const t = THEME_VIEW[lastTheme];
+      renderer.setClearColor(t.bg, 1);
+      scene.background = new THREE.Color(t.bg);
+      rebuildGrid(modelSpan);
+      requestRender();
+    },
+    capturePngDataUrl: function () { renderer.render(scene, camera); return renderer.domElement.toDataURL('image/png'); },
+    webglOk: function () { try { return !!(renderer.getContext()); } catch (e) { return false; } }
   };
 }

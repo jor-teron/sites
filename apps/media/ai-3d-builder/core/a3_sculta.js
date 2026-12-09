@@ -1,4 +1,6 @@
-/* AI 3D Builder — a3_sculta.js: Sculta WASM worker client and .h3d v3 packager. */
+/* AI 3D Builder — core/a3_sculta.js: Sculta WASM worker client and .h3d v3 packager. */
+
+import { createWorkerClient } from './a3_wasm_pool.js';
 
 function bytesToBase64(bytes) {
   const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
@@ -46,39 +48,13 @@ export function buildH3dFromGlb(glbBytes, name) {
   };
 }
 
-/** Create a client that talks to a3_sculta_worker.js over postMessage. */
+/** Create a lazy Sculta WASM worker client. */
 export function createScultaClient() {
-  const worker = new Worker(new URL('./a3_sculta_worker.js', import.meta.url), { type: 'module' });
-  let nextId = 1;
-  const pending = new Map();
-
-  worker.addEventListener('message', function (ev) {
-    const msg = ev.data || {};
-    const entry = pending.get(msg.id);
-    if (!entry) return;
-    pending.delete(msg.id);
-    if (msg.ok) entry.resolve(msg);
-    else entry.reject(new Error(msg.error || 'Sculta evaluation failed.'));
-  });
-
-  worker.addEventListener('error', function (ev) {
-    const err = new Error((ev && ev.message) || 'Sculta worker failed.');
-    pending.forEach(function (entry) { entry.reject(err); });
-    pending.clear();
-  });
-
-  function call(payload) {
-    return new Promise(function (resolve, reject) {
-      const id = nextId++;
-      pending.set(id, { resolve: resolve, reject: reject });
-      worker.postMessage(Object.assign({ id: id }, payload));
-    });
-  }
-
+  const rpc = createWorkerClient(new URL('./a3_sculta_worker.js', import.meta.url));
   return {
     evalAndGlb: async function (code, opts) {
       opts = opts || {};
-      const res = await call({ type: 'eval', code: code, strict: opts.strict !== false });
+      const res = await rpc.call({ type: 'eval', code: code, strict: opts.strict !== false });
       return {
         obs: res.obs,
         inspect: res.inspect,
@@ -88,13 +64,9 @@ export function createScultaClient() {
     },
     exportFormat: async function (code, format, opts) {
       opts = opts || {};
-      const res = await call({ type: 'export', code: code, format: format, strict: opts.strict !== false });
+      const res = await rpc.call({ type: 'export', code: code, format: format, strict: opts.strict !== false });
       return new Uint8Array(res.buffer);
     },
-    terminate: function () {
-      pending.forEach(function (entry) { entry.reject(new Error('Sculta worker terminated.')); });
-      pending.clear();
-      worker.terminate();
-    }
+    terminate: rpc.terminate
   };
 }
