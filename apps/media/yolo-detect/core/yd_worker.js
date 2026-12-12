@@ -90,7 +90,7 @@ async function ensureSession(modelUrl) {
   initPromise = (async () => {
     self.postMessage({ type: 'status', message: 'Loading ONNX Runtime...' });
     importScripts('../vendor/ort/ort.webgpu.min.js');
-    ort.env.wasm.wasmPaths = '../vendor/ort/';
+    ort.env.wasm.wasmPaths = new URL('../vendor/ort/', self.location.href).href;
     ort.env.wasm.numThreads = self.crossOriginIsolated
       ? Math.min(4, navigator.hardwareConcurrency || 2)
       : 1;
