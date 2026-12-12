@@ -1,61 +1,125 @@
 /* global ort, importScripts */
 /**
  * Web Worker for local offline YOLO26n inference via vendored onnxruntime-web.
- * Classic worker so importScripts('../vendor/ort/ort.wasm.min.js') works offline without bundlers.
+ * Prefers WebGPU when available and automatically falls back to WASM.
+ * Caches the ONNX model in Cache Storage ('yolo-detect-v1') for instant repeat loads.
  */
 
+const CACHE_NAME = 'yolo-detect-v1';
 let session = null;
+let activeBackend = 'wasm';
 let initPromise = null;
 
-async function fetchModelWithProgress(url) {
+async function fetchModelCached(url) {
+  let cache = null;
+  if (typeof caches !== 'undefined') {
+    try {
+      cache = await caches.open(CACHE_NAME);
+      const cached = await cache.match(url);
+      if (cached) {
+        const buf = await cached.arrayBuffer();
+        self.postMessage({ type: 'progress', loaded: buf.byteLength, total: buf.byteLength });
+        return { bytes: new Uint8Array(buf), fromCache: true };
+      }
+    } catch (_) {
+      cache = null;
+    }
+  }
+
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Failed to fetch model (${res.status})`);
   const total = Number(res.headers.get('content-length')) || 0;
+
+  let merged;
   if (!res.body || !res.body.getReader) {
     const buf = await res.arrayBuffer();
-    self.postMessage({ type: 'progress', loaded: buf.byteLength, total: buf.byteLength });
-    return new Uint8Array(buf);
+    merged = new Uint8Array(buf);
+    self.postMessage({ type: 'progress', loaded: merged.byteLength, total: merged.byteLength });
+  } else {
+    const reader = res.body.getReader();
+    const chunks = [];
+    let loaded = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      loaded += value.byteLength;
+      self.postMessage({ type: 'progress', loaded, total });
+    }
+    merged = new Uint8Array(loaded);
+    let offset = 0;
+    for (const chunk of chunks) {
+      merged.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
   }
-  const reader = res.body.getReader();
-  const chunks = [];
-  let loaded = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    loaded += value.byteLength;
-    self.postMessage({ type: 'progress', loaded, total });
+
+  if (cache) {
+    try {
+      await cache.put(
+        url,
+        new Response(merged, {
+          status: 200,
+          headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(merged.byteLength) }
+        })
+      );
+    } catch (_) {
+      /* Ignore quota/private-mode cache write errors */
+    }
   }
-  const merged = new Uint8Array(loaded);
-  let offset = 0;
-  for (const chunk of chunks) {
-    merged.set(chunk, offset);
-    offset += chunk.byteLength;
+
+  return { bytes: merged, fromCache: false };
+}
+
+async function hasWebGpuAdapter() {
+  if (typeof navigator === 'undefined' || !navigator.gpu || !navigator.gpu.requestAdapter) {
+    return false;
   }
-  return merged;
+  try {
+    const adapter = await navigator.gpu.requestAdapter();
+    return !!adapter;
+  } catch (_) {
+    return false;
+  }
 }
 
 async function ensureSession(modelUrl) {
-  if (session) return session;
+  if (session) return { session, backend: activeBackend, fromCache: true };
   if (initPromise) return initPromise;
 
   initPromise = (async () => {
     self.postMessage({ type: 'status', message: 'Loading ONNX Runtime...' });
-    importScripts('../vendor/ort/ort.wasm.min.js');
+    importScripts('../vendor/ort/ort.webgpu.min.js');
     ort.env.wasm.wasmPaths = '../vendor/ort/';
     ort.env.wasm.numThreads = self.crossOriginIsolated
       ? Math.min(4, navigator.hardwareConcurrency || 2)
       : 1;
 
     self.postMessage({ type: 'status', message: 'Loading YOLO26n FP16 model...' });
-    const bytes = await fetchModelWithProgress(modelUrl);
+    const { bytes, fromCache } = await fetchModelCached(modelUrl);
+
+    const tryWebGpu = await hasWebGpuAdapter();
+    if (tryWebGpu) {
+      try {
+        self.postMessage({ type: 'status', message: 'Initializing WebGPU session...' });
+        session = await ort.InferenceSession.create(bytes, {
+          executionProviders: ['webgpu'],
+          graphOptimizationLevel: 'all'
+        });
+        activeBackend = 'webgpu';
+        return { session, backend: activeBackend, fromCache };
+      } catch (_) {
+        /* Automatic fallback to WASM */
+      }
+    }
 
     self.postMessage({ type: 'status', message: 'Initializing WASM session...' });
     session = await ort.InferenceSession.create(bytes, {
       executionProviders: ['wasm'],
       graphOptimizationLevel: 'all'
     });
-    return session;
+    activeBackend = 'wasm';
+    return { session, backend: activeBackend, fromCache };
   })();
 
   try {
@@ -69,14 +133,27 @@ async function ensureSession(modelUrl) {
 self.onmessage = async (ev) => {
   const msg = ev.data || {};
   try {
+    if (msg.type === 'clearCache') {
+      if (typeof caches !== 'undefined') {
+        await caches.delete(CACHE_NAME);
+      }
+      self.postMessage({ type: 'cacheCleared' });
+      return;
+    }
+
     if (msg.type === 'init') {
-      await ensureSession(msg.modelUrl || '../vendor/models/yolo26n-fp16.onnx');
-      self.postMessage({ type: 'ready', backend: 'wasm', threads: ort.env.wasm.numThreads });
+      const info = await ensureSession(msg.modelUrl || '../vendor/models/yolo26n-fp16.onnx');
+      self.postMessage({
+        type: 'ready',
+        backend: info.backend,
+        threads: ort.env.wasm.numThreads,
+        fromCache: info.fromCache
+      });
       return;
     }
 
     if (msg.type === 'detect') {
-      const sess = await ensureSession(msg.modelUrl || '../vendor/models/yolo26n-fp16.onnx');
+      const { session: sess } = await ensureSession(msg.modelUrl || '../vendor/models/yolo26n-fp16.onnx');
       const t0 = performance.now();
       const inputData = new Float32Array(msg.tensorBuffer);
       const inputTensor = new ort.Tensor('float32', inputData, [1, 3, msg.inputSize, msg.inputSize]);
@@ -97,7 +174,8 @@ self.onmessage = async (ev) => {
           boxesBuffer: boxes.buffer,
           numQueries: logitsTensor.dims[1] || 300,
           numClasses: logitsTensor.dims[2] || 80,
-          elapsedMs
+          elapsedMs,
+          backend: activeBackend
         },
         [logits.buffer, boxes.buffer]
       );

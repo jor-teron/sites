@@ -10,13 +10,20 @@ import { parseDetections, sigmoid } from '../core/yd_postprocess.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const appRoot = path.resolve(__dirname, '..');
 
-test('computeLetterbox preserves aspect ratio and computes centered padding', () => {
-  const lb = computeLetterbox(1280, 640, 640);
+test('computeLetterbox preserves aspect ratio for 640 and 320 fast mode', () => {
+  const lb = computeLetterbox(1280, 640, 640, 640);
   assert.equal(lb.scale, 0.5);
   assert.equal(lb.newW, 640);
   assert.equal(lb.newH, 320);
   assert.equal(lb.padX, 0);
   assert.equal(lb.padY, 160);
+
+  const fastLb = computeLetterbox(1280, 640, 320, 640);
+  assert.equal(fastLb.scale, 0.25);
+  assert.equal(fastLb.newW, 320);
+  assert.equal(fastLb.newH, 160);
+  assert.equal(fastLb.padX, 160);
+  assert.equal(fastLb.padY, 240);
 });
 
 test('rgbaToNchwFloat32 packs planar RGB normalized to [0, 1]', () => {
@@ -74,11 +81,11 @@ test('parseDetections decodes logits + normalized cxcywh boxes and un-letterboxe
   assert.equal(Math.round(dets[0].y2), 480);
 });
 
-test('vendored onnxruntime-web files and yolo26n-fp16.onnx model exist and stay under 16 MB total', async () => {
+test('vendored onnxruntime-web JSEP files and yolo26n-fp16.onnx model exist', async () => {
   const files = [
-    'vendor/ort/ort.wasm.min.js',
-    'vendor/ort/ort-wasm-simd-threaded.mjs',
-    'vendor/ort/ort-wasm-simd-threaded.wasm',
+    'vendor/ort/ort.webgpu.min.js',
+    'vendor/ort/ort-wasm-simd-threaded.jsep.mjs',
+    'vendor/ort/ort-wasm-simd-threaded.jsep.wasm',
     'vendor/models/yolo26n-fp16.onnx'
   ];
   let totalBytes = 0;
@@ -87,6 +94,6 @@ test('vendored onnxruntime-web files and yolo26n-fp16.onnx model exist and stay 
     assert.ok(stat.size > 0, `${rel} should be non-empty`);
     totalBytes += stat.size;
   }
-  assert.ok(totalBytes < 17 * 1024 * 1024, `Total vendor bytes ${totalBytes} too large`);
+  assert.ok(totalBytes < 28 * 1024 * 1024, `Total vendor bytes ${totalBytes} too large`);
   assert.equal(MODEL_INPUT_SIZE, 640);
 });

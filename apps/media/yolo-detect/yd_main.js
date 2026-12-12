@@ -4,9 +4,12 @@ import { renderDetections } from './ui/yd_canvas.js';
 
 const uploadBtn = document.getElementById('uploadBtn');
 const fileInput = document.getElementById('fileInput');
+const sizeSelect = document.getElementById('sizeSelect');
 const downloadBtn = document.getElementById('downloadBtn');
+const clearCacheBtn = document.getElementById('clearCacheBtn');
 const statusText = document.getElementById('statusText');
 const backendBadge = document.getElementById('backendBadge');
+const cacheBadge = document.getElementById('cacheBadge');
 const timingBadge = document.getElementById('timingBadge');
 const progressWrap = document.getElementById('progressWrap');
 const progressBar = document.getElementById('progressBar');
@@ -41,9 +44,15 @@ worker.onmessage = (ev) => {
   } else if (msg.type === 'ready') {
     modelReady = true;
     progressWrap.classList.remove('active');
-    backendBadge.textContent = `Offline · ${msg.backend.toUpperCase()} (${msg.threads}T)`;
+    backendBadge.textContent = msg.backend === 'webgpu'
+      ? 'Offline · WebGPU'
+      : `Offline · WASM (${msg.threads}T)`;
+    cacheBadge.textContent = msg.fromCache ? 'Model: Cached' : 'Model: Downloaded & Cached';
     setStatus('Model ready');
     if (currentSource) runDetection(currentSource);
+  } else if (msg.type === 'cacheCleared') {
+    cacheBadge.textContent = 'Model: Cache Cleared';
+    setStatus('Model cache cleared (will re-fetch on next load)');
   } else if (msg.type === 'result') {
     const job = pending.get(msg.id);
     if (!job) return;
@@ -100,7 +109,14 @@ async function runDetection(source) {
 
   setStatus('Detecting objects...');
   try {
-    const { tensorData, letterbox } = preprocessImageSource(source, imgW, imgH, MODEL_INPUT_SIZE);
+    const activeSize = Number(sizeSelect.value) || MODEL_INPUT_SIZE;
+    const { tensorData, letterbox } = preprocessImageSource(
+      source,
+      imgW,
+      imgH,
+      activeSize,
+      MODEL_INPUT_SIZE
+    );
     const res = await runWorkerDetect(tensorData, MODEL_INPUT_SIZE);
     const detections = parseDetections({
       logits: new Float32Array(res.logitsBuffer),
@@ -163,6 +179,12 @@ function handleFile(file) {
 
 uploadBtn.addEventListener('click', () => fileInput.click());
 fileInput.addEventListener('change', (e) => handleFile(e.target.files?.[0]));
+sizeSelect.addEventListener('change', () => {
+  if (currentSource && modelReady) runDetection(currentSource);
+});
+clearCacheBtn.addEventListener('click', () => {
+  worker.postMessage({ type: 'clearCache' });
+});
 
 dropZone.addEventListener('dragover', (e) => {
   e.preventDefault();

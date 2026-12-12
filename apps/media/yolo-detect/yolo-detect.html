@@ -18,7 +18,8 @@
     <header class="yd-header">
       <h1 class="yd-title">
         YOLO26n Object Detector
-        <span class="yd-badge" id="backendBadge">Offline · Local WASM</span>
+        <span class="yd-badge" id="backendBadge">Detecting backend...</span>
+        <span class="yd-badge" id="cacheBadge">Model: Network</span>
       </h1>
       <span class="yd-badge" id="timingBadge">Ready</span>
     </header>
@@ -26,7 +27,16 @@
     <section class="yd-controls">
       <input type="file" id="fileInput" accept="image/*" hidden>
       <button type="button" class="yd-btn yd-btn-primary" id="uploadBtn">Choose Image</button>
+      <label class="yd-field">
+        <span>Input</span>
+        <select id="sizeSelect" class="yd-select" aria-label="Input resolution">
+          <option value="640" selected>640px (Best)</option>
+          <option value="416">416px (Balanced)</option>
+          <option value="320">320px (Fast)</option>
+        </select>
+      </label>
       <button type="button" class="yd-btn" id="downloadBtn" disabled>Save PNG</button>
+      <button type="button" class="yd-btn" id="clearCacheBtn" title="Clear cached ONNX model">Clear Cache</button>
       <span id="statusText" class="yd-status-row" style="margin-left:auto">Initializing model...</span>
     </section>
 

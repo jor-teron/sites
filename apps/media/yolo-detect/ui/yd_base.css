@@ -103,6 +103,23 @@ html, body {
 .yd-btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
 .yd-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
+.yd-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.yd-select {
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+
 .yd-status-row {
   display: flex;
   align-items: center;
