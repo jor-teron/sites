@@ -81,8 +81,10 @@ test('parseDetections decodes logits + normalized cxcywh boxes and un-letterboxe
   assert.equal(Math.round(dets[0].y2), 480);
 });
 
-test('vendored onnxruntime-web JSEP files and yolo26n-fp16.onnx model exist', async () => {
+test('vendored onnxruntime-web JSEP files, model, and offline sw.js exist', async () => {
   const files = [
+    'sw.js',
+    'ui/yd_camera.js',
     'vendor/ort/ort.webgpu.min.js',
     'vendor/ort/ort-wasm-simd-threaded.jsep.mjs',
     'vendor/ort/ort-wasm-simd-threaded.jsep.wasm',

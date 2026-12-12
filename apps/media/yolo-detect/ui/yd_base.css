@@ -209,3 +209,28 @@ html, body {
   background: var(--surface-2);
   border: 1px solid var(--border);
 }
+
+.yd-camera {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.yd-camera[hidden] { display: none; }
+
+#cameraVideo {
+  max-width: 100%;
+  max-height: 55vh;
+  border-radius: 6px;
+  background: #000;
+}
+
+.yd-camera-actions {
+  display: flex;
+  gap: 8px;
+}

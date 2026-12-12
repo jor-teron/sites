@@ -27,6 +27,7 @@
     <section class="yd-controls">
       <input type="file" id="fileInput" accept="image/*" hidden>
       <button type="button" class="yd-btn yd-btn-primary" id="uploadBtn">Choose Image</button>
+      <button type="button" class="yd-btn" id="cameraBtn">Camera</button>
       <label class="yd-field">
         <span>Input</span>
         <select id="sizeSelect" class="yd-select" aria-label="Input resolution">
@@ -35,9 +36,21 @@
           <option value="320">320px (Fast)</option>
         </select>
       </label>
+      <label class="yd-field">
+        <span>Conf <strong id="confValue">0.25</strong></span>
+        <input type="range" id="confSlider" min="0.10" max="0.90" step="0.05" value="0.25" aria-label="Confidence threshold">
+      </label>
       <button type="button" class="yd-btn" id="downloadBtn" disabled>Save PNG</button>
       <button type="button" class="yd-btn" id="clearCacheBtn" title="Clear cached ONNX model">Clear Cache</button>
       <span id="statusText" class="yd-status-row" style="margin-left:auto">Initializing model...</span>
+    </section>
+
+    <section class="yd-camera" id="cameraWrap" hidden>
+      <video id="cameraVideo" playsinline autoplay muted></video>
+      <div class="yd-camera-actions">
+        <button type="button" class="yd-btn yd-btn-primary" id="snapBtn">Snap &amp; Detect</button>
+        <button type="button" class="yd-btn" id="cancelCamBtn">Cancel</button>
+      </div>
     </section>
 
     <div class="yd-progress" id="progressWrap" aria-label="Model loading progress">

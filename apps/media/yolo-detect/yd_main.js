@@ -1,10 +1,18 @@
 import { MODEL_INPUT_SIZE, preprocessImageSource } from './core/yd_preprocess.js';
 import { parseDetections } from './core/yd_postprocess.js';
 import { renderDetections } from './ui/yd_canvas.js';
+import { startCamera, stopCamera, captureFrameCanvas } from './ui/yd_camera.js';
 
 const uploadBtn = document.getElementById('uploadBtn');
 const fileInput = document.getElementById('fileInput');
+const cameraBtn = document.getElementById('cameraBtn');
+const cameraWrap = document.getElementById('cameraWrap');
+const cameraVideo = document.getElementById('cameraVideo');
+const snapBtn = document.getElementById('snapBtn');
+const cancelCamBtn = document.getElementById('cancelCamBtn');
 const sizeSelect = document.getElementById('sizeSelect');
+const confSlider = document.getElementById('confSlider');
+const confValue = document.getElementById('confValue');
 const downloadBtn = document.getElementById('downloadBtn');
 const clearCacheBtn = document.getElementById('clearCacheBtn');
 const statusText = document.getElementById('statusText');
@@ -25,6 +33,8 @@ const pending = new Map();
 let nextJobId = 1;
 let modelReady = false;
 let currentSource = null;
+let lastInference = null;
+let activeStream = null;
 
 function setStatus(msg) {
   statusText.textContent = msg;
@@ -93,6 +103,24 @@ function runWorkerDetect(tensorData, inputSize) {
   });
 }
 
+function applyThresholdAndRender() {
+  if (!lastInference) return;
+  const confThresh = Number(confSlider.value) || 0.25;
+  const detections = parseDetections({
+    logits: lastInference.logits,
+    boxes: lastInference.boxes,
+    numQueries: lastInference.numQueries,
+    numClasses: lastInference.numClasses,
+    confThresh,
+    iouThresh: 0.65,
+    letterbox: lastInference.letterbox
+  });
+  renderDetections(canvas, lastInference.source, lastInference.imgW, lastInference.imgH, detections);
+  downloadBtn.disabled = false;
+  timingBadge.textContent = `${lastInference.elapsedMs} ms · ${detections.length} found`;
+  renderSummary(detections, confThresh);
+}
+
 async function runDetection(source) {
   const imgW = source.naturalWidth || source.videoWidth || source.width;
   const imgH = source.naturalHeight || source.videoHeight || source.height;
@@ -118,34 +146,32 @@ async function runDetection(source) {
       MODEL_INPUT_SIZE
     );
     const res = await runWorkerDetect(tensorData, MODEL_INPUT_SIZE);
-    const detections = parseDetections({
+    lastInference = {
+      source,
+      imgW,
+      imgH,
       logits: new Float32Array(res.logitsBuffer),
       boxes: new Float32Array(res.boxesBuffer),
       numQueries: res.numQueries,
       numClasses: res.numClasses,
-      confThresh: 0.25,
-      iouThresh: 0.65,
-      letterbox
-    });
-
-    renderDetections(canvas, source, imgW, imgH, detections);
-    downloadBtn.disabled = false;
-    timingBadge.textContent = `${res.elapsedMs} ms · ${detections.length} found`;
+      letterbox,
+      elapsedMs: res.elapsedMs
+    };
+    applyThresholdAndRender();
     setStatus('Done');
-    renderSummary(detections);
   } catch (err) {
     setStatus(`Detection failed: ${err.message}`);
   }
 }
 
-function renderSummary(detections) {
+function renderSummary(detections, confThresh = 0.25) {
   resultsBox.classList.add('visible');
   resultsTitle.textContent = `Detections (${detections.length})`;
   resultsTags.innerHTML = '';
   if (detections.length === 0) {
     const span = document.createElement('span');
     span.className = 'yd-tag';
-    span.textContent = 'No objects above 25% confidence';
+    span.textContent = `No objects above ${Math.round(confThresh * 100)}% confidence`;
     resultsTags.appendChild(span);
     return;
   }
@@ -182,9 +208,43 @@ fileInput.addEventListener('change', (e) => handleFile(e.target.files?.[0]));
 sizeSelect.addEventListener('change', () => {
   if (currentSource && modelReady) runDetection(currentSource);
 });
+confSlider.addEventListener('input', () => {
+  confValue.textContent = Number(confSlider.value).toFixed(2);
+  applyThresholdAndRender();
+});
 clearCacheBtn.addEventListener('click', () => {
   worker.postMessage({ type: 'clearCache' });
 });
+
+cameraBtn.addEventListener('click', async () => {
+  try {
+    cameraWrap.hidden = false;
+    activeStream = await startCamera(cameraVideo);
+  } catch (err) {
+    cameraWrap.hidden = true;
+    setStatus(`Camera error: ${err.message}`);
+  }
+});
+
+snapBtn.addEventListener('click', () => {
+  if (!activeStream) return;
+  const snapCanvas = captureFrameCanvas(cameraVideo);
+  stopCamera(cameraVideo, activeStream);
+  activeStream = null;
+  cameraWrap.hidden = true;
+  currentSource = snapCanvas;
+  runDetection(snapCanvas);
+});
+
+cancelCamBtn.addEventListener('click', () => {
+  stopCamera(cameraVideo, activeStream);
+  activeStream = null;
+  cameraWrap.hidden = true;
+});
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
 
 dropZone.addEventListener('dragover', (e) => {
   e.preventDefault();
