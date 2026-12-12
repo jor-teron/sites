@@ -5,6 +5,7 @@ import {
   computePacedDelayMs
 } from './core/yd_preprocess.js';
 import { parseDetections } from './core/yd_postprocess.js';
+import { YOLO_MODELS, DEFAULT_MODEL_ID, getModelById } from './core/yd_models.js';
 import { renderDetections, renderOverlayBoxes } from './ui/yd_canvas.js';
 import { startCamera, stopCamera, captureFrameCanvas } from './ui/yd_camera.js';
 
@@ -18,6 +19,7 @@ const liveToggleBtn = document.getElementById('liveToggleBtn');
 const snapBtn = document.getElementById('snapBtn');
 const cancelCamBtn = document.getElementById('cancelCamBtn');
 const fpsSelect = document.getElementById('fpsSelect');
+const modelSelect = document.getElementById('modelSelect');
 const sizeSelect = document.getElementById('sizeSelect');
 const confSlider = document.getElementById('confSlider');
 const confValue = document.getElementById('confValue');
@@ -97,7 +99,41 @@ worker.onerror = (err) => {
   progressWrap.classList.remove('active');
 };
 
-worker.postMessage({ type: 'init', modelUrl: '../vendor/models/yolo26n-fp16.onnx' });
+const MODEL_STORAGE_KEY = 'yolo-detect.model';
+let savedModelId = DEFAULT_MODEL_ID;
+try {
+  savedModelId = localStorage.getItem(MODEL_STORAGE_KEY) || DEFAULT_MODEL_ID;
+} catch (_) {
+  /* ignore */
+}
+let activeModel = getModelById(savedModelId);
+
+for (const m of YOLO_MODELS) {
+  const opt = document.createElement('option');
+  opt.value = m.id;
+  opt.textContent = m.label;
+  if (m.id === activeModel.id) opt.selected = true;
+  modelSelect.appendChild(opt);
+}
+
+function loadSelectedModel(modelId) {
+  activeModel = getModelById(modelId);
+  try {
+    localStorage.setItem(MODEL_STORAGE_KEY, activeModel.id);
+  } catch (_) {
+    /* ignore */
+  }
+  modelReady = false;
+  progressBar.style.width = '0%';
+  setStatus(`Loading ${activeModel.label}...`);
+  worker.postMessage({ type: 'init', modelUrl: activeModel.workerUrl });
+}
+
+loadSelectedModel(activeModel.id);
+
+modelSelect.addEventListener('change', () => {
+  loadSelectedModel(modelSelect.value);
+});
 
 function runWorkerDetect(tensorData, inputSize) {
   return new Promise((resolve, reject) => {
@@ -107,6 +143,7 @@ function runWorkerDetect(tensorData, inputSize) {
       {
         type: 'detect',
         id,
+        modelUrl: activeModel.workerUrl,
         tensorBuffer: tensorData.buffer,
         inputSize
       },

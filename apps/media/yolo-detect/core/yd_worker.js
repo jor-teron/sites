@@ -6,7 +6,9 @@
  */
 
 const CACHE_NAME = 'yolo-detect-v1';
+let ortLoaded = false;
 let session = null;
+let activeModelUrl = null;
 let activeBackend = 'wasm';
 let initPromise = null;
 
@@ -84,18 +86,33 @@ async function hasWebGpuAdapter() {
 }
 
 async function ensureSession(modelUrl) {
-  if (session) return { session, backend: activeBackend, fromCache: true };
+  if (session && activeModelUrl === modelUrl) {
+    return { session, backend: activeBackend, fromCache: true, modelUrl };
+  }
   if (initPromise) return initPromise;
 
   initPromise = (async () => {
-    self.postMessage({ type: 'status', message: 'Loading ONNX Runtime...' });
-    importScripts('../vendor/ort/ort.webgpu.min.js');
-    ort.env.wasm.wasmPaths = new URL('../vendor/ort/', self.location.href).href;
-    ort.env.wasm.numThreads = self.crossOriginIsolated
-      ? Math.min(4, navigator.hardwareConcurrency || 2)
-      : 1;
+    if (session) {
+      try {
+        if (typeof session.release === 'function') await session.release();
+      } catch (_) {
+        /* ignore release errors */
+      }
+      session = null;
+      activeModelUrl = null;
+    }
 
-    self.postMessage({ type: 'status', message: 'Loading YOLO26n FP16 model...' });
+    if (!ortLoaded) {
+      self.postMessage({ type: 'status', message: 'Loading ONNX Runtime...' });
+      importScripts('../vendor/ort/ort.webgpu.min.js');
+      ort.env.wasm.wasmPaths = new URL('../vendor/ort/', self.location.href).href;
+      ort.env.wasm.numThreads = self.crossOriginIsolated
+        ? Math.min(4, navigator.hardwareConcurrency || 2)
+        : 1;
+      ortLoaded = true;
+    }
+
+    self.postMessage({ type: 'status', message: 'Loading model...' });
     const { bytes, fromCache } = await fetchModelCached(modelUrl);
 
     const tryWebGpu = await hasWebGpuAdapter();
@@ -107,7 +124,8 @@ async function ensureSession(modelUrl) {
           graphOptimizationLevel: 'all'
         });
         activeBackend = 'webgpu';
-        return { session, backend: activeBackend, fromCache };
+        activeModelUrl = modelUrl;
+        return { session, backend: activeBackend, fromCache, modelUrl };
       } catch (_) {
         /* Automatic fallback to WASM */
       }
@@ -119,14 +137,14 @@ async function ensureSession(modelUrl) {
       graphOptimizationLevel: 'all'
     });
     activeBackend = 'wasm';
-    return { session, backend: activeBackend, fromCache };
+    activeModelUrl = modelUrl;
+    return { session, backend: activeBackend, fromCache, modelUrl };
   })();
 
   try {
     return await initPromise;
-  } catch (err) {
+  } finally {
     initPromise = null;
-    throw err;
   }
 }
 
@@ -147,13 +165,16 @@ self.onmessage = async (ev) => {
         type: 'ready',
         backend: info.backend,
         threads: ort.env.wasm.numThreads,
-        fromCache: info.fromCache
+        fromCache: info.fromCache,
+        modelUrl: info.modelUrl
       });
       return;
     }
 
     if (msg.type === 'detect') {
-      const { session: sess } = await ensureSession(msg.modelUrl || '../vendor/models/yolo26n-fp16.onnx');
+      const { session: sess } = await ensureSession(
+        msg.modelUrl || activeModelUrl || '../vendor/models/yolo26n-fp16.onnx'
+      );
       const t0 = performance.now();
       const inputData = new Float32Array(msg.tensorBuffer);
       const inputTensor = new ort.Tensor('float32', inputData, [1, 3, msg.inputSize, msg.inputSize]);

@@ -1,5 +1,5 @@
 /* App-scoped offline Service Worker for YOLO26n Object Detector */
-const SHELL_CACHE = 'yolo-detect-shell-v2';
+const SHELL_CACHE = 'yolo-detect-shell-v3';
 
 const SHELL_ASSETS = [
   './',
@@ -10,6 +10,7 @@ const SHELL_ASSETS = [
   './ui/yd_canvas.js',
   './ui/yd_camera.js',
   './core/yd_labels.js',
+  './core/yd_models.js',
   './core/yd_preprocess.js',
   './core/yd_postprocess.js',
   './core/yd_worker.js',

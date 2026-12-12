@@ -10,6 +10,7 @@ import {
   computePacedDelayMs,
   MODEL_INPUT_SIZE
 } from '../core/yd_preprocess.js';
+import { YOLO_MODELS, DEFAULT_MODEL_ID, getModelById } from '../core/yd_models.js';
 import { parseDetections, sigmoid } from '../core/yd_postprocess.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -92,21 +93,27 @@ test('computePacedDelayMs prevents frame queue pileup on slow devices', () => {
   assert.equal(computePacedDelayMs(0, 300), 0);
 });
 
-test('vendored onnxruntime-web JSEP files, model, and offline sw.js exist', async () => {
+test('YOLO_MODELS lists all 7 models up to 25 MB and getModelById resolves default', () => {
+  assert.equal(YOLO_MODELS.length, 7);
+  for (const m of YOLO_MODELS) {
+    assert.ok(m.sizeMb > 0 && m.sizeMb <= 25, `${m.id} size ${m.sizeMb} should be <= 25 MB`);
+  }
+  assert.equal(getModelById('unknown-id').id, DEFAULT_MODEL_ID);
+});
+
+test('vendored onnxruntime-web JSEP files, all 7 models, and offline sw.js exist', async () => {
   const files = [
     'sw.js',
     'ui/yd_camera.js',
+    'core/yd_models.js',
     'vendor/ort/ort.webgpu.min.js',
     'vendor/ort/ort-wasm-simd-threaded.jsep.mjs',
     'vendor/ort/ort-wasm-simd-threaded.jsep.wasm',
-    'vendor/models/yolo26n-fp16.onnx'
+    ...YOLO_MODELS.map((m) => m.workerUrl.replace('../', ''))
   ];
-  let totalBytes = 0;
   for (const rel of files) {
     const stat = await fs.stat(path.join(appRoot, rel));
     assert.ok(stat.size > 0, `${rel} should be non-empty`);
-    totalBytes += stat.size;
   }
-  assert.ok(totalBytes < 28 * 1024 * 1024, `Total vendor bytes ${totalBytes} too large`);
   assert.equal(MODEL_INPUT_SIZE, 640);
 });
