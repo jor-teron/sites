@@ -4,7 +4,12 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { computeLetterbox, rgbaToNchwFloat32, MODEL_INPUT_SIZE } from '../core/yd_preprocess.js';
+import {
+  computeLetterbox,
+  rgbaToNchwFloat32,
+  computePacedDelayMs,
+  MODEL_INPUT_SIZE
+} from '../core/yd_preprocess.js';
 import { parseDetections, sigmoid } from '../core/yd_postprocess.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -79,6 +84,12 @@ test('parseDetections decodes logits + normalized cxcywh boxes and un-letterboxe
   assert.equal(Math.round(dets[0].x2), 960);
   assert.equal(Math.round(dets[0].y1), 160);
   assert.equal(Math.round(dets[0].y2), 480);
+});
+
+test('computePacedDelayMs prevents frame queue pileup on slow devices', () => {
+  assert.equal(computePacedDelayMs(1000, 350), 650);
+  assert.equal(computePacedDelayMs(1000, 1400), 0);
+  assert.equal(computePacedDelayMs(0, 300), 0);
 });
 
 test('vendored onnxruntime-web JSEP files, model, and offline sw.js exist', async () => {

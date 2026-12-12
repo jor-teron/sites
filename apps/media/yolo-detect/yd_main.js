@@ -1,6 +1,11 @@
-import { MODEL_INPUT_SIZE, preprocessImageSource } from './core/yd_preprocess.js';
+import {
+  MODEL_INPUT_SIZE,
+  preprocessImageSource,
+  createReusablePreprocessor,
+  computePacedDelayMs
+} from './core/yd_preprocess.js';
 import { parseDetections } from './core/yd_postprocess.js';
-import { renderDetections } from './ui/yd_canvas.js';
+import { renderDetections, renderOverlayBoxes } from './ui/yd_canvas.js';
 import { startCamera, stopCamera, captureFrameCanvas } from './ui/yd_camera.js';
 
 const uploadBtn = document.getElementById('uploadBtn');
@@ -8,8 +13,11 @@ const fileInput = document.getElementById('fileInput');
 const cameraBtn = document.getElementById('cameraBtn');
 const cameraWrap = document.getElementById('cameraWrap');
 const cameraVideo = document.getElementById('cameraVideo');
+const liveOverlayCanvas = document.getElementById('liveOverlayCanvas');
+const liveToggleBtn = document.getElementById('liveToggleBtn');
 const snapBtn = document.getElementById('snapBtn');
 const cancelCamBtn = document.getElementById('cancelCamBtn');
+const fpsSelect = document.getElementById('fpsSelect');
 const sizeSelect = document.getElementById('sizeSelect');
 const confSlider = document.getElementById('confSlider');
 const confValue = document.getElementById('confValue');
@@ -35,6 +43,10 @@ let modelReady = false;
 let currentSource = null;
 let lastInference = null;
 let activeStream = null;
+let liveActive = false;
+let liveToken = 0;
+let liveTimer = null;
+const livePreprocess = createReusablePreprocessor(MODEL_INPUT_SIZE);
 
 function setStatus(msg) {
   statusText.textContent = msg;
@@ -115,9 +127,14 @@ function applyThresholdAndRender() {
     iouThresh: 0.65,
     letterbox: lastInference.letterbox
   });
-  renderDetections(canvas, lastInference.source, lastInference.imgW, lastInference.imgH, detections);
-  downloadBtn.disabled = false;
-  timingBadge.textContent = `${lastInference.elapsedMs} ms · ${detections.length} found`;
+  if (lastInference.isLive) {
+    renderOverlayBoxes(liveOverlayCanvas, lastInference.imgW, lastInference.imgH, detections);
+    timingBadge.textContent = `Live · ${lastInference.elapsedMs} ms · ${detections.length} found`;
+  } else {
+    renderDetections(canvas, lastInference.source, lastInference.imgW, lastInference.imgH, detections);
+    downloadBtn.disabled = false;
+    timingBadge.textContent = `${lastInference.elapsedMs} ms · ${detections.length} found`;
+  }
   renderSummary(detections, confThresh);
 }
 
@@ -216,18 +233,96 @@ clearCacheBtn.addEventListener('click', () => {
   worker.postMessage({ type: 'clearCache' });
 });
 
+function stopLiveLoop() {
+  liveActive = false;
+  liveToken++;
+  if (liveTimer) {
+    clearTimeout(liveTimer);
+    liveTimer = null;
+  }
+  liveToggleBtn.textContent = 'Start Live';
+}
+
+async function runLiveStep(token) {
+  if (!liveActive || token !== liveToken || !activeStream) return;
+
+  if (document.hidden || !modelReady || cameraVideo.readyState < 2) {
+    if (document.hidden) setStatus('Live paused (tab hidden)');
+    liveTimer = setTimeout(() => runLiveStep(token), 250);
+    return;
+  }
+
+  const vW = cameraVideo.videoWidth;
+  const vH = cameraVideo.videoHeight;
+  if (!vW || !vH) {
+    liveTimer = setTimeout(() => runLiveStep(token), 150);
+    return;
+  }
+
+  const frameStart = performance.now();
+  try {
+    const activeSize = Number(sizeSelect.value) || MODEL_INPUT_SIZE;
+    const { tensorData, letterbox } = livePreprocess(cameraVideo, vW, vH, activeSize);
+    const res = await runWorkerDetect(tensorData, MODEL_INPUT_SIZE);
+    if (!liveActive || token !== liveToken) return;
+
+    lastInference = {
+      isLive: true,
+      source: cameraVideo,
+      imgW: vW,
+      imgH: vH,
+      logits: new Float32Array(res.logitsBuffer),
+      boxes: new Float32Array(res.boxesBuffer),
+      numQueries: res.numQueries,
+      numClasses: res.numClasses,
+      letterbox,
+      elapsedMs: res.elapsedMs
+    };
+    applyThresholdAndRender();
+    setStatus('Live detection active');
+  } catch (err) {
+    setStatus(`Live error: ${err.message}`);
+  }
+
+  if (!liveActive || token !== liveToken) return;
+  const intervalMs = Number(fpsSelect.value);
+  const delay = computePacedDelayMs(intervalMs, performance.now() - frameStart);
+  liveTimer = setTimeout(() => runLiveStep(token), delay);
+}
+
+function startLiveLoop() {
+  if (!activeStream) return;
+  liveActive = true;
+  const token = ++liveToken;
+  liveToggleBtn.textContent = 'Stop Live';
+  setStatus(modelReady ? 'Starting live detection...' : 'Waiting for model...');
+  runLiveStep(token);
+}
+
 cameraBtn.addEventListener('click', async () => {
   try {
     cameraWrap.hidden = false;
     activeStream = await startCamera(cameraVideo);
+    liveOverlayCanvas.width = cameraVideo.videoWidth || 640;
+    liveOverlayCanvas.height = cameraVideo.videoHeight || 480;
   } catch (err) {
     cameraWrap.hidden = true;
     setStatus(`Camera error: ${err.message}`);
   }
 });
 
+liveToggleBtn.addEventListener('click', () => {
+  if (liveActive) {
+    stopLiveLoop();
+    setStatus('Live detection stopped');
+  } else {
+    startLiveLoop();
+  }
+});
+
 snapBtn.addEventListener('click', () => {
   if (!activeStream) return;
+  stopLiveLoop();
   const snapCanvas = captureFrameCanvas(cameraVideo);
   stopCamera(cameraVideo, activeStream);
   activeStream = null;
@@ -237,9 +332,17 @@ snapBtn.addEventListener('click', () => {
 });
 
 cancelCamBtn.addEventListener('click', () => {
+  stopLiveLoop();
   stopCamera(cameraVideo, activeStream);
   activeStream = null;
   cameraWrap.hidden = true;
+  renderOverlayBoxes(liveOverlayCanvas, 1, 1, []);
+});
+
+window.addEventListener('pagehide', () => {
+  stopLiveLoop();
+  stopCamera(cameraVideo, activeStream);
+  activeStream = null;
 });
 
 if ('serviceWorker' in navigator) {

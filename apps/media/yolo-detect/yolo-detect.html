@@ -29,6 +29,15 @@
       <button type="button" class="yd-btn yd-btn-primary" id="uploadBtn">Choose Image</button>
       <button type="button" class="yd-btn" id="cameraBtn">Camera</button>
       <label class="yd-field">
+        <span>Live</span>
+        <select id="fpsSelect" class="yd-select" aria-label="Live detection frame rate">
+          <option value="2000">0.5 FPS</option>
+          <option value="1000" selected>1 FPS</option>
+          <option value="500">2 FPS</option>
+          <option value="0">Max</option>
+        </select>
+      </label>
+      <label class="yd-field">
         <span>Input</span>
         <select id="sizeSelect" class="yd-select" aria-label="Input resolution">
           <option value="640" selected>640px (Best)</option>
@@ -46,10 +55,14 @@
     </section>
 
     <section class="yd-camera" id="cameraWrap" hidden>
-      <video id="cameraVideo" playsinline autoplay muted></video>
+      <div class="yd-camera-stage">
+        <video id="cameraVideo" playsinline autoplay muted></video>
+        <canvas id="liveOverlayCanvas" aria-hidden="true"></canvas>
+      </div>
       <div class="yd-camera-actions">
-        <button type="button" class="yd-btn yd-btn-primary" id="snapBtn">Snap &amp; Detect</button>
-        <button type="button" class="yd-btn" id="cancelCamBtn">Cancel</button>
+        <button type="button" class="yd-btn yd-btn-primary" id="liveToggleBtn">Start Live</button>
+        <button type="button" class="yd-btn" id="snapBtn">Snap &amp; Detect</button>
+        <button type="button" class="yd-btn" id="cancelCamBtn">Close Camera</button>
       </div>
     </section>
 

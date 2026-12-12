@@ -46,6 +46,42 @@ export function rgbaToNchwFloat32(rgba, targetSize = MODEL_INPUT_SIZE) {
 }
 
 /**
+ * Computes non-overlapping wait time for a paced live-detection loop.
+ * @param {number} intervalMs Target period (e.g. 1000 for 1 FPS, 0 for max speed)
+ * @param {number} elapsedMs Time taken by the last frame
+ * @returns {number}
+ */
+export function computePacedDelayMs(intervalMs, elapsedMs) {
+  if (!intervalMs || intervalMs <= 0) return 0;
+  return Math.max(0, Math.round(intervalMs - Math.max(0, elapsedMs)));
+}
+
+/**
+ * Creates a reusable offscreen preprocessor to avoid allocating a <canvas> every live frame.
+ * @param {number} [modelSize=640]
+ */
+export function createReusablePreprocessor(modelSize = MODEL_INPUT_SIZE) {
+  let canvas = null;
+  let ctx = null;
+
+  return function preprocess(source, srcW, srcH, activeSize = modelSize) {
+    const letterbox = computeLetterbox(srcW, srcH, activeSize, modelSize);
+    if (!canvas) {
+      canvas = document.createElement('canvas');
+      canvas.width = modelSize;
+      canvas.height = modelSize;
+      ctx = canvas.getContext('2d', { willReadFrequently: true });
+    }
+    ctx.fillStyle = 'rgb(114,114,114)';
+    ctx.fillRect(0, 0, modelSize, modelSize);
+    ctx.drawImage(source, letterbox.padX, letterbox.padY, letterbox.newW, letterbox.newH);
+    const { data } = ctx.getImageData(0, 0, modelSize, modelSize);
+    const tensorData = rgbaToNchwFloat32(data, modelSize);
+    return { tensorData, letterbox };
+  };
+}
+
+/**
  * Browser helper: draws an HTMLImageElement / ImageBitmap / HTMLCanvasElement onto an offscreen
  * 640x640 letterboxed canvas (114,114,114 gray pad) using activeSize for fast weak-device scaling.
  * @param {CanvasImageSource} source
@@ -55,15 +91,5 @@ export function rgbaToNchwFloat32(rgba, targetSize = MODEL_INPUT_SIZE) {
  * @param {number} [modelSize=640]
  */
 export function preprocessImageSource(source, srcW, srcH, activeSize = MODEL_INPUT_SIZE, modelSize = MODEL_INPUT_SIZE) {
-  const letterbox = computeLetterbox(srcW, srcH, activeSize, modelSize);
-  const canvas = document.createElement('canvas');
-  canvas.width = modelSize;
-  canvas.height = modelSize;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  ctx.fillStyle = 'rgb(114,114,114)';
-  ctx.fillRect(0, 0, modelSize, modelSize);
-  ctx.drawImage(source, letterbox.padX, letterbox.padY, letterbox.newW, letterbox.newH);
-  const { data } = ctx.getImageData(0, 0, modelSize, modelSize);
-  const tensorData = rgbaToNchwFloat32(data, modelSize);
-  return { tensorData, letterbox };
+  return createReusablePreprocessor(modelSize)(source, srcW, srcH, activeSize);
 }

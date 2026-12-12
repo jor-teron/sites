@@ -223,11 +223,27 @@ html, body {
 
 .yd-camera[hidden] { display: none; }
 
+.yd-camera-stage {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  line-height: 0;
+}
+
 #cameraVideo {
   max-width: 100%;
   max-height: 55vh;
   border-radius: 6px;
   background: #000;
+}
+
+#liveOverlayCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  border-radius: 6px;
 }
 
 .yd-camera-actions {
