@@ -1,5 +1,5 @@
 /* App-scoped offline Service Worker for YOLO26n Object Detector */
-const SHELL_CACHE = 'yolo-detect-shell-v1';
+const SHELL_CACHE = 'yolo-detect-shell-v2';
 
 const SHELL_ASSETS = [
   './',
