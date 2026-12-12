@@ -1,0 +1,190 @@
+import { MODEL_INPUT_SIZE, preprocessImageSource } from './core/yd_preprocess.js';
+import { parseDetections } from './core/yd_postprocess.js';
+import { renderDetections } from './ui/yd_canvas.js';
+
+const uploadBtn = document.getElementById('uploadBtn');
+const fileInput = document.getElementById('fileInput');
+const downloadBtn = document.getElementById('downloadBtn');
+const statusText = document.getElementById('statusText');
+const backendBadge = document.getElementById('backendBadge');
+const timingBadge = document.getElementById('timingBadge');
+const progressWrap = document.getElementById('progressWrap');
+const progressBar = document.getElementById('progressBar');
+const dropZone = document.getElementById('dropZone');
+const placeholder = document.getElementById('placeholder');
+const canvas = document.getElementById('ydCanvas');
+const resultsBox = document.getElementById('resultsBox');
+const resultsTitle = document.getElementById('resultsTitle');
+const resultsTags = document.getElementById('resultsTags');
+
+const worker = new Worker('core/yd_worker.js');
+const pending = new Map();
+let nextJobId = 1;
+let modelReady = false;
+let currentSource = null;
+
+function setStatus(msg) {
+  statusText.textContent = msg;
+}
+
+worker.onmessage = (ev) => {
+  const msg = ev.data || {};
+  if (msg.type === 'status') {
+    setStatus(msg.message);
+  } else if (msg.type === 'progress') {
+    progressWrap.classList.add('active');
+    if (msg.total > 0) {
+      const pct = Math.min(100, Math.round((msg.loaded / msg.total) * 100));
+      progressBar.style.width = `${pct}%`;
+      setStatus(`Loading model... ${pct}%`);
+    }
+  } else if (msg.type === 'ready') {
+    modelReady = true;
+    progressWrap.classList.remove('active');
+    backendBadge.textContent = `Offline · ${msg.backend.toUpperCase()} (${msg.threads}T)`;
+    setStatus('Model ready');
+    if (currentSource) runDetection(currentSource);
+  } else if (msg.type === 'result') {
+    const job = pending.get(msg.id);
+    if (!job) return;
+    pending.delete(msg.id);
+    job.resolve(msg);
+  } else if (msg.type === 'error') {
+    if (msg.id && pending.has(msg.id)) {
+      const job = pending.get(msg.id);
+      pending.delete(msg.id);
+      job.reject(new Error(msg.message));
+    } else {
+      setStatus(`Error: ${msg.message}`);
+      progressWrap.classList.remove('active');
+    }
+  }
+};
+
+worker.onerror = (err) => {
+  setStatus(`Worker error: ${err.message || 'Unknown error'}`);
+  progressWrap.classList.remove('active');
+};
+
+worker.postMessage({ type: 'init', modelUrl: '../vendor/models/yolo26n-fp16.onnx' });
+
+function runWorkerDetect(tensorData, inputSize) {
+  return new Promise((resolve, reject) => {
+    const id = nextJobId++;
+    pending.set(id, { resolve, reject });
+    worker.postMessage(
+      {
+        type: 'detect',
+        id,
+        tensorBuffer: tensorData.buffer,
+        inputSize
+      },
+      [tensorData.buffer]
+    );
+  });
+}
+
+async function runDetection(source) {
+  const imgW = source.naturalWidth || source.videoWidth || source.width;
+  const imgH = source.naturalHeight || source.videoHeight || source.height;
+  if (!imgW || !imgH) return;
+
+  placeholder.style.display = 'none';
+  canvas.classList.add('visible');
+
+  if (!modelReady) {
+    renderDetections(canvas, source, imgW, imgH, []);
+    setStatus('Waiting for model to finish loading...');
+    return;
+  }
+
+  setStatus('Detecting objects...');
+  try {
+    const { tensorData, letterbox } = preprocessImageSource(source, imgW, imgH, MODEL_INPUT_SIZE);
+    const res = await runWorkerDetect(tensorData, MODEL_INPUT_SIZE);
+    const detections = parseDetections({
+      logits: new Float32Array(res.logitsBuffer),
+      boxes: new Float32Array(res.boxesBuffer),
+      numQueries: res.numQueries,
+      numClasses: res.numClasses,
+      confThresh: 0.25,
+      iouThresh: 0.65,
+      letterbox
+    });
+
+    renderDetections(canvas, source, imgW, imgH, detections);
+    downloadBtn.disabled = false;
+    timingBadge.textContent = `${res.elapsedMs} ms · ${detections.length} found`;
+    setStatus('Done');
+    renderSummary(detections);
+  } catch (err) {
+    setStatus(`Detection failed: ${err.message}`);
+  }
+}
+
+function renderSummary(detections) {
+  resultsBox.classList.add('visible');
+  resultsTitle.textContent = `Detections (${detections.length})`;
+  resultsTags.innerHTML = '';
+  if (detections.length === 0) {
+    const span = document.createElement('span');
+    span.className = 'yd-tag';
+    span.textContent = 'No objects above 25% confidence';
+    resultsTags.appendChild(span);
+    return;
+  }
+  const counts = new Map();
+  for (const d of detections) {
+    counts.set(d.label, (counts.get(d.label) || 0) + 1);
+  }
+  for (const [label, count] of counts.entries()) {
+    const span = document.createElement('span');
+    span.className = 'yd-tag';
+    span.textContent = `${label} × ${count}`;
+    resultsTags.appendChild(span);
+  }
+}
+
+function handleFile(file) {
+  if (!file || !file.type.startsWith('image/')) return;
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    URL.revokeObjectURL(url);
+    currentSource = img;
+    runDetection(img);
+  };
+  img.onerror = () => {
+    URL.revokeObjectURL(url);
+    setStatus('Could not decode image file');
+  };
+  img.src = url;
+}
+
+uploadBtn.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', (e) => handleFile(e.target.files?.[0]));
+
+dropZone.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  dropZone.classList.add('dragover');
+});
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dropZone.classList.remove('dragover');
+  handleFile(e.dataTransfer?.files?.[0]);
+});
+
+downloadBtn.addEventListener('click', () => {
+  const a = document.createElement('a');
+  a.download = 'yolo26n-detected.png';
+  a.href = canvas.toDataURL('image/png');
+  a.click();
+});
+
+// Sync Hub OS theme changes across tabs
+window.addEventListener('storage', (e) => {
+  if (e.key === 'sites-hub.theme') {
+    document.documentElement.classList.toggle('dark', e.newValue === 'dark');
+  }
+});

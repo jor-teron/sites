@@ -1,0 +1,92 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { computeLetterbox, rgbaToNchwFloat32, MODEL_INPUT_SIZE } from '../core/yd_preprocess.js';
+import { parseDetections, sigmoid } from '../core/yd_postprocess.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const appRoot = path.resolve(__dirname, '..');
+
+test('computeLetterbox preserves aspect ratio and computes centered padding', () => {
+  const lb = computeLetterbox(1280, 640, 640);
+  assert.equal(lb.scale, 0.5);
+  assert.equal(lb.newW, 640);
+  assert.equal(lb.newH, 320);
+  assert.equal(lb.padX, 0);
+  assert.equal(lb.padY, 160);
+});
+
+test('rgbaToNchwFloat32 packs planar RGB normalized to [0, 1]', () => {
+  const size = 2;
+  const rgba = new Uint8ClampedArray([
+    255, 0, 0, 255,
+    0, 255, 0, 255,
+    0, 0, 255, 255,
+    255, 255, 255, 255
+  ]);
+  const nchw = rgbaToNchwFloat32(rgba, size);
+  assert.equal(nchw.length, 12);
+  // R plane: [1, 0, 0, 1]
+  assert.equal(nchw[0], 1);
+  assert.equal(nchw[1], 0);
+  assert.equal(nchw[3], 1);
+  // G plane: [0, 1, 0, 1]
+  assert.equal(nchw[4], 0);
+  assert.equal(nchw[5], 1);
+  // B plane: [0, 0, 1, 1]
+  assert.equal(nchw[10], 1);
+});
+
+test('parseDetections decodes logits + normalized cxcywh boxes and un-letterboxes', () => {
+  const numQueries = 2;
+  const numClasses = 80;
+  const logits = new Float32Array(numQueries * numClasses).fill(-10);
+  // Query 0: class 2 ('car') with high logit
+  logits[2] = 3.0; // sigmoid(3) ~= 0.9526
+  // Query 1: overlapping duplicate class 2 with slightly lower logit -> suppressed by NMS
+  logits[numClasses + 2] = 2.0;
+
+  const boxes = new Float32Array([
+    0.5, 0.5, 0.5, 0.25, // 640*0.5 = 320, 320, w=320, h=160 -> [160..480, 240..400] in 640x640
+    0.5, 0.5, 0.5, 0.25
+  ]);
+
+  const lb = computeLetterbox(1280, 640, 640); // scale=0.5, padX=0, padY=160
+  const dets = parseDetections({
+    logits,
+    boxes,
+    numQueries,
+    numClasses,
+    confThresh: 0.25,
+    iouThresh: 0.65,
+    letterbox: lb
+  });
+
+  assert.equal(dets.length, 1);
+  assert.equal(dets[0].label, 'car');
+  assert.ok(Math.abs(dets[0].score - sigmoid(3.0)) < 1e-5);
+  assert.equal(Math.round(dets[0].x1), 320);
+  assert.equal(Math.round(dets[0].x2), 960);
+  assert.equal(Math.round(dets[0].y1), 160);
+  assert.equal(Math.round(dets[0].y2), 480);
+});
+
+test('vendored onnxruntime-web files and yolo26n-fp16.onnx model exist and stay under 16 MB total', async () => {
+  const files = [
+    'vendor/ort/ort.wasm.min.js',
+    'vendor/ort/ort-wasm-simd-threaded.mjs',
+    'vendor/ort/ort-wasm-simd-threaded.wasm',
+    'vendor/models/yolo26n-fp16.onnx'
+  ];
+  let totalBytes = 0;
+  for (const rel of files) {
+    const stat = await fs.stat(path.join(appRoot, rel));
+    assert.ok(stat.size > 0, `${rel} should be non-empty`);
+    totalBytes += stat.size;
+  }
+  assert.ok(totalBytes < 17 * 1024 * 1024, `Total vendor bytes ${totalBytes} too large`);
+  assert.equal(MODEL_INPUT_SIZE, 640);
+});

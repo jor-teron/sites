@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YOLO26n Object Detector</title>
+  <script>
+    (function () {
+      var t = ''; try { t = localStorage.getItem('sites-hub.theme') || ''; } catch (_) {}
+      var dark = t ? t === 'dark' : !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+      if (dark) document.documentElement.className = 'dark';
+    })();
+  </script>
+  <link rel="stylesheet" href="ui/yd_base.css">
+</head>
+<body>
+  <main class="yd-shell">
+    <header class="yd-header">
+      <h1 class="yd-title">
+        YOLO26n Object Detector
+        <span class="yd-badge" id="backendBadge">Offline · Local WASM</span>
+      </h1>
+      <span class="yd-badge" id="timingBadge">Ready</span>
+    </header>
+
+    <section class="yd-controls">
+      <input type="file" id="fileInput" accept="image/*" hidden>
+      <button type="button" class="yd-btn yd-btn-primary" id="uploadBtn">Choose Image</button>
+      <button type="button" class="yd-btn" id="downloadBtn" disabled>Save PNG</button>
+      <span id="statusText" class="yd-status-row" style="margin-left:auto">Initializing model...</span>
+    </section>
+
+    <div class="yd-progress" id="progressWrap" aria-label="Model loading progress">
+      <div class="yd-progress-bar" id="progressBar"></div>
+    </div>
+
+    <section class="yd-stage" id="dropZone">
+      <div class="yd-placeholder" id="placeholder">
+        Drop an image here or click <strong>Choose Image</strong>.<br>
+        <small>Runs 100% locally in your browser with YOLO26n FP16 (~4.8 MB).</small>
+      </div>
+      <canvas id="ydCanvas"></canvas>
+    </section>
+
+    <section class="yd-results" id="resultsBox">
+      <h2 id="resultsTitle">Detections</h2>
+      <div class="yd-tags" id="resultsTags"></div>
+    </section>
+  </main>
+
+  <script type="module" src="yd_main.js"></script>
+</body>
+</html>
