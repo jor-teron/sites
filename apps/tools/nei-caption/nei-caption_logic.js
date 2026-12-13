@@ -1,6 +1,6 @@
 /**
  * NEI Caption — nei-caption_logic.js
- * Version: 0.27
+ * Version: 0.28
  * First release: 27 Sep 2026
  * Last edit: 8 Dec 2026
  * Credit: personal project (Karbi Anglong / Assam)
@@ -14,8 +14,10 @@
  *   startSession() opens the mic + audio graph (resumeAudioContexts: tap hint
  *   when the browser keeps audio suspended), then openSocket(): audio is sent
  *   only after setupComplete (AUDIO.SETUP_TIMEOUT_MS, else reconnect).
- *   Unexpected close / error / GoAway → scheduleReconnect() with backoff and
- *   Live session resumption; the mic, AudioContext and caption window survive.
+ *   Unexpected close / error → scheduleReconnect() with backoff and Live session
+ *   resumption; the mic, AudioContext and caption window survive. v0.28: GoAway
+ *   opens a second socket, waits for its setupComplete, then swaps (gapless;
+ *   falls back to the reconnect above if the second socket fails).
  *   handleServerMessage() turns speech into window text. The live row shows
  *   interimInputTranscription as it arrives. Card original text is that live
  *   interim, committed word for word (flushInterimToCard → applyHypothesis →
@@ -46,6 +48,7 @@
  *   v0.27: Translation via default is My API key (both via-settings default to key).
  *   Saved key with no key, or a failed key call, falls back to the MOAB relay for
  *   the session; saved relay still falls back to a saved key. One fallback per session.
+ *   v0.28: Start opens the socket at once (no relay health check), in parallel with the mic prompt; translation streams (SSE); relay connect timeout 6 s; GoAway swaps to a pre-connected second socket (gapless). Audio is untouched.
  *
  * Does not name the cloud vendor in the UI.
  */
@@ -198,6 +201,9 @@ let sessionReady = false;
 let wantRunning = false;
 /* Bumped for every new / dropped socket; events from old sockets are ignored */
 let socketGen = 0;
+/* v0.28: GoAway handover: the pre-connected second socket (null when none) */
+let standby = null;
+let connectTimer = 0;
 let setupTimer = 0;
 let reconnectTimer = 0;
 /* Reconnect tries in a row (reset on setupComplete) */
@@ -549,10 +555,95 @@ function liveWsUrl(source, apiKey) {
   return WS_BASE + "?key=" + encodeURIComponent(apiKey || "");
 }
 
-/** Chat translate URL: relay = <base>/v1beta/models/<id>:generateContent (no key). */
+/**
+ * Chat translate URL (v0.28: streaming, Server-Sent Events). Relay =
+ * <base>/v1beta/models/<id>:streamGenerateContent?alt=sse (no key); key =
+ * Google with &key=.
+ */
 function chatUrl(source, modelId, apiKey) {
-  if (source === "relay") return relayBase() + "/v1beta/models/" + modelId + ":generateContent";
-  return CONFIG.CHAT_API_BASE + modelId + ":generateContent?key=" + encodeURIComponent(apiKey);
+  const tail = ":streamGenerateContent?alt=sse";
+  if (source === "relay") return relayBase() + "/v1beta/models/" + modelId + tail;
+  return CONFIG.CHAT_API_BASE + modelId + tail + "&key=" + encodeURIComponent(apiKey);
+}
+
+/** Text of one chat reply object (or an array of them): non-thought parts joined. */
+function chatTextOf(data) {
+  if (!data) return "";
+  if (Array.isArray(data)) return data.map(chatTextOf).join("");
+  const parts = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
+  if (!parts) return "";
+  let out = "";
+  for (let i = 0; i < parts.length; i++) {
+    if (parts[i] && typeof parts[i].text === "string" && !parts[i].thought) out += parts[i].text;
+  }
+  return out;
+}
+
+/**
+ * Read one chat reply. Server-Sent Events (text/event-stream) are read as they
+ * arrive; onText(textSoFar) is called after each event. Anything else (an error
+ * body, a plain JSON reply, a test double) is read as JSON. Returns
+ * { text, error }. A stream that breaks throws, after onText saw what arrived.
+ */
+async function readChatReply(res, onText) {
+  const ctype = (res.headers && typeof res.headers.get === "function" && res.headers.get("content-type")) || "";
+  if (res.ok && res.body && typeof res.body.getReader === "function" && /event-stream/i.test(ctype)) {
+    const reader = res.body.getReader();
+    const dec = new TextDecoder("utf-8");
+    let buf = "";
+    let text = "";
+    let error = "";
+    const handle = function (block) {
+      const data = block
+        .split(/\r?\n/)
+        .filter(function (l) {
+          return l.indexOf("data:") === 0;
+        })
+        .map(function (l) {
+          return l.slice(5).replace(/^ /, "");
+        })
+        .join("\n");
+      if (!data || data === "[DONE]") return;
+      let obj = null;
+      try {
+        obj = JSON.parse(data);
+      } catch (err) {
+        return;
+      }
+      if (obj && obj.error) {
+        error = obj.error.message || TEXT.translateFailedShort;
+        return;
+      }
+      const piece = chatTextOf(obj);
+      if (piece) {
+        text += piece;
+        if (onText) onText(text);
+      }
+    };
+    for (;;) {
+      const r = await reader.read();
+      if (r.done) break;
+      buf += dec.decode(r.value, { stream: true });
+      let m;
+      while ((m = /\r?\n\r?\n/.exec(buf))) {
+        handle(buf.slice(0, m.index));
+        buf = buf.slice(m.index + m[0].length);
+      }
+    }
+    buf += dec.decode();
+    if (buf.trim()) handle(buf);
+    return { text: text, error: error };
+  }
+  let data = null;
+  if (typeof res.json === "function") {
+    data = await res.json();
+  } else if (typeof res.text === "function") {
+    try {
+      data = JSON.parse(await res.text());
+    } catch (err) {}
+  }
+  const first = Array.isArray(data) ? data[0] : data;
+  return { text: chatTextOf(data), error: (first && first.error && first.error.message) || "" };
 }
 
 /**
@@ -598,31 +689,16 @@ function relayErrorText(reason) {
 }
 
 /**
- * Which source a Start uses. Relay saved: health check; ok → relay; not ok and
- * a key is saved → key for this session only (note set); not ok and no key →
- * {source:"", error}. Key saved: key (the caller checks that a key exists).
+ * v0.28: which source a Start uses, with no relay health check (the socket
+ * opens straight away; a failed first connect falls back through
+ * relayFailAction). Saved relay: relay. Saved My API key with a key: key.
+ * Saved My API key with no key: relay for this session (note set, counts as
+ * the one key → relay fallback). The saved choice is never changed.
  */
-async function chooseSourceFor(saved) {
-  if (saved !== "relay") {
-    /* v0.27: saved My API key. A key → no relay check. No key → relay for this
-       session if its health check passes. */
-    if (getApiKey()) return { source: "key", note: "" };
-    const rk = await checkRelay();
-    if (rk.ok) return { source: "relay", note: TEXT.keyFallback, fallback: true };
-    return { source: "", error: TEXT.addKeyFirst, reason: rk.reason, noKey: true };
-  }
-  const r = await checkRelay();
-  if (r.ok) return { source: "relay", note: "" };
-  if (getApiKey()) return { source: "key", note: TEXT.relayFallback, reason: r.reason, fallback: true };
-  return { source: "", error: relayErrorText(r.reason), reason: r.reason };
-}
-
-function chooseTranscribeSource() {
-  return chooseSourceFor(transcribeSource);
-}
-
-function chooseTranslateSource() {
-  return chooseSourceFor(translateSource);
+function pickTranscribeStart() {
+  if (transcribeSource === "relay") return { source: "relay", note: "" };
+  if (getApiKey()) return { source: "key", note: "" };
+  return { source: "relay", note: TEXT.keyFallback, fallback: true };
 }
 
 /**
@@ -667,10 +743,15 @@ function switchSessionToKey() {
   logSessionEvent(TEXT.relayFallback);
 }
 
-/** Relay first connect failed and there is no key: stop with a short error. */
+/**
+ * Relay first connect failed and there is no key to fall back to: stop with a
+ * short error. With no relay health check any more, the reason is looked up
+ * once here (Settings only) so "relay off / no key / origin" still show.
+ */
 function giveUpRelay() {
   const prompt = startPrompted;
-  const msg = TEXT.relayUnavailable || "";
+  const noKey = transcribeSource === "key" && !getApiKey(); /* saved My API key, none saved */
+  const msg = noKey ? TEXT.addKeyFirst : TEXT.relayUnavailable || "";
   stopSession().then(function () {
     setSettingsNote(msg, "bad");
     if (relayNoteEl) relayNoteEl.textContent = msg + " " + (TEXT.relayAddKeyHint || "");
@@ -678,6 +759,13 @@ function giveUpRelay() {
       openKeyPanel();
     } else {
       /* AUTO_START: keep Settings closed; the LED is already off */
+    }
+    if (!noKey) {
+      checkRelay().then(function (r) {
+        if (r && !r.ok && !wantRunning && settingsNoteEl && settingsNoteEl.textContent === msg) {
+          setSettingsNote(relayErrorText(r.reason), "bad");
+        }
+      });
     }
   });
 }
@@ -2350,17 +2438,21 @@ async function translateWindow(blk, wantTrans, wantAi) {
         logSessionEvent(TEXT.keyFallback);
         continue;
       }
-      const data = await res.json();
-      const textOut =
-        data &&
-        data.candidates &&
-        data.candidates[0] &&
-        data.candidates[0].content &&
-        data.candidates[0].content.parts &&
-        data.candidates[0].content.parts[0] &&
-        data.candidates[0].content.parts[0].text;
+      /* v0.28: streamed reply. Plain Translation shows text as it arrives; the
+         AI Romanization JSON is only used once the whole reply is in. */
+      const reply = await readChatReply(
+        res,
+        !wantAi && wantTrans
+          ? function (soFar) {
+              blk.outBox.classList.remove("pending");
+              blk.outBox.value = soFar;
+              fitTextarea(blk.outBox);
+            }
+          : null
+      );
+      const textOut = reply.text;
       if (!textOut) {
-        lastError = (data && data.error && data.error.message) || TEXT.translateFailedShort;
+        lastError = reply.error || TEXT.translateFailedShort;
         continue;
       }
       if (!wantAi) {
@@ -2441,22 +2533,26 @@ function handleServerMessage(msg) {
 /**
  * WebSocket onmessage: Blob/text → JSON → handleServerMessage.
  */
-async function onSocketMessage(event) {
+async function parseSocketData(event) {
   let raw = event.data;
   if (raw instanceof Blob) raw = await raw.text();
-  let parsed;
   try {
-    parsed = JSON.parse(raw);
+    return JSON.parse(raw);
   } catch (err) {
-    return;
+    return null;
   }
-  handleServerMessage(parsed);
+}
+
+async function onSocketMessage(event) {
+  const parsed = await parseSocketData(event);
+  if (parsed) handleServerMessage(parsed);
 }
 
 /**
  * Input socket always uses Transcribe Live — not Live Translate.
  */
-function sendSetup() {
+function sendSetup(target) {
+  const ws = target || socket;
   const setup = {
     model: "models/" + CONFIG.TRANSCRIBE_MODEL,
     generationConfig: { responseModalities: ["TEXT"] },
@@ -2467,13 +2563,18 @@ function sendSetup() {
     },
   };
   /* Live session resumption: {} asks for handles, {handle} resumes */
-  setupUsedResumption = resumeEnabled;
-  setupUsedHandle = resumeEnabled && !!resumeHandle;
+  const usedResumption = resumeEnabled;
+  const usedHandle = resumeEnabled && !!resumeHandle;
+  if (!target) {
+    setupUsedResumption = usedResumption;
+    setupUsedHandle = usedHandle;
+  }
   if (resumeEnabled) setup.sessionResumption = resumeHandle ? { handle: resumeHandle } : {};
   if (CONFIG.CONTEXT_COMPRESSION) {
     setup.contextWindowCompression = CONFIG.CONTEXT_COMPRESSION_CONFIG || { slidingWindow: {} };
   }
-  socket.send(JSON.stringify({ setup: setup }));
+  ws.send(JSON.stringify({ setup: setup }));
+  return { usedResumption: usedResumption, usedHandle: usedHandle };
 }
 
 /**
@@ -2486,34 +2587,19 @@ async function startSession(opts) {
      on page load, so the app opens on the captions screen with panels closed. */
   startPrompted = !!(opts && opts.promptKey);
   const tok = ++startToken;
-  /* v0.27: both directions go through chooseSourceFor(). Saved key with a key:
-     key, no relay check. Saved key with no key: relay if healthy. Saved relay:
-     relay if healthy, else key if a key is saved. */
+  /* v0.28: no relay health check. Pick the source, open the socket at once and
+     let the mic permission / getUserMedia run in parallel. Audio flows only
+     when both are ready (frames before setupComplete are dropped, and the
+     audio graph is built only after the mic is granted). */
   transcribeFellBack = false;
-  if (transcribeSource !== "relay" && getApiKey()) {
-    sessionTranscribe = "key";
-    setSettingsNote("");
+  const pick = pickTranscribeStart();
+  sessionTranscribe = pick.source;
+  if (pick.fallback) transcribeFellBack = true;
+  if (pick.note) {
+    setSettingsNote(pick.note, "bad");
+    logSessionEvent(pick.note);
   } else {
-    wantRunning = true;
-    setToggleUi(true);
-    if (ledEl) ledEl.className = "wait";
-    const pick = await chooseTranscribeSource();
-    if (tok !== startToken) return;
-    if (!pick.source) {
-      wantRunning = false;
-      setToggleUi(false);
-      setSettingsNote(pick.error, "bad");
-      if (startPrompted) openKeyPanel();
-      return;
-    }
-    sessionTranscribe = pick.source;
-    if (pick.fallback) transcribeFellBack = true;
-    if (pick.note) {
-      setSettingsNote(pick.note, "bad");
-      logSessionEvent(pick.note);
-    } else {
-      setSettingsNote("");
-    }
+    setSettingsNote("");
   }
   wantRunning = true;
   reconnectTries = 0;
@@ -2527,11 +2613,14 @@ async function startSession(opts) {
   setToggleUi(true);
   if (ledEl) ledEl.className = "wait";
   setStatus(TEXT.connecting);
+  openSocket();
   try {
     if (!meterStream) await startMeter();
     mediaStream = meterStream;
     if (!mediaStream) throw new Error("no mic");
   } catch (err) {
+    if (tok !== startToken) return; /* Stop (or a give-up) already tore it down */
+    abandonSocket();
     setStatus(TEXT.micDenied, "bad");
     wantRunning = false;
     setToggleUi(false);
@@ -2540,7 +2629,8 @@ async function startSession(opts) {
   }
   if (tok !== startToken || !wantRunning) return; /* Stop pressed while the mic prompt was open */
   ensureAudioGraph();
-  openSocket();
+  /* the socket may have finished its setup before the mic was ready */
+  if (sessionReady) markListening();
 }
 
 /**
@@ -2578,6 +2668,7 @@ function ensureAudioGraph() {
 function openSocket() {
   clearTimeout(reconnectTimer);
   reconnectTimer = 0;
+  abandonStandby();
   if (!wantRunning) return;
   const apiKey = getApiKey();
   if (sessionTranscribe !== "relay" && !apiKey && !transcribeFellBack && transcribeSource === "key") {
@@ -2597,8 +2688,22 @@ function openSocket() {
   pcmLeftover = new Int16Array(0);
   const ws = new WebSocket(liveWsUrl(sessionTranscribe, apiKey));
   socket = ws;
+  /* v0.28: with no relay health check, a relay that never answers the socket
+     must still fail over: no open within RELAY_CONNECT_TIMEOUT_MS counts as a
+     failed first connect (same path as a close before setupComplete). */
+  clearTimeout(connectTimer);
+  connectTimer = 0;
+  if (sessionTranscribe === "relay") {
+    connectTimer = setTimeout(function () {
+      if (gen !== socketGen) return;
+      setStatus(TEXT.connectionError, "bad");
+      abandonSocket();
+      handleDisconnect({ preSetup: true, reason: "connect timeout" });
+    }, Number(CONFIG.RELAY_CONNECT_TIMEOUT_MS) || 6000);
+  }
   ws.onopen = function () {
     if (gen !== socketGen) return;
+    clearTimeout(connectTimer);
     sendSetup();
     setStatus(TEXT.connected);
     clearTimeout(setupTimer);
@@ -2609,6 +2714,14 @@ function openSocket() {
       handleDisconnect({ preSetup: true, reason: "setup timeout" });
     }, AUDIO.SETUP_TIMEOUT_MS || 5000);
   };
+  attachLiveHandlers(ws, gen);
+}
+
+/**
+ * message / error / close handlers of the live socket for generation gen
+ * (used by openSocket and by the GoAway handover). Older sockets are ignored.
+ */
+function attachLiveHandlers(ws, gen) {
   ws.onmessage = function (ev) {
     if (gen !== socketGen) return;
     onSocketMessage(ev);
@@ -2622,6 +2735,7 @@ function openSocket() {
     const wasReady = sessionReady;
     socket = null;
     sessionReady = false;
+    clearTimeout(connectTimer);
     clearTimeout(setupTimer);
     handleDisconnect({
       preSetup: !wasReady,
@@ -2635,10 +2749,12 @@ function openSocket() {
  * Detach the current socket (its events are ignored from now on) and close it.
  */
 function abandonSocket() {
+  abandonStandby();
   const ws = socket;
   socketGen++;
   socket = null;
   sessionReady = false;
+  clearTimeout(connectTimer);
   clearTimeout(setupTimer);
   if (ws) {
     try {
@@ -2664,6 +2780,12 @@ function onSetupComplete() {
   relayEverReady = true;
   noteReconnect = "";
   renderSessionNote();
+  /* v0.28: the socket can be ready before the mic is; then wait for the mic */
+  if (processorNode) markListening();
+}
+
+/** Socket ready and mic graph running: green LED, "Listening". */
+function markListening() {
   if (wantRunning && ledEl) ledEl.className = "on";
   setStatus(TEXT.listening, "ok");
 }
@@ -2678,17 +2800,122 @@ function onResumptionUpdate(upd) {
 }
 
 /**
- * GoAway: the server will drop this connection soon. Renew now (with the
- * resumption handle) instead of waiting for the drop.
+ * GoAway: the server will drop this connection soon. v0.28: open a second
+ * socket (same source, newest resumption handle), wait for ITS setupComplete,
+ * then swap. The old socket keeps carrying the audio frames until the swap, so
+ * no frame is lost or delayed. If the second socket cannot be set up, or there
+ * is no ready socket to hand over from, the earlier behaviour applies: tear
+ * down and reconnect at once.
  */
 function onGoAway() {
   if (!wantRunning) return;
+  if (standby) return; /* a handover is already running */
   logSessionEvent(TEXT.logGoAway);
+  const apiKey = getApiKey();
+  const canHandOver =
+    socket && socket.readyState === WebSocket.OPEN && sessionReady && (sessionTranscribe === "relay" || apiKey);
+  if (!canHandOver) {
+    goAwayTeardown();
+    return;
+  }
+  const ws = new WebSocket(liveWsUrl(sessionTranscribe, apiKey));
+  const sb = { ws: ws, dead: false, swapped: false, timer: 0, gen: 0, usedResumption: false, usedHandle: false };
+  standby = sb;
+  sb.timer = setTimeout(function () {
+    if (sb.dead) return;
+    handoverFailed(sb);
+  }, AUDIO.SETUP_TIMEOUT_MS || 5000);
+  ws.onopen = function () {
+    if (sb.dead) return;
+    const used = sendSetup(ws);
+    sb.usedResumption = used.usedResumption;
+    sb.usedHandle = used.usedHandle;
+  };
+  ws.onmessage = async function (ev) {
+    if (sb.dead) return;
+    const parsed = await parseSocketData(ev);
+    if (!parsed || sb.dead) return;
+    if (sb.swapped) {
+      /* a message that was still being parsed when the swap happened */
+      if (sb.gen === socketGen) handleServerMessage(parsed);
+      return;
+    }
+    if (parsed.setupComplete) swapToStandby(sb);
+  };
+  ws.onerror = function () {
+    /* the close event follows; nothing to do here */
+  };
+  ws.onclose = function () {
+    if (sb.dead || sb.swapped) return;
+    handoverFailed(sb);
+  };
+}
+
+/** The earlier GoAway behaviour: drop the socket and reconnect at once. */
+function goAwayTeardown() {
   noteReconnect = TEXT.renewing || "";
   renderSessionNote();
   setStatus(TEXT.renewing);
   abandonSocket();
   handleDisconnect({ preSetup: false, immediate: true, reason: "goAway" });
+}
+
+/** Discard the second socket (no-op when there is none). */
+function abandonStandby() {
+  const sb = standby;
+  standby = null;
+  if (!sb) return;
+  sb.dead = true;
+  clearTimeout(sb.timer);
+  try {
+    sb.ws.close();
+  } catch (err) {}
+}
+
+/** The second socket failed before it was ready: fall back to teardown + reconnect. */
+function handoverFailed(sb) {
+  if (standby !== sb) return;
+  abandonStandby();
+  if (!wantRunning) return;
+  goAwayTeardown();
+}
+
+/**
+ * The second socket sent setupComplete: it becomes THE socket. Frames go to
+ * it from the next 100 ms chunk on (the PCM leftover is kept, nothing is
+ * resampled or dropped); the old socket is detached and closed.
+ */
+function swapToStandby(sb) {
+  if (standby !== sb || !wantRunning) return;
+  standby = null;
+  clearTimeout(sb.timer);
+  sb.swapped = true;
+  const old = socket;
+  const gen = ++socketGen; /* events of the old socket are ignored from here */
+  sb.gen = gen;
+  socket = sb.ws;
+  sessionReady = true;
+  attachLiveHandlers(sb.ws, gen);
+  setupUsedResumption = sb.usedResumption;
+  setupUsedHandle = sb.usedHandle;
+  clearTimeout(connectTimer);
+  clearTimeout(setupTimer);
+  /* a new session starts new utterances */
+  if (interimTextEl) interimTextEl.textContent = "";
+  endSegmentTracking();
+  logSessionEvent(sb.usedHandle ? TEXT.logResumed : TEXT.logReconnected);
+  reconnecting = false;
+  reconnectTries = 0;
+  preSetupFailures = 0;
+  relayFails = 0;
+  relayEverReady = true;
+  noteReconnect = "";
+  renderSessionNote();
+  if (old) {
+    try {
+      old.close();
+    } catch (err) {}
+  }
 }
 
 /**
@@ -2699,6 +2926,7 @@ function onGoAway() {
  * rejection of sessionResumption switches it off for this page load.
  */
 function handleDisconnect(info) {
+  abandonStandby();
   if (interimTextEl) interimTextEl.textContent = "";
   /* Reconnect starts new utterances: drop an unfinished live interim. */
   endSegmentTracking();
@@ -2799,7 +3027,9 @@ async function stopSession() {
   reconnecting = false;
   clearTimeout(reconnectTimer);
   reconnectTimer = 0;
+  clearTimeout(connectTimer);
   clearTimeout(setupTimer);
+  abandonStandby();
   sendAudioStreamEnd();
   /* ignore events of the socket being closed */
   socketGen++;
@@ -2905,6 +3135,15 @@ function loadRomanWords() {
 
 function exportTestApi() {
   globalThis.CFN_TEST_API = {
+    /* v0.28 (tests only): one PCM frame / readiness / handover state */
+    sendPcm: sendPcmChunk,
+    stopSession: stopSession,
+    isReady: function () {
+      return sessionReady;
+    },
+    hasStandby: function () {
+      return !!standby;
+    },
     handleServerMessage: handleServerMessage,
     closeWindow: closeWindow,
     windowTick: windowTick,
@@ -2988,8 +3227,7 @@ function exportTestApi() {
       liveWsUrl: liveWsUrl,
       chatUrl: chatUrl,
       checkRelay: checkRelay,
-      chooseTranscribe: chooseTranscribeSource,
-      chooseSource: chooseTranslateSource,
+      pickTranscribeStart: pickTranscribeStart,
       failAction: relayFailAction,
       /* v0.27: fallback bookkeeping (tests only) */
       resetFallbacks: function () {
