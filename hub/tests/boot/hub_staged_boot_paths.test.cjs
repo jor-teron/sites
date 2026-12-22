@@ -35,6 +35,7 @@ test('H175: Glass / XP CSS are not always-on stage-1 tags; the early script read
   assert.match(loader, /glass:\s*\['hub\/core\/hub_glass\.css'\]/);
   assert.match(loader, /xp:\s*\['hub\/core\/hub_xp\.css'\]/);
   assert.match(loader, /function ensure\(/);
+  assert.match(loader, /HubLoader = \{ load, need, ensure/); // H186: moved from hub_boot_order.test.cjs (H178 H175 check)
   const prefs = read('hub/core/hub_prefs.js');
   assert.match(prefs, /HubLoader\.ensure\('xp'\)/);
   assert.match(prefs, /HubLoader\.ensure\('glass'\)/);

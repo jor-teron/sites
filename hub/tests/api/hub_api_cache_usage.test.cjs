@@ -35,28 +35,45 @@ const mapping = [
   ['Gemini', (n, prompt = 10) => gem({ promptTokenCount: prompt, cachedContentTokenCount: n }), 'usageMetadata.cachedContentTokenCount', 'gemini'],
   ['Groq', (n, prompt = 10) => ({ choices: [], x_groq: { usage: { prompt_tokens: prompt, prompt_tokens_details: { cached_tokens: n } } } }), 'x_groq.usage.prompt_tokens_details.cached_tokens', 'oa'],
 ];
-for (const [name, frame, source, provider] of mapping) {
-  for (const cached of [0, 4, 10]) test(name + ' preserves reported cache read ' + cached + ' without increasing prompt/total', async () => {
+// H186: the four provider mappings share one grouped test per check (was one test per provider); a failure names the provider.
+// (before H186) for (const [name, frame, source, provider] of mapping) {
+const eachMapping = async (fn) => {
+  for (const [name, frame, source, provider] of mapping) {
+    try { await fn(name, frame, source, provider); } catch (e) { e.message = name + ': ' + e.message; throw e; }
+  }
+};
+  // H186: the [0, 4, 10] loop is one grouped test; a failure names the cached count.
+  // (before H186) for (const cached of [0, 4, 10]) test(name + ' preserves reported cache read ' + cached + ' without increasing prompt/total', async () => {
+  test('every mapping preserves reported cache read 0 / 4 / 10 without increasing prompt/total', async () => eachMapping(async (name, frame, source, provider) => {
+   for (const cached of [0, 4, 10]) await (async () => { try {
     const { result, calls } = await run([frame(cached)], { provider, split: true });
     assert.deepEqual(result.usage.cache, { cached_input_tokens: cached, source });
     assert.equal(result.prompt_eval_count, 10); assert.equal(result.usage.prompt_tokens, 10);
     assert.equal(result.usage.total_tokens, provider === 'gemini' ? 0 : 10); assert.equal(calls.length, 1);
     const request = JSON.parse(calls[0].init.body); assert.equal(request.stream, provider === 'gemini' ? undefined : true);
     assert.ok(!Object.keys(request).some((key) => key.startsWith('prompt_cache')));
-  });
-  for (const value of [-1, 1.5, '4', null, true, Number.MAX_SAFE_INTEGER + 1, 11]) test(name + ' omits invalid/excess cached count ' + String(value), async () => {
-    expectUnknown((await run([frame(value)], { provider })).result);
-  });
-  for (const prompt of [-1, 1.5, '10', null, Number.MAX_SAFE_INTEGER + 1]) test(name + ' never validates cache against invalid raw prompt ' + String(prompt), async () => {
-    expectUnknown((await run([frame(0, prompt)], { provider })).result);
-  });
-  test(name + ' accepts explicitly reported zero prompt/cache and rejects missing prompt despite legacy zero fallback', async () => {
+   } catch (e) { e.message = name + ' cached count ' + cached + ': ' + e.message; throw e; }
+   })();
+  }));
+  // (before H186) for (const value of [-1, 1.5, '4', null, true, Number.MAX_SAFE_INTEGER + 1, 11]) test(name + ' omits invalid/excess cached count ' + String(value), async () => {
+  test('every mapping omits invalid/excess cached count -1 / 1.5 / \'4\' / null / true / MAX_SAFE_INTEGER+1 / 11', async () => eachMapping(async (name, frame, source, provider) => {
+   for (const value of [-1, 1.5, '4', null, true, Number.MAX_SAFE_INTEGER + 1, 11]) await (async () => {
+    try { expectUnknown((await run([frame(value)], { provider })).result); } catch (e) { e.message = name + ' cached count ' + String(value) + ': ' + e.message; throw e; }
+   })();
+  }));
+  // (before H186) for (const prompt of [-1, 1.5, '10', null, Number.MAX_SAFE_INTEGER + 1]) test(name + ' never validates cache against invalid raw prompt ' + String(prompt), async () => {
+  test('every mapping never validates cache against invalid raw prompt -1 / 1.5 / \'10\' / null / MAX_SAFE_INTEGER+1', async () => eachMapping(async (name, frame, source, provider) => {
+   for (const prompt of [-1, 1.5, '10', null, Number.MAX_SAFE_INTEGER + 1]) await (async () => {
+    try { expectUnknown((await run([frame(0, prompt)], { provider })).result); } catch (e) { e.message = name + ' raw prompt ' + String(prompt) + ': ' + e.message; throw e; }
+   })();
+  }));
+  test('every mapping accepts explicitly reported zero prompt/cache and rejects missing prompt despite legacy zero fallback', async () => eachMapping(async (name, frame, source, provider) => {
     assert.equal((await run([frame(0, 0)], { provider })).result.usage.cache.cached_input_tokens, 0);
     const f = frame(0); const u = f.usage || f.usageMetadata || f.x_groq.usage;
     delete u.prompt_tokens; delete u.promptTokenCount;
     const out = (await run([f], { provider })).result; expectUnknown(out); assert.equal(out.usage.prompt_tokens, 0);
-  });
-}
+  }));
+// (before H186) }   (end of the per-mapping loop)
 
 test('missing cache details, null details, missing usage and unknown field names remain unknown', async () => {
   for (const frame of [oa({ prompt_tokens: 10 }), oa({ prompt_tokens: 10, prompt_tokens_details: null }), oa({ prompt_tokens: 10, prompt_tokens_details: {} }), oa(null),
@@ -64,12 +81,18 @@ test('missing cache details, null details, missing usage and unknown field names
     expectUnknown((await run([frame])).result);
   }
 });
-for (const alternate of [3, -1, null, '4', 1.5, Number.MAX_SAFE_INTEGER + 1]) test('valid OA candidate cannot hide conflicting/invalid present alternate ' + String(alternate), async () => {
+// (before H186) for (const alternate of [3, -1, null, '4', 1.5, Number.MAX_SAFE_INTEGER + 1]) test('valid OA candidate cannot hide conflicting/invalid present alternate ' + String(alternate), async () => {
+test('valid OA candidate cannot hide conflicting/invalid present alternate 3 / -1 / null / \'4\' / 1.5 / MAX_SAFE_INTEGER+1', async () => {
+ for (const alternate of [3, -1, null, '4', 1.5, Number.MAX_SAFE_INTEGER + 1]) await (async () => {
   const u = { prompt_tokens: 10, prompt_tokens_details: { cached_tokens: 4 }, prompt_cache_hit_tokens: alternate };
-  expectUnknown((await run([oa(u)])).result);
+  try { expectUnknown((await run([oa(u)])).result); } catch (e) { e.message = 'alternate ' + String(alternate) + ': ' + e.message; throw e; }
+ })();
 });
-for (const standard of [null, '4', -1, 1.5]) test('valid DeepSeek alternate cannot hide invalid present standard ' + String(standard), async () => {
-  expectUnknown((await run([oa({ prompt_tokens: 10, prompt_tokens_details: { cached_tokens: standard }, prompt_cache_hit_tokens: 4 })])).result);
+// (before H186) for (const standard of [null, '4', -1, 1.5]) test('valid DeepSeek alternate cannot hide invalid present standard ' + String(standard), async () => {
+test('valid DeepSeek alternate cannot hide invalid present standard null / \'4\' / -1 / 1.5', async () => {
+ for (const standard of [null, '4', -1, 1.5]) await (async () => {
+  try { expectUnknown((await run([oa({ prompt_tokens: 10, prompt_tokens_details: { cached_tokens: standard }, prompt_cache_hit_tokens: 4 })])).result); } catch (e) { e.message = 'standard ' + String(standard) + ': ' + e.message; throw e; }
+ })();
 });
 test('equal cache-read fields prefer standard OA source; misses/writes are never derived or exposed', async () => {
   const { result } = await run([oa({ prompt_tokens: 10, completion_tokens: 5, total_tokens: 15, prompt_tokens_details: { cached_tokens: 4, cache_write_tokens: 3 }, prompt_cache_hit_tokens: 4, prompt_cache_miss_tokens: 6 })]);
@@ -126,6 +149,10 @@ test('sources are hardcoded field paths; raw metadata/key/input are never copied
 test('overflow scalar parsed from valid JSON is omitted rather than exposed as a cache count', async () => {
   expectUnknown((await run([], { raw: 'data: {"choices":[],"usage":{"prompt_tokens":10,"prompt_tokens_details":{"cached_tokens":1e400}}}\n\n' })).result);
 });
+// H186: the sw.js version check is kept in one place, hub/tests/lock/hub_lock_core.test.cjs (which also compares
+// hub_sw.js V / CACHE with hub/build.txt). Kept as a comment (before H186).
+/* (before H186)
 test('matching worker versions are updated without new runtime dependencies', () => {
   const version = /const V = '([^']+)'/.exec(read('hub/update/hub_sw.js'))[1]; assert.ok(read('sw.js').includes('hub_sw.js?v=' + version));
 });
+*/

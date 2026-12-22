@@ -105,6 +105,9 @@ test('H178: menu-ready is signaled when the menu batch finishes (staged or need)
   assert.match(src, /need\('menu'\)/);
 });
 
+// H186: 'H178: batch list order is unchanged (menu, connect, wallpaper, then idle)' repeated part of the H174 batch-order
+// test in hub_staged_boot.test.cjs, which checks the same order (and more). Kept as a comment (before H186).
+/* (before H186)
 test('H178: batch list order is unchanged (menu, connect, wallpaper, then idle)', () => {
   const src = read('hub/core/hub_loader.js');
   const names = [];
@@ -118,7 +121,12 @@ test('H178: batch list order is unchanged (menu, connect, wallpaper, then idle)'
   assert.ok(names.includes('clock'));
   assert.ok(names.includes('update'));
 });
+*/
 
+// H186: 'H178: H175 conditional loading and HubLoader.ensure are still in place' repeated checks of
+// hub_staged_boot_paths.test.cjs (H175 Glass / XP). Its one extra check, the HubLoader = { load, need, ensure } export,
+// moved there. Kept as a comment (before H186).
+/* (before H186)
 test('H178: H175 conditional loading and HubLoader.ensure are still in place', () => {
   const html = read('desktop/desktop.html');
   const live = html.replace(/<!--[\s\S]*?-->/g, '');
@@ -128,3 +136,4 @@ test('H178: H175 conditional loading and HubLoader.ensure are still in place', (
   assert.match(read('hub/core/hub_prefs.js'), /HubLoader\.ensure\('xp'\)/);
   assert.match(read('hub/core/hub_prefs.js'), /HubLoader\.ensure\('glass'\)/);
 });
+*/

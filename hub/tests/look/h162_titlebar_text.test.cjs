@@ -5,13 +5,16 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
+// const { spawnSync } = require('node:child_process');  (before H186: only the obsolete --check test used it)
 
 // const ROOT = path.join(__dirname, '..', '..');  (before H185)
 const { ROOT } = require('../_paths.cjs');
 // const T = require('../core/hub_titlebar.js');  (before H185)
 const T = require(path.join(ROOT, 'hub/core/hub_titlebar.js'));
 
+// H186: the H162 'node --check' test below is obsolete (syntax is checked by node --test itself and by the release
+// checks), so it no longer runs. Kept as a comment (before H186).
+/* (before H186)
 test('H162: node --check on new and touched JavaScript', () => {
   const files = [
     'hub/core/hub_titlebar.js',
@@ -24,6 +27,7 @@ test('H162: node --check on new and touched JavaScript', () => {
     assert.equal(r.status, 0, rel + ' ' + (r.stderr || r.stdout));
   });
 });
+*/
 
 test('H162: a text item is non-clickable, keeps normal contrast fields, and caps the label', () => {
   const item = T.normalizeItem({
