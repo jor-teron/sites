@@ -158,20 +158,23 @@ test('H174: menu batch has hub.js, flyout, catalog; live wallpaper only for live
 
 test('H174: splash min is 5000 ms and isReady does not wait on restore', () => {
   // const S = require('../core/hub_splash.js');  (before H185)
-  const S = require(path.join(ROOT, 'hub/core/hub_splash.js'));
-  assert.equal(S.SHOW_MIN_MS, 5000);
+  // const S = require(path.join(ROOT, 'hub/core/hub_splash.js'));  (before H186: only the duplicate splash checks used it)
+  // (before H186) assert.equal(S.SHOW_MIN_MS, 5000);  (checked in hub_boot_order.test.cjs)
   // (before H178) isReady(coreReady, restored, total) was true as soon as coreReady was true:
   // assert.equal(S.isReady(false, 0, 0), false);
   // assert.equal(S.isReady(true, 0, 0), true);
   // assert.equal(S.isReady(true, 0, 5), true);
   // assert.equal(S.isReady(true, 2, 5), true);
   // H178: isReady(coreReady, menuReady, fallbackReady) — all three required; restore is not an argument.
-  assert.equal(S.isReady(false, true, true), false);
-  assert.equal(S.isReady(true, true, true), true);
-  assert.equal(S.isReady(true, false, true), false);
-  assert.equal(S.isReady(true, true, false), false);
-  assert.equal(S.canDismiss(4999, true), false);
-  assert.equal(S.canDismiss(5000, true), true);
+  // H186: the H178 isReady / canDismiss checks that were repeated here now run only in hub_boot_order.test.cjs
+  // ('H178: splash isReady requires stage 1 + menu + fallback, not restored windows'). Kept as comments (before H186).
+  // (before H186) assert.equal(S.SHOW_MIN_MS, 5000);  -- also checked there; see below
+  // (before H186) assert.equal(S.isReady(false, true, true), false);
+  // (before H186) assert.equal(S.isReady(true, true, true), true);
+  // (before H186) assert.equal(S.isReady(true, false, true), false);
+  // (before H186) assert.equal(S.isReady(true, true, false), false);
+  // (before H186) assert.equal(S.canDismiss(4999, true), false);
+  // (before H186) assert.equal(S.canDismiss(5000, true), true);
   const src = read('hub/core/hub_splash.js');
   assert.match(src, /onStage1Ready/);
   assert.match(src, /onMenuReady/);

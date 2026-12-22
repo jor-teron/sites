@@ -214,16 +214,21 @@ test('NVIDIA preset fills type/base only, preserves typed key, persists only on 
   assert.equal(b.calls.length, 0);
 });
 
+// H186: grouped into one test; each case runs the same checks and a failure names the case. Original loop kept as a comment:
+// (before H186) for (const endpoint of ['https://integrate.api.nvidia.com/v1/chat/completions', 'https://integrate.api.nvidia.com/v1/chat/completions/', 'https://integrate.api.nvidia.com/v1/models', 'https://provider.invalid/v1?key=placeholder-private-key', 'https://user:placeholder-private-key@provider.invalid/v1', 'not a URL']) {
+// (before H186) test('base validation refuses unsafe/full request URL without fetching: ' + endpoint.replace(/placeholder-private-key/g, '[synthetic]'), async () => {
+test('base validation refuses unsafe/full request URL without fetching (6 endpoints)', async () => {
 for (const endpoint of ['https://integrate.api.nvidia.com/v1/chat/completions', 'https://integrate.api.nvidia.com/v1/chat/completions/', 'https://integrate.api.nvidia.com/v1/models', 'https://provider.invalid/v1?key=placeholder-private-key', 'https://user:placeholder-private-key@provider.invalid/v1', 'not a URL']) {
-  test('base validation refuses unsafe/full request URL without fetching: ' + endpoint.replace(/placeholder-private-key/g, '[synthetic]'), async () => {
-    const b = fixture(); b.load('apps/system/api-keys/api-keys.js'); const add = b.pane.querySelector('.prov-add');
-    await input(add.querySelector('.prov-label'), 'Synthetic'); await input(add.querySelector('.prov-endpoint'), endpoint);
-    await input(add.querySelector('.prov-key'), 'placeholder-private-key'); await click(add.querySelector('.key-save'));
-    assert.equal(b.ctx.HubProviders.list().length, 0); assert.equal(b.calls.length, 0);
-    const text = add.querySelector('.key-out').textContent;
-    assert.ok(text.length > 0); assert.ok(!text.includes('placeholder-private-key'));
-  });
+   try {
+      const b = fixture(); b.load('apps/system/api-keys/api-keys.js'); const add = b.pane.querySelector('.prov-add');
+      await input(add.querySelector('.prov-label'), 'Synthetic'); await input(add.querySelector('.prov-endpoint'), endpoint);
+      await input(add.querySelector('.prov-key'), 'placeholder-private-key'); await click(add.querySelector('.key-save'));
+      assert.equal(b.ctx.HubProviders.list().length, 0); assert.equal(b.calls.length, 0);
+      const text = add.querySelector('.key-out').textContent;
+      assert.ok(text.length > 0); assert.ok(!text.includes('placeholder-private-key'));
+   } catch (e) { e.message = ('endpoint ' + endpoint.replace(/placeholder-private-key/g, '[synthetic]')) + ': ' + e.message; throw e; }
 }
+});
 
 test('arbitrary compatible base remains intact apart from whitespace/trailing slash normalization', async () => {
   const b = fixture(); b.load('apps/system/api-keys/api-keys.js'); const add = b.pane.querySelector('.prov-add');
@@ -241,25 +246,35 @@ test('old saved full request URL is not silently rewritten or requested with a d
   assert.equal(b.ctx.HubProviders.info(b.id).endpoint, 'https://integrate.api.nvidia.com/v1/chat/completions');
 });
 
+// H186: grouped into one test; each case runs the same checks and a failure names the case. Original loop kept as a comment:
+// (before H186) for (const [status, expected] of [[400, /request refused.*does not prove the key is invalid/], [401, /Authentication failed/], [403, /Access denied.*does not prove the key is invalid/], [404, /not found.*may not support model listing/], [429, /Rate limit or quota/], [500, /Provider server error/]]) {
+// (before H186) test('model-list HTTP ' + status + ' uses safe status-based diagnostics, never upstream body', async () => {
+test('model-list HTTP 400/401/403/404/429/500 use safe status-based diagnostics, never upstream body', async () => {
 for (const [status, expected] of [[400, /request refused.*does not prove the key is invalid/], [401, /Authentication failed/], [403, /Access denied.*does not prove the key is invalid/], [404, /not found.*may not support model listing/], [429, /Rate limit or quota/], [500, /Provider server error/]]) {
-  test('model-list HTTP ' + status + ' uses safe status-based diagnostics, never upstream body', async () => {
-    const b = providerTestFixture(); let bodyReads = 0;
-    b.ctx.fetch = async (url, options) => { b.calls.push({ url, options }); return { ok: false, status, json: async () => { bodyReads++; return { error: 'placeholder-private-key' }; } }; };
-    await click(b.button);
-    assert.match(b.result(), expected); assert.match(b.result(), /Inference was not tested/);
-    assert.ok(!b.result().includes('placeholder-private-key')); assert.equal(bodyReads, 0);
-    assert.equal(b.calls.length, 1); assert.equal(b.calls[0].url, 'https://integrate.api.nvidia.com/v1/models');
-    assert.equal(b.button.disabled, false);
-  });
+   try {
+      const b = providerTestFixture(); let bodyReads = 0;
+      b.ctx.fetch = async (url, options) => { b.calls.push({ url, options }); return { ok: false, status, json: async () => { bodyReads++; return { error: 'placeholder-private-key' }; } }; };
+      await click(b.button);
+      assert.match(b.result(), expected); assert.match(b.result(), /Inference was not tested/);
+      assert.ok(!b.result().includes('placeholder-private-key')); assert.equal(bodyReads, 0);
+      assert.equal(b.calls.length, 1); assert.equal(b.calls[0].url, 'https://integrate.api.nvidia.com/v1/models');
+      assert.equal(b.button.disabled, false);
+   } catch (e) { e.message = ('HTTP ' + status) + ': ' + e.message; throw e; }
 }
+});
 
+// H186: grouped into one test; each case runs the same checks and a failure names the case. Original loop kept as a comment:
+// (before H186) for (const [description, payload] of [['object without model array', { error: 'placeholder-private-key' }], ['array root', []], ['error with misleading data', {error:'placeholder-private-key',data:[{id:'synthetic'}]}], ['non-array data', { data: { length: 3 } }], ['invalid entry', { data: [{ id: '' }] }]]) {
+// (before H186) test('malformed model list: ' + description, async () => {
+test('malformed model list: object without model array / array root / error with misleading data / non-array data / invalid entry', async () => {
 for (const [description, payload] of [['object without model array', { error: 'placeholder-private-key' }], ['array root', []], ['error with misleading data', {error:'placeholder-private-key',data:[{id:'synthetic'}]}], ['non-array data', { data: { length: 3 } }], ['invalid entry', { data: [{ id: '' }] }]]) {
-  test('malformed model list: ' + description, async () => {
-    const b = providerTestFixture(); b.ctx.fetch = async () => ({ ok: true, json: async () => payload });
-    await click(b.button); assert.match(b.result(), /unexpected format/); assert.match(b.result(), /Inference was not tested/);
-    assert.ok(!b.result().includes('placeholder-private-key'));
-  });
+   try {
+      const b = providerTestFixture(); b.ctx.fetch = async () => ({ ok: true, json: async () => payload });
+      await click(b.button); assert.match(b.result(), /unexpected format/); assert.match(b.result(), /Inference was not tested/);
+      assert.ok(!b.result().includes('placeholder-private-key'));
+   } catch (e) { e.message = ('malformed model list: ' + description) + ': ' + e.message; throw e; }
 }
+});
 
 test('invalid JSON is not reported as success and parser text cannot leak a key', async () => {
   const b = providerTestFixture(); b.ctx.fetch = async () => ({ ok: true, json: async () => { throw Error('placeholder-private-key'); } });
@@ -332,23 +347,33 @@ test('H140 has exactly eleven ordered named fields, a visible Add Provider Row a
   assert.equal(b.data.size, 0); assert.equal(b.calls.length, 0);
 });
 
+// H186: grouped into one test; each case runs the same checks and a failure names the case. Original loop kept as a comment:
+// (before H186) for (const name of ['tavily', 'ollama_url', 'gemini', 'gvision']) {
+// (before H186) test('H140 built-in retains its storage contract and explicit deletion: ' + name, async () => {
+test('H140 built-in retains its storage contract and explicit deletion: tavily / ollama_url / gemini / gvision', async () => {
 for (const name of ['tavily', 'ollama_url', 'gemini', 'gvision']) {
-  test('H140 built-in retains its storage contract and explicit deletion: ' + name, async () => {
-    const b = fixture(); b.load('apps/system/api-keys/api-keys.js'); await settle();
-    const row = b.pane.querySelector('#key-' + name), field = row.querySelector('.key-input');
-    assert.equal(field.type, name === 'ollama_url' ? 'url' : 'password');
-    const value = name === 'ollama_url' ? 'http://localhost:11434' : 'synthetic-key';
-    await input(field, value); await click(row.querySelector('.key-save')); await settle();
-    assert.equal(await b.ctx.HubKeys.get(name), value);
-    assert.deepEqual(Object.keys(JSON.parse(b.data.get('sites-hub.credentials')).keys), [name]);
-    await input(field, ''); await click(row.querySelector('.key-save')); await settle();
-    assert.equal(await b.ctx.HubKeys.get(name), value);
-    assert.equal(b.ctx.HubProviders.list().length, 0); assert.equal(b.calls.length, 0);
-  });
+   try {
+      const b = fixture(); b.load('apps/system/api-keys/api-keys.js'); await settle();
+      const row = b.pane.querySelector('#key-' + name), field = row.querySelector('.key-input');
+      assert.equal(field.type, name === 'ollama_url' ? 'url' : 'password');
+      const value = name === 'ollama_url' ? 'http://localhost:11434' : 'synthetic-key';
+      await input(field, value); await click(row.querySelector('.key-save')); await settle();
+      assert.equal(await b.ctx.HubKeys.get(name), value);
+      assert.deepEqual(Object.keys(JSON.parse(b.data.get('sites-hub.credentials')).keys), [name]);
+      await input(field, ''); await click(row.querySelector('.key-save')); await settle();
+      assert.equal(await b.ctx.HubKeys.get(name), value);
+      assert.equal(b.ctx.HubProviders.list().length, 0); assert.equal(b.calls.length, 0);
+   } catch (e) { e.message = ('built-in ' + name) + ': ' + e.message; throw e; }
 }
+});
 
+// H186: the 7 fixed providers share one grouped test per check (was 2 tests per provider); a failure names the provider.
+// (before H186) for (const [name, label, endpoint] of fixed) {
+// (before H186)   test('H140 ' + label + ' saves ordinary svc record with verified internal defaults and no requests', async () => { ... });
+// (before H186)   test('H140 ' + label + ' reuses canonical ID without rewriting label, endpoint or saved key on load/blank save', async () => { ... });
+test('H140 each fixed provider saves ordinary svc record with verified internal defaults and no requests', async () => {
 for (const [name, label, endpoint] of fixed) {
-  test('H140 ' + label + ' saves ordinary svc record with verified internal defaults and no requests', async () => {
+ try {
     const b = fixture(); b.load('apps/system/api-keys/api-keys.js');
     const row = b.pane.querySelector('#key-' + name), field = row.querySelector('.key-input');
     assert.equal(field.type, 'password'); assert.equal(field.autocomplete, 'new-password');
@@ -365,8 +390,12 @@ for (const [name, label, endpoint] of fixed) {
     assert.equal(b.ctx.HubProviders.list().length, 1); assert.equal(b.ctx.HubProviders.list()[0].id, record.id);
     assert.equal((await b.ctx.HubProviders.secret(record.id)).key, 'synthetic-replacement');
     assert.deepEqual(Object.keys(JSON.parse(b.data.get('sites-hub.credentials')).keys), []); assert.equal(b.calls.length, 0);
-  });
-  test('H140 ' + label + ' reuses canonical ID without rewriting label, endpoint or saved key on load/blank save', async () => {
+ } catch (e) { e.message = label + ': ' + e.message; throw e; }
+}
+});
+test('H140 each fixed provider reuses canonical ID without rewriting label, endpoint or saved key on load/blank save', async () => {
+for (const [name, label, endpoint] of fixed) {
+ try {
     const b = fixture({ hash: '#keys/' + name });
     const id = b.ctx.HubProviders.add({ label: label.toLowerCase(), type: 'openai', endpoint: endpoint + '/', key: 'synthetic-existing' });
     const before = b.data.get('sites-hub.credentials'); b.load('apps/system/api-keys/api-keys.js'); await settle();
@@ -378,25 +407,31 @@ for (const [name, label, endpoint] of fixed) {
     await input(field, 'synthetic-new'); await click(row.querySelector('.key-save'));
     assert.equal(b.ctx.HubProviders.list()[0].id, id); assert.equal(b.ctx.HubProviders.info(id).label, label.toLowerCase());
     assert.equal(b.calls.length, 0);
-  });
+ } catch (e) { e.message = label + ': ' + e.message; throw e; }
 }
+});
 
+// H186: grouped into one test; each case runs the same checks and a failure names the case. Original loop kept as a comment:
+// (before H186) for (const variant of ['custom label', 'different type', 'duplicates']) {
+// (before H186) test('H140 blocks ambiguous canonical endpoint without overwriting custom entries: ' + variant, async () => {
+test('H140 blocks ambiguous canonical endpoint without overwriting custom entries: custom label / different type / duplicates', async () => {
 for (const variant of ['custom label', 'different type', 'duplicates']) {
-  test('H140 blocks ambiguous canonical endpoint without overwriting custom entries: ' + variant, async () => {
-    const b = fixture(), endpoint = fixed[0][2];
-    const id = b.ctx.HubProviders.add({ label: variant === 'custom label' ? 'Keep my custom label' : 'OpenRouter', type: variant === 'different type' ? 'gemini' : 'openai', endpoint, key: 'synthetic-original' });
-    if (variant === 'duplicates') b.ctx.HubProviders.add({ label: 'Other account', type: 'openai', endpoint, key: 'synthetic-other' });
-    const before = b.data.get('sites-hub.credentials'); b.load('apps/system/api-keys/api-keys.js'); await settle();
-    const row = b.pane.querySelector('#key-openrouter');
-    assert.match(row.querySelector('.fixed-state').textContent, /Use Manage/); assert.equal(row.querySelector('.fixed-actions').open, true);
-    assert.equal(row.querySelector('.key-save').disabled, true); assert.equal(row.querySelector('.key-del').disabled, true);
-    await input(row.querySelector('.key-input'), 'synthetic-rejected'); await click(row.querySelector('.key-save'));
-    assert.equal(b.data.get('sites-hub.credentials'), before);
-    await click(namedButton(row, 'Manage')); assert.equal(b.pane.querySelector('.providers-advanced').open, true);
-    assert.ok(b.pane.querySelector('#prov-' + id).querySelector('.key-input').focused); assert.equal(b.calls.length, 0);
-    if (variant === 'duplicates') { const second = b.ctx.HubProviders.list()[1].id; b.ctx.HubProviders.remove(second); assert.equal(row.querySelector('.key-save').disabled, false); }
-  });
+   try {
+      const b = fixture(), endpoint = fixed[0][2];
+      const id = b.ctx.HubProviders.add({ label: variant === 'custom label' ? 'Keep my custom label' : 'OpenRouter', type: variant === 'different type' ? 'gemini' : 'openai', endpoint, key: 'synthetic-original' });
+      if (variant === 'duplicates') b.ctx.HubProviders.add({ label: 'Other account', type: 'openai', endpoint, key: 'synthetic-other' });
+      const before = b.data.get('sites-hub.credentials'); b.load('apps/system/api-keys/api-keys.js'); await settle();
+      const row = b.pane.querySelector('#key-openrouter');
+      assert.match(row.querySelector('.fixed-state').textContent, /Use Manage/); assert.equal(row.querySelector('.fixed-actions').open, true);
+      assert.equal(row.querySelector('.key-save').disabled, true); assert.equal(row.querySelector('.key-del').disabled, true);
+      await input(row.querySelector('.key-input'), 'synthetic-rejected'); await click(row.querySelector('.key-save'));
+      assert.equal(b.data.get('sites-hub.credentials'), before);
+      await click(namedButton(row, 'Manage')); assert.equal(b.pane.querySelector('.providers-advanced').open, true);
+      assert.ok(b.pane.querySelector('#prov-' + id).querySelector('.key-input').focused); assert.equal(b.calls.length, 0);
+      if (variant === 'duplicates') { const second = b.ctx.HubProviders.list()[1].id; b.ctx.HubProviders.remove(second); assert.equal(row.querySelector('.key-save').disabled, false); }
+   } catch (e) { e.message = ('variant ' + variant) + ': ' + e.message; throw e; }
 }
+});
 
 test('H140 same label at a noncanonical endpoint is preserved and never silently adopted', async () => {
   const b = fixture(), P = b.ctx.HubProviders;

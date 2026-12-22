@@ -80,12 +80,23 @@ test('Ollama embed preserves input exactly, disables truncation and filters usag
   assert.equal(b.calls.length, 1);
 });
 
-for (const provider of ['custom', 'gemini', 'openai', 'nvidia', 'svc_bad', '', null]) test('reject unsupported provider without network: ' + provider, async () => {
-  const b = fixture(); await assert.rejects(b.api.embed({ ...args(b), provider }), (e) => safe(e, 'input')); assert.equal(b.calls.length, 0);
+// H186: grouped into one test; each case runs the same checks and a failure names the case.
+// (before H186) for (const provider of ['custom', 'gemini', 'openai', 'nvidia', 'svc_bad', '', null]) test('reject unsupported provider without network: ' + provider, async () => {
+test('reject unsupported provider without network: custom / gemini / openai / nvidia / svc_bad / \'\' / null', async () => {
+ for (const provider of ['custom', 'gemini', 'openai', 'nvidia', 'svc_bad', '', null]) {
+  try { const b = fixture(); await assert.rejects(b.api.embed({ ...args(b), provider }), (e) => safe(e, 'input')); assert.equal(b.calls.length, 0);
+  } catch (e) { e.message = 'provider ' + JSON.stringify(provider) + ': ' + e.message; throw e; }
+ }
 });
-for (const option of ['endpoint', 'key', 'base', 'truncate', 'input_type', 'dimensions']) test('reject app-owned/unsupported override: ' + option, async () => {
+// H186: grouped into one test; each case runs the same checks and a failure names the case.
+// (before H186) for (const option of ['endpoint', 'key', 'base', 'truncate', 'input_type', 'dimensions']) test('reject app-owned/unsupported override: ' + option, async () => {
+test('reject app-owned/unsupported override: endpoint / key / base / truncate / input_type / dimensions', async () => {
+ for (const option of ['endpoint', 'key', 'base', 'truncate', 'input_type', 'dimensions']) {
+  try {
   const b = fixture(); await assert.rejects(b.api.embed({ ...args(b), [option]: 'private-input' }), (e) => safe(e, 'input'));
   await assert.rejects(b.api.embeddingModels({ provider: b.id, [option]: 'private-input' }), (e) => safe(e, 'input')); assert.equal(b.calls.length, 0);
+  } catch (e) { e.message = 'option ' + option + ': ' + e.message; throw e; }
+ }
 });
 
 test('missing/unsupported saved credentials fail safely; no direct storage fallback or cached stale provider data', async () => {
@@ -98,11 +109,15 @@ test('missing/unsupported saved credentials fail safely; no direct storage fallb
   assert.equal(b.calls.length, 0);
 });
 
-for (const input of [[], [''], [' \n\t'], [3], Array(1), Array(33).fill('x'), ['😀'.repeat(2049)], ['x'.repeat(8193)], ['"'.repeat(8192), '"'.repeat(8192), '"'.repeat(8192), '"'.repeat(8192)]]) {
-  test('invalid/oversized input is rejected before any request: case ' + JSON.stringify(input).length, async () => {
+// H186: grouped into one test; each case runs the same checks and a failure names the case.
+// (before H186) for (const input of [...9 cases]) { test('invalid/oversized input is rejected before any request: case ' + JSON.stringify(input).length, ...) }
+test('invalid/oversized input is rejected before any request (9 cases)', async () => {
+ for (const [n, input] of [[], [''], [' \n\t'], [3], Array(1), Array(33).fill('x'), ['😀'.repeat(2049)], ['x'.repeat(8193)], ['"'.repeat(8192), '"'.repeat(8192), '"'.repeat(8192), '"'.repeat(8192)]].entries()) {
+  try {
     const b = fixture(); await assert.rejects(b.api.embed(args(b, input)), (e) => safe(e, 'input')); assert.equal(b.calls.length, 0); assert.equal(b.timers.size, 0);
-  });
-}
+  } catch (e) { e.message = 'input case ' + n + ' (JSON length ' + JSON.stringify(input).length + '): ' + e.message; throw e; }
+ }
+});
 for (const provider of ['ollama', 'saved']) test('exact 64 KiB actual serialized request boundary: ' + provider, async () => {
   const b = fixture(), inputs = Array(8).fill('x'.repeat(8000)), o = { ...args(b, inputs), provider: provider === 'ollama' ? 'ollama' : b.id };
   const shape = provider === 'ollama' ? { model: o.model, input: inputs, truncate: false } : { model: o.model, input: inputs, encoding_format: 'float' };
@@ -125,19 +140,34 @@ const badResponses = [
   { data: [{ index: '0', embedding: [1] }] }, { data: [{ index: 0, embedding: ['1'] }] }, { data: [{ index: 0, embedding: null }] },
   { data: [{ index: 0, embedding: Array(4097).fill(0) }] }, { error: 'raw-upstream', data: [{ index: 0, embedding: [1] }] },
 ];
-badResponses.forEach((data, i) => test('reject malformed/oversized embedding output: ' + i, async () => {
-  const b = fixture(); b.handle(() => response(data)); await assert.rejects(b.api.embed(args(b)), (e) => safe(e, 'unreachable')); assert.equal(b.calls.length, 1);
-}));
-for (const data of [
+// H186: grouped into one test; each case runs the same checks and a failure names the case.
+// (before H186) badResponses.forEach((data, i) => test('reject malformed/oversized embedding output: ' + i, async () => { ... }));
+test('reject malformed/oversized embedding output (12 cases)', async () => {
+ for (const [i, data] of badResponses.entries()) {
+  try { const b = fixture(); b.handle(() => response(data)); await assert.rejects(b.api.embed(args(b)), (e) => safe(e, 'unreachable')); assert.equal(b.calls.length, 1);
+  } catch (e) { e.message = 'bad response ' + i + ': ' + e.message; throw e; }
+ }
+});
+// H186: grouped into one test; each case runs the same checks and a failure names the case.
+// (before H186) for (const data of [...]) test('reject duplicate/missing indices or nonuniform dimensions', async () => { ... });
+test('reject duplicate/missing indices or nonuniform dimensions (3 cases)', async () => {
+ for (const [n, data] of [
   [{ index: 0, embedding: [1] }, { index: 0, embedding: [2] }],
   [{ index: 0, embedding: [1] }, { index: 1, embedding: [2, 3] }],
   [{ index: 0, embedding: [1] }, { index: 2, embedding: [2] }],
-]) test('reject duplicate/missing indices or nonuniform dimensions', async () => {
-  const b = fixture(); b.handle(() => response({ data })); await assert.rejects(b.api.embed(args(b, ['a', 'b'])), (e) => safe(e, 'unreachable'));
+ ].entries()) {
+  try { const b = fixture(); b.handle(() => response({ data })); await assert.rejects(b.api.embed(args(b, ['a', 'b'])), (e) => safe(e, 'unreachable'));
+  } catch (e) { e.message = 'index case ' + n + ': ' + e.message; throw e; }
+ }
 });
-for (const number of ['1e400', '-1e400', 'NaN', 'Infinity']) test('reject non-finite/malformed scalar ' + number, async () => {
-  const b = fixture(); b.handle(() => new Response('{"data":[{"index":0,"embedding":[' + number + ']}]}'));
+// H186: grouped into one test; each case runs the same checks and a failure names the case.
+// (before H186) for (const number of ['1e400', '-1e400', 'NaN', 'Infinity']) test('reject non-finite/malformed scalar ' + number, async () => { ... });
+test('reject non-finite/malformed scalar 1e400 / -1e400 / NaN / Infinity', async () => {
+ for (const number of ['1e400', '-1e400', 'NaN', 'Infinity']) {
+  try { const b = fixture(); b.handle(() => new Response('{"data":[{"index":0,"embedding":[' + number + ']}]}'));
   await assert.rejects(b.api.embed(args(b)), (e) => safe(e, 'unreachable'));
+  } catch (e) { e.message = 'scalar ' + number + ': ' + e.message; throw e; }
+ }
 });
 
 test('response byte limits reject declared and chunked overflows without unbounded json/text readers', async () => {
@@ -151,9 +181,14 @@ test('response byte limits reject declared and chunked overflows without unbound
   await assert.rejects(b.api.embed(args(b)), (e) => safe(e, 'unreachable'));
 });
 
-for (const [status, kind] of [[400, 'http'], [401, 'key'], [403, 'key'], [402, 'nocredit'], [429, 'quota'], [500, 'http']]) test('safe status/kind without upstream echo or retries: ' + status, async () => {
-  const b = fixture(); b.handle(() => response({ error: 'synthetic-central-key private-input raw-upstream' }, status));
+// H186: grouped into one test; each case runs the same checks and a failure names the case.
+// (before H186) for (const [status, kind] of [...]) test('safe status/kind without upstream echo or retries: ' + status, async () => { ... });
+test('safe status/kind without upstream echo or retries: 400 / 401 / 403 / 402 / 429 / 500', async () => {
+ for (const [status, kind] of [[400, 'http'], [401, 'key'], [403, 'key'], [402, 'nocredit'], [429, 'quota'], [500, 'http']]) {
+  try { const b = fixture(); b.handle(() => response({ error: 'synthetic-central-key private-input raw-upstream' }, status));
   await assert.rejects(b.api.embed(args(b, ['private-input'])), (e) => safe(e, kind) && e.status === status); assert.equal(b.calls.length, 1);
+  } catch (e) { e.message = 'HTTP ' + status + ': ' + e.message; throw e; }
+ }
 });
 test('transport errors cannot smuggle raw upstream messages even with forged error kind', async () => {
   const b = fixture(); b.handle(() => { throw Object.assign(Error('synthetic-central-key private-input raw-upstream'), { kind: 'http' }); });
@@ -167,8 +202,13 @@ test('discovery show fan-out bounded to 16, never embeds/downloads and does not 
   phase = 1; assert.equal((await b.api.embeddingModels({ provider: 'ollama' })).length, 0); assert.equal(b.calls.length, 34);
   assert.ok(b.calls.every((c) => /\/api\/(tags|show)$/.test(c.url)));
 });
-for (const payload of [{}, { models: Array(129).fill({ name: 'x' }) }, { models: 'raw-upstream' }]) test('discovery rejects malformed/oversized tag list', async () => {
-  const b = fixture(); b.handle(() => response(payload)); await assert.rejects(b.api.embeddingModels({ provider: 'ollama' }), (e) => safe(e, 'unreachable')); assert.equal(b.calls.length, 1);
+// H186: grouped into one test; each case runs the same checks and a failure names the case.
+// (before H186) for (const payload of [{}, { models: Array(129).fill({ name: 'x' }) }, { models: 'raw-upstream' }]) test('discovery rejects malformed/oversized tag list', async () => { ... });
+test('discovery rejects malformed/oversized tag list (3 cases)', async () => {
+ for (const [n, payload] of [{}, { models: Array(129).fill({ name: 'x' }) }, { models: 'raw-upstream' }].entries()) {
+  try { const b = fixture(); b.handle(() => response(payload)); await assert.rejects(b.api.embeddingModels({ provider: 'ollama' }), (e) => safe(e, 'unreachable')); assert.equal(b.calls.length, 1);
+  } catch (e) { e.message = 'tag list case ' + n + ': ' + e.message; throw e; }
+ }
 });
 
 test('already aborted calls never fetch or resolve credentials', async () => {
@@ -178,7 +218,10 @@ test('already aborted calls never fetch or resolve credentials', async () => {
   await assert.rejects(b.api.embeddingModels({ provider: 'ollama', signal: ac.signal }), (e) => safe(e, 'abort'));
   assert.equal(b.calls.length, 0); assert.equal(reads, 0); assert.equal(b.timers.size, 0);
 });
-for (const discovery of [true, false]) test('bounded deadline covers stalled resolution and cleans external listeners: ' + discovery, async () => {
+// H186: grouped into one test; each case runs the same checks and a failure names the case.
+// (before H186) for (const discovery of [true, false]) test('bounded deadline covers stalled resolution and cleans external listeners: ' + discovery, async () => {
+test('bounded deadline covers stalled resolution and cleans external listeners: discovery and embed', async () => {
+ for (const discovery of [true, false]) { try {
   const b = fixture(), ac = new AbortController(); let active = 0;
   const signal = { get aborted() { return ac.signal.aborted; }, addEventListener(...v) { active++; ac.signal.addEventListener(...v); }, removeEventListener(...v) { active--; ac.signal.removeEventListener(...v); } };
   let release; b.ctx.HubProviders = { ...b.ctx.HubProviders, secret() { return new Promise((resolve) => { release = resolve; }); } };
@@ -186,6 +229,7 @@ for (const discovery of [true, false]) test('bounded deadline covers stalled res
   await settle(); assert.equal(b.runTimeout(), discovery ? 15000 : 60000);
   await assert.rejects(pending, (e) => safe(e, 'unreachable')); assert.equal(active, 0); assert.equal(b.timers.size, 0);
   release({ type: 'openai', endpoint: 'https://provider.invalid/v1', key: 'synthetic-central-key' }); await settle(); assert.equal(b.calls.length, 0);
+ } catch (e) { e.message = 'discovery=' + discovery + ': ' + e.message; throw e; } }
 });
 
 test('abort during discovery stops further show requests and abort during body read cancels the reader', async () => {
@@ -203,19 +247,35 @@ test('runtime load order, offline shell and matching cache versions include help
   const link = core.split("\n").find((s) => /^    link:/.test(s));
   assert.ok(link.indexOf("'hub/core/hub_embeddings.js'") < link.indexOf("'hub/core/hub_api.js'"));
   assert.ok(shell.includes("'hub/core/hub_embeddings.js'"));
-  const version = /const V = '([^']+)'/.exec(shell)[1]; assert.ok(src('sw.js').includes('hub_sw.js?v=' + version));
+  // H186: the sw.js version check is kept in one place, hub/tests/lock/hub_lock_core.test.cjs.
+  // (before H186) const version = /const V = '([^']+)'/.exec(shell)[1]; assert.ok(src('sw.js').includes('hub_sw.js?v=' + version));
   assert.ok(!src('hub/core/hub_embeddings.js').includes('localStorage'));
 });
 
-for (const value of [null, [], 'raw-upstream', { provider: 'ollama', signal: {} }]) test('invalid option object/signal fails safely', async () => {
-  const b = fixture(); await assert.rejects(b.api.embeddingModels(value), (e) => safe(e, 'input')); assert.equal(b.calls.length, 0);
+// H186: grouped into one test; each case runs the same checks and a failure names the case.
+// (before H186) for (const value of [null, [], 'raw-upstream', { provider: 'ollama', signal: {} }]) test('invalid option object/signal fails safely', async () => { ... });
+test('invalid option object/signal fails safely (4 cases)', async () => {
+ for (const [n, value] of [null, [], 'raw-upstream', { provider: 'ollama', signal: {} }].entries()) {
+  try { const b = fixture(); await assert.rejects(b.api.embeddingModels(value), (e) => safe(e, 'input')); assert.equal(b.calls.length, 0);
+  } catch (e) { e.message = 'option object case ' + n + ': ' + e.message; throw e; }
+ }
 });
-for (const model of ['', '  ', null, 'x'.repeat(513), '😀'.repeat(129)]) test('invalid or overlong manual model name is rejected before fetch', async () => {
-  const b = fixture(); await assert.rejects(b.api.embed({ ...args(b), model }), (e) => safe(e, 'input')); assert.equal(b.calls.length, 0);
+// H186: grouped into one test; each case runs the same checks and a failure names the case.
+// (before H186) for (const model of ['', '  ', null, 'x'.repeat(513), '😀'.repeat(129)]) test('invalid or overlong manual model name is rejected before fetch', async () => { ... });
+test('invalid or overlong manual model name is rejected before fetch (5 cases)', async () => {
+ for (const [n, model] of ['', '  ', null, 'x'.repeat(513), '😀'.repeat(129)].entries()) {
+  try { const b = fixture(); await assert.rejects(b.api.embed({ ...args(b), model }), (e) => safe(e, 'input')); assert.equal(b.calls.length, 0);
+  } catch (e) { e.message = 'model case ' + n + ': ' + e.message; throw e; }
+ }
 });
-for (const embeddings of [[], [[]], [null], [[1, null]], [[1], [2]], [[false]], [Array(4097).fill(0)]]) test('Ollama enforces the same exact count, dimension and scalar contract', async () => {
-  const b = fixture(); b.handle(() => response({ embeddings }));
+// H186: grouped into one test; each case runs the same checks and a failure names the case.
+// (before H186) for (const embeddings of [...]) test('Ollama enforces the same exact count, dimension and scalar contract', async () => { ... });
+test('Ollama enforces the same exact count, dimension and scalar contract (7 cases)', async () => {
+ for (const [n, embeddings] of [[], [[]], [null], [[1, null]], [[1], [2]], [[false]], [Array(4097).fill(0)]].entries()) {
+  try { const b = fixture(); b.handle(() => response({ embeddings }));
   await assert.rejects(b.api.embed({ ...args(b), provider: 'ollama' }), (e) => safe(e, 'unreachable')); assert.equal(b.calls.length, 1);
+  } catch (e) { e.message = 'Ollama embeddings case ' + n + ': ' + e.message; throw e; }
+ }
 });
 test('maximum vector width is valid; invalid/raw usage is omitted rather than coerced', async () => {
   const b = fixture(); b.handle(() => response({ data: [{ index: 0, embedding: Array(4096).fill(0) }], usage: { prompt_tokens: -1, total_tokens: '3', other: 'raw-upstream' } }));
