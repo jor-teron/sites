@@ -96,6 +96,7 @@ Photo Collage,   photo-collage/,   , , Photo, Printable photo collage: 2 or 4 ph
 Camera,          camera/,          , , Photo, Take photos and record videos with the device camera
 Gallery,         gallery/,         , , Photo, Browse photos and videos from a folder or files on this device
 GIF Maker,       gif-maker/,       , , Photo, Turn a short video into an animated GIF on your device
+YOLO Detector,   yolo-detect/,     , , Photo, Offline object detection on photos and camera snapshots using YOLO26n
 Image Converter, image-converter/, , , Photo, Convert resize and compress photos: JPG PNG WebP - strip location - download a zip
 Sound Recorder,  sound-recorder/,  , , Audio, Record audio from the microphone - long recordings with a waveform
 Music Player,    music-player/,    , , Audio, Play music from a folder on this device: playlists - shuffle - repeat - lock-screen controls
@@ -106,6 +107,7 @@ Video Editor,   video-editor/,    , , Video, Cut and export a video: in and out 
 Video Trimmer,  video-trimmer/,   video-trimmer/video-trimmer_icon.png, , Video, Basic video trimmer: cut a clip from a video
 3D Viewer,       3d-viewer/,       , , 3D, View 3D GLB and glTF models: orbit - play animations - screenshot
 3D Builder,      3d-builder/,      , , 3D, Build a 3D scene: add shapes - move rotate scale - undo and redo - save as .h3d
+AI 3D Builder,   ai-3d-builder/,   , , 3D, Offline prompt to 3D builder with Sculta WASM: live preview - GLB STL STEP and .h3d export
 News,            news/,            , , Read, Latest headlines from Google News India in story cards
 PDF Viewer,      pdf-viewer/,      pdf-viewer/pdf-viewer_icon.png, , Read, Open and read PDF files in the browser
 `,
@@ -140,7 +142,7 @@ Print,        print/,               , , Scan & Print, Send photos or PDFs from y
 PDF Tools,    pdf-tools/,           , , PDF, Organise PDF pages: reorder - rotate - delete and save a new copy
 Mail,         mail/,                , , Mail, Simple Gmail client: read and send email after Google sign-in
 `,
-  "Connectivity": `# Connectivity — tiles page + Hub menu flyout. This CSV is the source of truth; hub_apps.js is the legacy list (see hub/core/hub_apps.js header).
+  "Connect": `# Connect — tiles page + Hub menu flyout. This CSV is the source of truth; hub_apps.js is the legacy list (see hub/core/hub_apps.js header).
 # name, path (relative to this folder), icon (empty = <folder>/<folder>_icon.png or a letter tile), newtab (1 = own tab on desktop),
 # section (optional group heading for this category only; first appearance sets the order; empty = "Other", shown last)
 # description (H48c, optional LAST column: one short line under ~90 chars, NO commas; used by Search and hub_appindex.js; empty = none)
@@ -236,6 +238,7 @@ P2P Chat,           ../connectivity/p2pchat.html, , , Connect, Simple peer-to-pe
 Phone,              ../media/phone/,              , , Connect, Android-style shortcut page that opens phone apps and settings
 
 Cooking Timer,      cooking-timer/,               , , New, Kitchen timers for cooking: set - start and get an alarm
+Transcribe,         transcribe/,                  transcribe/transcribe_icon.svg, , New, Live 5-second speech-to-text with Raw and Karbi-assisted output
 # (before MV3) Ingredient Swaps,   ingredient-substitutions/,    , , New, Find substitutes for common cooking ingredients
 # (before MV3) Knife Skills,       knife-skills/,                , , New, Kitchen knife skills 101: basic cuts and safety tips
 # (before MV3) Nutrition Calculator, nutrition-calculator/,      , , New, Work out calories and nutrients for your meals

@@ -18,7 +18,7 @@ window.HUB_CAT_CSV = {
   Games: 'apps/games/games-apps.csv',
   Media: 'apps/media/media-apps.csv',
   Office: 'apps/office/office-apps.csv',
-  Connectivity: 'apps/connectivity/connectivity-apps.csv',
+  Connect: 'apps/connectivity/connectivity-apps.csv',
   Tools: 'apps/tools/tools-apps.csv',
   Lab: 'apps/lab/lab-apps.csv',
   Learn: 'apps/learn/learn-apps.csv',   // H9

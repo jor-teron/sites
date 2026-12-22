@@ -62,7 +62,7 @@ Favorite,     Favorite Page,         apps/favorite/favorite.html,               
 Games,        Games Page,            apps/games/games.html,                      ,         0,       0,      400
 Media,        Media Page,            apps/media/media.html,                      ,         0,       0,      100
 Office,       Office Page,           apps/office/office.html,                    ,         0,       0,      300
-Connectivity, Connectivity Page,     apps/connectivity/connectivity.html,        ,         0,       0,      200
+Connect, Connect Page,          apps/connectivity/connectivity.html,        ,         0,       0,      200
 Tools,        Tools Page,            apps/tools/tools.html,                      ,         0,       0,      600
 Lab,          Lab Page,              apps/lab/lab.html,                          ,         0,       0,      1000
 Learn,        Learn Page,            apps/learn/learn.html,                      ,         0,       0,      500
@@ -121,9 +121,9 @@ Office,   Notely,                apps/office/notely/,                        ,  
 Office,   Print,                 apps/office/print/,                         ,         0,       0,      460
 Office,   Mail,                  apps/office/mail/,                          ,         0,       0,      470
 Office,   Paper Scan,            apps/office/paper-scan/,                    ,         0,       0,      480
-Connectivity, File Drop,         apps/connectivity/filedrop/,                ,         0,       0,      405
-Connectivity, QR Scanner,        apps/connectivity/qr-scanner/,              ,         0,       0,      406
-Connectivity, Pooh Chat,         apps/connectivity/pooh-chat/,               ,         0,       0,      450
+Connect, File Drop,         apps/connectivity/filedrop/,                ,         0,       0,      405
+Connect, QR Scanner,        apps/connectivity/qr-scanner/,              ,         0,       0,      406
+Connect, Pooh Chat,         apps/connectivity/pooh-chat/,               ,         0,       0,      450
 System,   Files,                 apps/system/files/,                         ,         0,       0,      405   (R58: was Tools apps/tools/files/, moved by R53b; apps/tools/files/ only redirects)
 Tools,    Viewer,                apps/tools/viewer/,                         ,         0,       0,      407
 Tools,    System Monitor,        apps/tools/sysmon/,                         ,         0,       0,      406
