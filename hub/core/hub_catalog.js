@@ -142,7 +142,7 @@ Print,        print/,               , , Scan & Print, Send photos or PDFs from y
 PDF Tools,    pdf-tools/,           , , PDF, Organise PDF pages: reorder - rotate - delete and save a new copy
 Mail,         mail/,                , , Mail, Simple Gmail client: read and send email after Google sign-in
 `,
-  "Connect": `# Connectivity — tiles page + Hub menu flyout. This CSV is the source of truth; hub_apps.js is the legacy list (see hub/core/hub_apps.js header).
+  "Connect": `# Connect — tiles page + Hub menu flyout. This CSV is the source of truth; hub_apps.js is the legacy list (see hub/core/hub_apps.js header).
 # name, path (relative to this folder), icon (empty = <folder>/<folder>_icon.png or a letter tile), newtab (1 = own tab on desktop),
 # section (optional group heading for this category only; first appearance sets the order; empty = "Other", shown last)
 # description (H48c, optional LAST column: one short line under ~90 chars, NO commas; used by Search and hub_appindex.js; empty = none)
