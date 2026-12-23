@@ -9,6 +9,8 @@
  * TV R6: one hls.js instance (and its worker) is reused across HLS channel
  * switches; pauseBackground() / resumeBackground() stop HLS buffering while
  * the page is hidden without PiP (called by tv_pip.js).
+ * TV R9: when a channel really plays ('playing'), it is removed from the
+ * 7-day dead memory (TV.dead) and its red cross is cleared.
  */
 (function () {
   'use strict';
@@ -99,6 +101,11 @@
     clearPlayingTimer();
     clearRecoverTimer(); // TV R4
     blocked = false;
+    // TV R9: playback succeeded: forget a saved failure and drop the cross.
+    if (currentCh && currentCh.url && TV.dead && TV.dead.isDead(currentCh.url)) {
+      TV.dead.clearDead(currentCh.url);
+      if (TV.ui && TV.ui.markSkippedUrl) TV.ui.markSkippedUrl(currentCh.url, -1, false);
+    }
   });
 
   // Native HLS (Safari / iOS): a failed stream fires 'error' on the <video>.

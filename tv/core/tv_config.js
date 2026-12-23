@@ -3,6 +3,8 @@
  * Edit playlists, tiles and timings here. Loaded first; creates the one
  * global namespace window.TV that every other tv/core module hangs off.
  * TV R2: no toasts (TOAST_DELAY retired).
+ * TV R9: TV.dead remembers channels whose stream failed for 7 days
+ * (localStorage 'tv_dead_channels_v1': {streamUrl: failedAtMs}).
  */
 (function () {
   'use strict';
@@ -70,6 +72,79 @@
       try { return window.top !== window; } catch (e) { return true; }
     })(),
     secure: location.protocol === 'https:'
+  };
+
+  // ---------- dead channels (TV R9) ----------
+  // A channel whose stream failed is remembered by its stream URL, so a
+  // refreshed M3U with a new URL is checked again. After 7 days the entry
+  // expires and TV tries the channel again. All storage access is in
+  // try/catch (private mode / quota): then the memory lasts for this visit.
+  var DEAD_KEY = 'tv_dead_channels_v1';
+  var DEAD_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+  var deadMemory = null; // used when localStorage is blocked
+
+  // Reads the map and drops entries 7 days old or older (saved back if any).
+  function readDead() {
+    var map = deadMemory || {};
+    if (!deadMemory) {
+      try {
+        var data = JSON.parse(localStorage.getItem(DEAD_KEY) || '{}');
+        if (data && typeof data === 'object' && !Array.isArray(data)) map = data;
+      } catch (e) {
+        deadMemory = map;
+      }
+    }
+    var now = Date.now();
+    var pruned = false;
+    Object.keys(map).forEach(function (url) {
+      var t = map[url];
+      if (typeof t !== 'number' || now - t >= DEAD_TTL_MS) {
+        delete map[url];
+        pruned = true;
+      }
+    });
+    if (pruned) writeDead(map);
+    return map;
+  }
+
+  function writeDead(map) {
+    if (deadMemory) {
+      deadMemory = map;
+      return;
+    }
+    try {
+      localStorage.setItem(DEAD_KEY, JSON.stringify(map));
+    } catch (e) {
+      deadMemory = map; // keep it for this visit
+    }
+  }
+
+  function isDead(url) {
+    return !!url && Object.prototype.hasOwnProperty.call(readDead(), url);
+  }
+
+  // Also refreshes the 7-day timer when a dead channel fails again.
+  function markDead(url) {
+    if (!url) return;
+    var map = readDead();
+    map[url] = Date.now();
+    writeDead(map);
+  }
+
+  function clearDead(url) {
+    if (!url) return;
+    var map = readDead();
+    if (!Object.prototype.hasOwnProperty.call(map, url)) return;
+    delete map[url];
+    writeDead(map);
+  }
+
+  TV.dead = {
+    KEY: DEAD_KEY,
+    TTL_MS: DEAD_TTL_MS,
+    isDead: isDead,
+    markDead: markDead,
+    clearDead: clearDead
   };
 
   // Shared runtime state (read / written by the other modules).

@@ -6,6 +6,8 @@
  * TV R3: markSkipped() dims a tile whose stream failed (no toast).
  * TV R6: logos are lazy (loading=lazy, decoding=async) and not fetched
  * while the channel list is hidden; they load when the list is shown.
+ * TV R9: the "skipped" label is a centered red cross (tv.css ::after).
+ * Channels saved as dead (TV.dead) are crossed as soon as the list is built.
  */
 (function () {
   'use strict';
@@ -73,6 +75,10 @@
         badge.title = 'http:// stream: blocked on https pages';
         div.appendChild(badge);
       }
+      // TV R9: a channel that failed within the last 7 days starts crossed.
+      if (item.type === 'channel' && TV.dead && TV.dead.isDead(item.url)) {
+        div.classList.add('tv-tile-skipped');
+      }
       div.onclick = function () {
         TV.app.activate(idx);
       };
@@ -121,19 +127,37 @@
     });
   }
 
+  // TV R9: mark / unmark every tile showing this stream URL (same channel
+  // listed twice), plus the tile at fallbackIndex when the URL is unknown.
+  function markSkippedUrl(url, fallbackIndex, on) {
+    var found = false;
+    if (url) {
+      state.items.forEach(function (it, i) {
+        if (it && it.type === 'channel' && it.url === url) {
+          markSkipped(i, on);
+          found = true;
+        }
+      });
+    }
+    if (!found && fallbackIndex >= 0) markSkipped(fallbackIndex, on);
+  }
+
   function markSkipped(index, on) {
     var el = channelList.querySelector('.channel[data-index="' + index + '"]');
     if (!el) return;
     el.classList.toggle('tv-tile-skipped', !!on);
-    var tag = el.querySelector('.skipped-badge');
-    if (on && !tag) {
-      tag = document.createElement('span');
-      tag.className = 'skipped-badge';
-      tag.textContent = 'skipped';
-      el.appendChild(tag);
-    } else if (!on && tag) {
-      tag.remove();
-    }
+    // (before R9) the small "skipped" label; TV R9 draws a red cross with CSS instead.
+    // var tag = el.querySelector('.skipped-badge');
+    // if (on && !tag) {
+    //   tag = document.createElement('span');
+    //   tag.className = 'skipped-badge';
+    //   tag.textContent = 'skipped';
+    //   el.appendChild(tag);
+    // } else if (!on && tag) {
+    //   tag.remove();
+    // }
+    var old = el.querySelector('.skipped-badge'); // TV R9: drop a leftover label
+    if (old) old.remove();
   }
 
   function highlight() {
@@ -213,6 +237,7 @@
     buildList: buildList,
     highlight: highlight,
     markSkipped: markSkipped,
+    markSkippedUrl: markSkippedUrl, // TV R9
     showNumber: showNumber,
     hideNumber: hideNumber,
     startHideTimer: startHideTimer,

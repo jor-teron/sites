@@ -8,6 +8,10 @@
  * TV R3: the skip starts from the channel that failed / was started
  * (state.playingIndex), not the arrow-highlighted tile; a failed tile gets
  * a dim "skipped" mark (no toast).
+ * TV R9: a failed channel is remembered for 7 days (TV.dead, localStorage)
+ * and its tile shows a centered red cross. Auto-skip passes over saved
+ * dead channels at once. A channel picked by hand is always tried; its
+ * cross stays until it plays (cleared on 'playing' in tv_player.js).
  */
 (function () {
   'use strict';
@@ -75,14 +79,19 @@
     var idx = items.indexOf(ch);
     if (idx < 0) idx = state.playingIndex >= 0 ? state.playingIndex : state.currentIndex;
     var key = (ch && ch.url) || (items[idx] && items[idx].url);
-    if (idx >= 0) TV.ui.markSkipped(idx, true);
-    if (key) skipTried[key] = true;
+    // (before R9) if (idx >= 0) TV.ui.markSkipped(idx, true);
+    if (idx >= 0) TV.ui.markSkippedUrl(key || (items[idx] && items[idx].url), idx, true); // TV R9: cross on every tile with this URL
+    if (key) {
+      skipTried[key] = true;
+      if (TV.dead) TV.dead.markDead(key); // TV R9: remember for 7 days
+    }
     var n = items.length;
     for (var i = 1; i <= n; i++) {
       var j = (idx + i) % n;
       var it = items[j];
       if (!TV.playlist.isPlayable(it)) continue;
       if (it.url && skipTried[it.url]) continue;
+      if (TV.dead && TV.dead.isDead(it.url)) continue; // TV R9: saved dead, skip at once
       activate(j, { fromSkip: true, autoStart: autoStartPass });
       return;
     }
@@ -107,7 +116,9 @@
     if (!opts.fromSkip) {
       skipTried = {};
       autoStartPass = !!opts.autoStart;
-      TV.ui.markSkipped(index, false); // TV R3: picked by hand, drop its skipped mark
+      // (before R9) TV.ui.markSkipped(index, false); // TV R3: picked by hand, drop its skipped mark
+      // TV R9: a hand-picked dead channel is still tried; its cross stays
+      // until it really plays (tv_player.js 'playing'), or is refreshed if it fails again.
     }
 
     state.currentIndex = index;

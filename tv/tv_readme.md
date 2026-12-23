@@ -79,6 +79,7 @@ Works in the Hub (also as a tile that opens in a new tab) and responds to the hu
 
 ## 5. Saved data (localStorage)
 - `tv-last-v1`: `{category, index, name, url}` of the last channel played in v1. Until TV3 the key was `tv-v1-last`; on start its value is copied to `tv-last-v1` (if that is empty) and the old key is removed
+- `tv_dead_channels_v1` (TV R9): `{streamUrl: failedAtMs}` of channels whose stream failed; entries 7 days old are dropped on read, and an entry is removed when that channel plays
 - IndexedDB `tv-import-v1` (TV7), store `playlist`, key `current`: `{name, url, text, count, savedAt}` of the imported playlist (one list). A saved channel in it is stored in `tv-last-v1` with category `import`
 - `lastCat`: only written by the unused `tv-v3.js`
 - v2 / v3 pages save nothing
@@ -165,6 +166,7 @@ No toasts: TV shows no toast/pop-up messages; failures stay silent (no-signal po
 - 2026-12-23 IST: TV R4: a manual pick (or skip) within the 200 ms `AUTOPLAY_DELAY` cancels the pending autoplay, so it no longer overrides the pick (`TV.playlist.cancelAutoplay`). If the browser blocks unmuted autoplay (`NotAllowedError`), the 15 s skip timer stops and TV waits for a tap / key instead of skipping through the list (`console.warn` only). After the one fatal-error recovery, a 15 s watchdog fails the stream cleanly (silent skip) if playback does not resume, even when 'playing' had fired earlier; cleared on 'playing', channel switch or poster. No toasts.
 - 2026-12-23 IST: TV R6: RAM pass for weak devices: channel logos are lazy (`loading="lazy"`, `decoding="async"`) and not fetched while the channel list is hidden, then loaded as they come into view when the list is shown; one hls.js instance (and worker) is reused across HLS channel switches (destroyed on native HLS, poster or fatal failure); when the page is hidden and PiP is not active or is refused, playback pauses and HLS stops buffering, and resumes on return; URL imports time out after 15 s, and URL / file imports are capped at 5 MB and 2000 channels. Import notes stay on the panel status line (no toasts).
 - 2026-12-23 IST: TV R7: compact ~30 px Import panel buttons and URL box (was 44 px). Readme: More tile order fixed to Home, India, Import; section 9 checklist renumbered in order.
+- 2026-12-23 IST: TV R9: a channel whose stream failed shows a centered red cross on its dimmed tile (was a small "skipped" label). Failed stream URLs are saved in localStorage `tv_dead_channels_v1` for 7 days: crossed tiles show again on the next load, and autoplay / resume / auto-skip pass over them at once (if every channel is dead, nothing auto-plays). Tapping, Enter or a number zap on a crossed channel still tries it; the cross clears when it plays, or its 7 days restart if it fails again.
 
 ## 12. Related apps
 - Hub: `../hub/docs/hub_readme.md` (TV is in Favorite and Media, and a home tile that opens it in a new tab)
