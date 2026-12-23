@@ -3,6 +3,8 @@
  * M3U parsing, loading (fetch) and the
  * stale-load guard. TV.playlist.load(category, options) swaps the list.
  * TV R2: playlist failures stay silent (no toasts).
+ * TV R9: autoplay / resume start at the first channel not saved as dead
+ * (TV.dead, 7-day memory); if every channel is dead nothing auto-plays.
  */
 (function () {
   'use strict';
@@ -88,6 +90,18 @@
 
   function isPlayable(item) {
     return !!item && item.type === 'channel' && !item.httpOnly;
+  }
+
+  // TV R9: from index `from`, the first playable channel (wrapping) that is
+  // not saved as dead. -1 when there is none (e.g. every channel is dead).
+  function firstAliveFrom(items, from) {
+    var n = items.length;
+    if (!n || from < 0) return -1;
+    for (var i = 0; i < n; i++) {
+      var j = (from + i) % n;
+      if (isPlayable(items[j]) && !(TV.dead && TV.dead.isDead(items[j].url))) return j;
+    }
+    return -1;
   }
 
   function categoryName(category) {
@@ -183,19 +197,28 @@
           startIndex = options.startIndex;
         }
 
-        if (isPlayable(items[startIndex])) {
+        // TV R9: skip saved dead channels right away instead of waiting 15 s.
+        // -1 when every playable channel is dead: then nothing auto-plays.
+        var autoIndex = isPlayable(items[startIndex]) ? firstAliveFrom(items, startIndex) : -1;
+
+        // (before R9) if (isPlayable(items[startIndex])) {
+        if (autoIndex >= 0) {
           // (before R4) setTimeout(function () {
           autoplayTimer = setTimeout(function () {
             autoplayTimer = null;
             if (token !== loadToken) return; // a newer load started
-            TV.app.activate(startIndex, { autoStart: true });
+            // (before R9) TV.app.activate(startIndex, { autoStart: true });
+            TV.app.activate(autoIndex, { autoStart: true });
           }, config.AUTOPLAY_DELAY);
         } else {
           // No stream channels: just highlight the first tile, never
           // auto-open a link (Hub) or category tile.
-          state.currentIndex = 0;
+          // (before R9) state.currentIndex = 0;
+          state.currentIndex = isPlayable(items[startIndex]) ? startIndex : 0; // TV R9: all dead: keep the start tile highlighted
           TV.ui.highlight();
-          if (channels.length) {
+          if (autoIndex < 0 && isPlayable(items[startIndex])) {
+            console.warn('Every channel is marked dead in playlist: ' + category); // TV R9
+          } else if (channels.length) {
             console.warn('Only http:// channels in playlist: ' + category);
             // (before TV R2) TV.ui.toast(categoryName(category) + ': only http:// channels, they need an http:// or file:// page');
           } else {
@@ -225,6 +248,7 @@
     isLocalPlaylist: isLocalPlaylist,
     isHttpOnly: isHttpOnly,
     isPlayable: isPlayable,
+    firstAliveFrom: firstAliveFrom, // TV R9
     categoryName: categoryName,
     getPlaylistText: getPlaylistText,
     categoryTilesFor: categoryTilesFor,

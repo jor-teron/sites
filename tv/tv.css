@@ -5,6 +5,7 @@
  * TV R5: cream channel-list overlay and light tiles; video, toasts
  * and the Import panel stay dark.
  * TV R2: toast styles commented out; TV shows no toasts.
+ * TV R9: a dead channel tile (.tv-tile-skipped) shows a centered red cross.
  */
 
 * {
@@ -108,11 +109,31 @@ body {
 }
 
 /* TV R3: a channel whose stream failed and was auto-skipped (no toast). */
-.channel.tv-tile-skipped {
+/* TV R9: dim the tile's contents only, so the red cross stays crisp. */
+.channel.tv-tile-skipped > * {
+  /* (before R9) on the tile itself: opacity: 0.55; filter: grayscale(0.8); */
   opacity: 0.55;
   filter: grayscale(0.8);
 }
 
+/* TV R9: centered red cross over a dead channel (tap still retries it). */
+.channel.tv-tile-skipped::after {
+  content: "\2715";
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 2;
+  font-size: clamp(2.2rem, 9vw, 3.4rem);
+  font-weight: bold;
+  line-height: 1;
+  color: #d92d20;
+  text-shadow: 0 0 3px #fff, 0 0 6px #fff, 0 0 2px #fff; /* light halo over any logo */
+}
+
+/* (before R9) TV R3 small cream "skipped" label
 .skipped-badge {
   position: absolute;
   top: 3px;
@@ -124,6 +145,7 @@ body {
   background: #d9cfb8;
   color: #5a5145;
 }
+*/
 
 .channel-number {
   font-size: 0.85rem;
