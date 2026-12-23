@@ -17,6 +17,45 @@
   var playToken = 0;
   var currentCh = null;
   var playingTimer = null; // TV R2: 15 s no-'playing' on auto-start only
+  var recoverTimer = null; // TV R4: watchdog after the one allowed fatal-error recovery
+  var blocked = false; // TV R4: autoplay refused by the browser (NotAllowedError)
+
+  function clearRecoverTimer() {
+    if (recoverTimer) {
+      clearTimeout(recoverTimer);
+      recoverTimer = null;
+    }
+  }
+
+  // TV R4: video.play() result. A browser-blocked autoplay is not a dead
+  // stream: stop the 15 s skip timer and wait for the user (no skip, no toast).
+  function onPlayResult(p, token) {
+    if (!p || typeof p.catch !== 'function') return;
+    p.catch(function (err) {
+      if (token !== playToken) return;
+      if (err && err.name === 'NotAllowedError') {
+        blocked = true;
+        clearPlayingTimer();
+        clearRecoverTimer();
+        console.warn('Autoplay blocked by the browser; tap or press a key to play');
+      }
+    });
+  }
+
+  // TV R4: after the one recovery, if 'playing' does not come back in time, fail cleanly.
+  function armRecoverWatchdog(token) {
+    clearRecoverTimer();
+    var wait = (TV.config && TV.config.PLAYING_TIMEOUT) || 15000;
+    var at = video.currentTime;
+    recoverTimer = setTimeout(function () {
+      recoverTimer = null;
+      if (token !== playToken || blocked) return;
+      // Still moving forward without a new 'playing' event: recovery worked.
+      if (!video.paused && video.currentTime > at + 0.5) return;
+      console.error('Recovery did not resume playing after ' + wait + ' ms');
+      streamFailed();
+    }, wait);
+  }
 
   function clearPlayingTimer() {
     if (playingTimer) {
@@ -35,6 +74,7 @@
     video.removeAttribute('src');
     video.load();
     clearPlayingTimer();
+    clearRecoverTimer(); // TV R4
   }
 
   // Unrecoverable stream failure: poster, then silent skip (TV R2).
@@ -48,6 +88,8 @@
   // A real start of playback cancels the auto-start timeout (TV R2).
   video.addEventListener('playing', function () {
     clearPlayingTimer();
+    clearRecoverTimer(); // TV R4
+    blocked = false;
   });
 
   // Native HLS (Safari / iOS): a failed stream fires 'error' on the <video>.
@@ -64,6 +106,8 @@
     currentCh = ch;
     var token = playToken;
     clearPlayingTimer();
+    clearRecoverTimer(); // TV R4: channel switch
+    blocked = false;
 
     if (hls) {
       hls.destroy();
@@ -103,7 +147,8 @@
       hls.attachMedia(video);
       hls.on(Hls.Events.MANIFEST_PARSED, function () {
         if (token !== playToken) return;
-        video.play().catch(function () {});
+        // (before R4) video.play().catch(function () {});
+        onPlayResult(video.play(), token);
       });
       hls.on(Hls.Events.ERROR, function (_e, data) {
         if (token !== playToken) return;
@@ -114,8 +159,10 @@
           recovered = true;
           if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
             hls.startLoad();
+            armRecoverWatchdog(token); // TV R4
           } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
             hls.recoverMediaError();
+            armRecoverWatchdog(token); // TV R4
           } else {
             streamFailed();
           }
@@ -126,7 +173,8 @@
     } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
       nativeMode = true;
       video.src = ch.url;
-      video.play().catch(function () {});
+      // (before R4) video.play().catch(function () {});
+      onPlayResult(video.play(), token);
     } else {
       console.error('HLS not supported');
       // (before TV R2) TV.ui.toast('This browser cannot play these streams');

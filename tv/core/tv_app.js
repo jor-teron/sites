@@ -101,6 +101,9 @@
     var items = state.items;
     if (index < 0 || index >= items.length) return;
     opts = opts || {};
+    // TV R4: any pick / skip cancels the delayed autoplay of a freshly loaded list.
+    // Only the delayed autoplay itself passes autoStart without fromSkip.
+    if (!(opts.autoStart && !opts.fromSkip) && TV.playlist.cancelAutoplay) TV.playlist.cancelAutoplay();
     if (!opts.fromSkip) {
       skipTried = {};
       autoStartPass = !!opts.autoStart;
