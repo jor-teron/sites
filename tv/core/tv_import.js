@@ -7,6 +7,9 @@
  * opens the panel (and the saved list). Panel text is set with textContent
  * only. Loaded before tv_app.js (which starts the player).
  * TV R2: no toasts; Import messages go on the panel status line.
+ * TV R6: URL imports time out (IMPORT_TIMEOUT_MS, AbortController); URL and
+ * file imports are capped at IMPORT_MAX_BYTES (5 MB) and IMPORT_MAX_CHANNELS
+ * (2000) so a huge playlist cannot eat RAM on a weak device.
  */
 (function () {
   'use strict';
@@ -79,8 +82,13 @@
   // TV R2: no toasts. Show a short note on the Import panel status line.
   function notice(msg) {
     if (!panel) buildPanel();
+    // (before R6) setStatus(msg); if (panel.hidden) openPanel();
+    // TV R6: openPanel() re-renders the status once the saved list is read,
+    // which wiped the note; set the note after that.
+    var wasHidden = panel.hidden;
+    if (wasHidden) openPanel();
     setStatus(msg);
-    if (panel.hidden) openPanel();
+    if (wasHidden) ready.then(function () { setStatus(msg); });
   }
 
   // A single HLS stream (segments / variants), not a channel list.
@@ -108,6 +116,12 @@
       text = '#EXTM3U\n#EXTINF:-1,' + name + '\n' + meta.url + '\n';
     }
     var channels = TV.playlist.parseM3U(text);
+    // TV R6: channel-count cap
+    var maxCh = config.IMPORT_MAX_CHANNELS || 2000;
+    if (channels.length > maxCh) {
+      notice(name + ' has too many channels (' + channels.length + ', max ' + maxCh + ')');
+      return Promise.resolve(false);
+    }
     if (!channels.length) {
       // (before TV R2) TV.ui.toast('No channels in ' + name);
       notice('No channels in ' + name);
@@ -130,7 +144,7 @@
     var name = baseName(file.name) || 'Import';
     if (file.size > config.IMPORT_MAX_BYTES) {
       // (before TV R2) TV.ui.toast(name + ' is too large');
-      notice(name + ' is too large');
+      notice(name + ' is too large (max ' + maxLabel() + ')'); // TV R6: show the limit
       return Promise.resolve(false);
     }
     return file.text().then(function (text) {
@@ -146,6 +160,58 @@
       notice('Could not read ' + name);
       return false;
     });
+  }
+
+  // TV R6: limits
+  function maxLabel() {
+    return Math.round(config.IMPORT_MAX_BYTES / (1024 * 1024)) + ' MB';
+  }
+
+  function tooLarge(name) {
+    var err = new Error('too large');
+    err.toast = (name || 'Playlist') + ' is too large (max ' + maxLabel() + ')';
+    return err;
+  }
+
+  function byteLength(text) {
+    if (typeof TextEncoder === 'function') return new TextEncoder().encode(text).length;
+    return text.length;
+  }
+
+  // Read the body, stopping as soon as it passes IMPORT_MAX_BYTES.
+  function readLimited(res, name) {
+    var max = config.IMPORT_MAX_BYTES;
+    var declared = res.headers && typeof res.headers.get === 'function' ? Number(res.headers.get('content-length')) : 0;
+    if (declared > max) {
+      if (res.body && typeof res.body.cancel === 'function') res.body.cancel().catch(function () {});
+      return Promise.reject(tooLarge(name));
+    }
+    if (!res.body || typeof res.body.getReader !== 'function' || typeof TextDecoder !== 'function') {
+      return res.text().then(function (text) {
+        if (byteLength(text) > max) throw tooLarge(name);
+        return text;
+      });
+    }
+    var reader = res.body.getReader();
+    var decoder = new TextDecoder('utf-8');
+    var parts = [];
+    var total = 0;
+    function next() {
+      return reader.read().then(function (r) {
+        if (r.done) {
+          parts.push(decoder.decode());
+          return parts.join('');
+        }
+        total += r.value.byteLength;
+        if (total > max) {
+          reader.cancel().catch(function () {});
+          throw tooLarge(name);
+        }
+        parts.push(decoder.decode(r.value, { stream: true }));
+        return next();
+      });
+    }
+    return next();
   }
 
   function importUrl(raw) {
@@ -169,26 +235,79 @@
       notice('http:// URLs are blocked on https pages');
       return Promise.resolve(false);
     }
+    // (before R6) if (busy) return Promise.resolve(false);
+    // (before R6) busy = true;
+    // (before R6) setStatus('Loading ' + u.href + ' …');
+    // (before R6) return fetch(u.href).then(function (res) {
+    // (before R6) if (!res.ok) {
+    // (before R6) var err = new Error('HTTP ' + res.status);
+    // (before R6) err.toast = 'Could not load URL (HTTP ' + res.status + ')';
+    // (before R6) throw err;
+    // (before R6) }
+    // (before R6) return res.text();
+    // (before R6) }).then(function (text) {
+    // (before R6) return importText(text, { name: baseName(u.pathname) || u.host, url: u.href });
+    // (before R6) }).then(null, function (err) {
+    // (before R6) console.error('Import URL failed: ' + u.href, err);
+    // (before R6) // (before TV R2) TV.ui.toast(err.toast || 'Could not load URL (blocked by CORS or offline)');
+    // (before R6) notice(err.toast || 'Could not load URL (blocked by CORS or offline)');
+    // (before R6) return false;
+    // (before R6) }).then(function (ok) {
+    // (before R6) busy = false;
+    // (before R6) renderStatus();
+    // (before R6) return ok;
+    // (before R6) });
+    // (before R6) }
+
+    // TV R6: timeout + size cap; the busy flag is always cleared in finally.
     if (busy) return Promise.resolve(false);
     busy = true;
     setStatus('Loading ' + u.href + ' …');
-    return fetch(u.href).then(function (res) {
+    var name = baseName(u.pathname) || u.host;
+    var ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    var timedOut = false;
+    var work = null;
+    var timer = null;
+    // Also rejects on its own, so a hung request ends even without AbortController.
+    var timeoutPromise = new Promise(function (_resolve, reject) {
+      timer = setTimeout(function () {
+        timedOut = true;
+        if (ctrl) ctrl.abort();
+        reject(timeoutErr());
+      }, config.IMPORT_TIMEOUT_MS || 15000);
+    });
+    timeoutPromise.catch(function () {});
+    var timeoutErr = function () {
+      var err = new Error('timeout');
+      err.toast = 'Could not load URL (timed out after ' + Math.round((config.IMPORT_TIMEOUT_MS || 15000) / 1000) + ' s)';
+      return err;
+    };
+    work = fetch(u.href, ctrl ? { signal: ctrl.signal } : undefined).then(function (res) {
+      if (timedOut) throw timeoutErr();
       if (!res.ok) {
         var err = new Error('HTTP ' + res.status);
         err.toast = 'Could not load URL (HTTP ' + res.status + ')';
         throw err;
       }
-      return res.text();
+      return readLimited(res, name);
     }).then(function (text) {
-      return importText(text, { name: baseName(u.pathname) || u.host, url: u.href });
-    }).then(null, function (err) {
+      if (timedOut) throw timeoutErr();
+      return importText(text, { name: name, url: u.href });
+    });
+    return Promise.race([work, timeoutPromise]).then(null, function (err) {
+      if (timedOut || (err && err.name === 'AbortError')) err = timeoutErr();
       console.error('Import URL failed: ' + u.href, err);
       // (before TV R2) TV.ui.toast(err.toast || 'Could not load URL (blocked by CORS or offline)');
       notice(err.toast || 'Could not load URL (blocked by CORS or offline)');
       return false;
     }).then(function (ok) {
+      clearTimeout(timer);
+      if (work) work.catch(function () {}); // TV R6: late failure after a timeout
       busy = false;
+      // (before R6) renderStatus(); // this wiped the error note straight away
+      var msg = !ok && els.status ? els.status.textContent : '';
       renderStatus();
+      if (msg) setStatus(msg); // TV R6: keep the error note on the status line
       return ok;
     });
   }

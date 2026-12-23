@@ -5,6 +5,9 @@
  * TV R2: silent auto-skip after an unrecoverable stream failure; no toasts.
  * 15 s no-'playing' timeout applies on startup/auto-resume (and that skip
  * chain) only, not on a user-picked channel.
+ * TV R3: the skip starts from the channel that failed / was started
+ * (state.playingIndex), not the arrow-highlighted tile; a failed tile gets
+ * a dim "skipped" mark (no toast).
  */
 (function () {
   'use strict';
@@ -66,8 +69,13 @@
 
   function skipFailed(ch) {
     var items = state.items;
-    var idx = state.currentIndex;
+    // (before R3) var idx = state.currentIndex;
+    // TV R3: start after the channel that was started / failed, even if the
+    // user moved the highlight with the arrows meanwhile.
+    var idx = items.indexOf(ch);
+    if (idx < 0) idx = state.playingIndex >= 0 ? state.playingIndex : state.currentIndex;
     var key = (ch && ch.url) || (items[idx] && items[idx].url);
+    if (idx >= 0) TV.ui.markSkipped(idx, true);
     if (key) skipTried[key] = true;
     var n = items.length;
     for (var i = 1; i <= n; i++) {
@@ -93,9 +101,13 @@
     var items = state.items;
     if (index < 0 || index >= items.length) return;
     opts = opts || {};
+    // TV R4: any pick / skip cancels the delayed autoplay of a freshly loaded list.
+    // Only the delayed autoplay itself passes autoStart without fromSkip.
+    if (!(opts.autoStart && !opts.fromSkip) && TV.playlist.cancelAutoplay) TV.playlist.cancelAutoplay();
     if (!opts.fromSkip) {
       skipTried = {};
       autoStartPass = !!opts.autoStart;
+      TV.ui.markSkipped(index, false); // TV R3: picked by hand, drop its skipped mark
     }
 
     state.currentIndex = index;
@@ -133,6 +145,7 @@
       return;
     }
 
+    state.playingIndex = index; // TV R3
     TV.player.play(item, { autoStart: autoStartPass });
     saveLast(state.currentCategory, index, item);
     TV.ui.startHideTimer();

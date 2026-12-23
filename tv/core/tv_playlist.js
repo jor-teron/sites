@@ -12,6 +12,15 @@
 
   var loadToken = 0; // bumps on every load(); stale responses are ignored (TV1)
   var sources = {}; // category -> function () -> Promise<text>, for lists not in PLAYLISTS (TV7: import)
+  var autoplayTimer = null; // TV R4: pending delayed autoplay, cancelled by a manual pick
+
+  // TV R4: a user pick within AUTOPLAY_DELAY must not be overridden by the delayed autoplay.
+  function cancelAutoplay() {
+    if (autoplayTimer) {
+      clearTimeout(autoplayTimer);
+      autoplayTimer = null;
+    }
+  }
 
   // ---------- parse ----------
   // The name follows the first comma OUTSIDE quotes, so quoted attributes
@@ -140,6 +149,7 @@
       return;
     }
 
+    cancelAutoplay(); // TV R4: a new load drops the old list's pending autoplay
     var token = ++loadToken;
 
     (source ? source() : getPlaylistText(url))
@@ -151,6 +161,7 @@
         });
         state.currentCategory = category;
         state.items = categoryTilesFor(category).concat(channels);
+        state.playingIndex = -1; // TV R3: new list, nothing playing yet (tiles rebuilt = skipped marks cleared)
         var items = state.items;
         TV.ui.buildList();
 
@@ -173,7 +184,9 @@
         }
 
         if (isPlayable(items[startIndex])) {
-          setTimeout(function () {
+          // (before R4) setTimeout(function () {
+          autoplayTimer = setTimeout(function () {
+            autoplayTimer = null;
             if (token !== loadToken) return; // a newer load started
             TV.app.activate(startIndex, { autoStart: true });
           }, config.AUTOPLAY_DELAY);
@@ -217,6 +230,7 @@
     categoryTilesFor: categoryTilesFor,
     registerSource: registerSource,
     hasCategory: hasCategory,
-    load: load
+    load: load,
+    cancelAutoplay: cancelAutoplay
   };
 })();
