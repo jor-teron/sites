@@ -268,13 +268,16 @@ html {
 
 .import-btn,
 .import-url {
-  min-height: 44px;
-  font-size: 1rem;
+  /* (before R7) min-height: 44px; */
+  /* (before R7) font-size: 1rem; */
+  /* (before R7) padding: 8px 12px; */
+  min-height: 30px; /* TV R7: compact Import buttons */
+  font-size: 0.9rem;
   border-radius: 6px;
   border: 2px solid #345;
   background: #223;
   color: #fff;
-  padding: 8px 12px;
+  padding: 3px 10px;
 }
 
 .import-btn {
