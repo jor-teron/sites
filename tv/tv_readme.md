@@ -161,6 +161,7 @@ No toasts: TV shows no toast/pop-up messages; failures stay silent (no-signal po
 - 2026-12-01 IST: TV R5: cream channel-list overlay (`#f5efe0`) and light tiles; video, toasts and the Import panel stay dark. Readme: owner line, this changelog, checklist (grid hidden on load; More tiles are Home, India, Import).
 - 2026-12-01 IST: TV R2: weaker HLS (no low-latency, capped buffers, `capLevelToPlayerSize`, one fatal recover), then silent auto-skip to the next playable channel; if none work, stay on the no-signal poster. No toasts: TV shows no toast/pop-up messages; failures stay silent (no-signal poster). Import notes use the panel status line. hls.js is loaded just before the player scripts, not in `<head>`.
 - 2026-12-01 IST: TV R2.1: 15 s no-'playing' timeout on startup / auto-resume only (and the silent skip chain from that); a user-picked channel is not timed out. Config: `PLAYING_TIMEOUT`.
+- 2026-12-23 IST: TV R3: silent auto-skip now continues after the channel that failed / was started (`state.playingIndex`, reset when a new list loads), not the tile highlighted with the arrows; already-failed channels are still not retried. A failed channel's tile is dimmed with a small "skipped" label (no toast), cleared when the list reloads or the channel is picked by hand.
 
 ## 12. Related apps
 - Hub: `../hub/docs/hub_readme.md` (TV is in Favorite and Media, and a home tile that opens it in a new tab)

@@ -151,6 +151,7 @@
         });
         state.currentCategory = category;
         state.items = categoryTilesFor(category).concat(channels);
+        state.playingIndex = -1; // TV R3: new list, nothing playing yet (tiles rebuilt = skipped marks cleared)
         var items = state.items;
         TV.ui.buildList();
 

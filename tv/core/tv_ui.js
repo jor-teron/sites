@@ -3,6 +3,7 @@
  * Channel grid (built with textContent, never innerHTML for list data),
  * highlight, the big number display and grid show / auto-hide.
  * TV R2: no toasts (toast() commented out).
+ * TV R3: markSkipped() dims a tile whose stream failed (no toast).
  */
 (function () {
   'use strict';
@@ -66,6 +67,23 @@
       };
       channelList.appendChild(div);
     });
+  }
+
+  // TV R3: dim a failed channel tile (class .tv-tile-skipped + tiny label).
+  // The list rebuild clears it when a new list loads.
+  function markSkipped(index, on) {
+    var el = channelList.querySelector('.channel[data-index="' + index + '"]');
+    if (!el) return;
+    el.classList.toggle('tv-tile-skipped', !!on);
+    var tag = el.querySelector('.skipped-badge');
+    if (on && !tag) {
+      tag = document.createElement('span');
+      tag.className = 'skipped-badge';
+      tag.textContent = 'skipped';
+      el.appendChild(tag);
+    } else if (!on && tag) {
+      tag.remove();
+    }
   }
 
   function highlight() {
@@ -143,6 +161,7 @@
   TV.ui = {
     buildList: buildList,
     highlight: highlight,
+    markSkipped: markSkipped,
     showNumber: showNumber,
     hideNumber: hideNumber,
     startHideTimer: startHideTimer,

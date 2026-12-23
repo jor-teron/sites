@@ -73,6 +73,7 @@
   TV.state = {
     items: [], // tiles + channels of the current list: {name, logo, group, type, url | href | categoryKey}
     currentIndex: -1, // highlighted / playing tile
+    playingIndex: -1, // TV R3: channel last started (play/activate), not the arrow highlight
     currentCategory: TV.config.DEFAULT_CATEGORY
   };
 })();
