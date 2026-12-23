@@ -172,8 +172,10 @@ body {
 }
 
 .channel img {
-  width: 48px;
-  height: 48px;
+  /* (before TV13) width: 48px; height: 48px; */
+  width: 85%;
+  max-width: 120px;
+  height: clamp(60px, 6vw, 84px);
   object-fit: contain;
   border-radius: 6px;
   margin-bottom: 4px;

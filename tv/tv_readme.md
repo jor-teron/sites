@@ -170,6 +170,7 @@ No toasts: TV shows no toast/pop-up messages; failures stay silent (no-signal po
 - 2026-12-23 IST: TV10: switchable no-signal backdrop via `NO_SIGNAL_MODE` in `core/tv_config.js`: `'css'` (default, 7-bar CSS gradient, no image fetch), `'svg'` (`image/no_signal.svg`, 434 bytes) or `'png'` (`image/no_signal.png`, 3.8 KB). The hardcoded PNG poster is removed from `tv.html`, so CSS mode does not download it. In CSS mode the bars turn plain black behind the picture while it plays; in CSS / SVG mode the idle backdrop keeps the PNG poster's 16:9 box. The CSS rules live in `tv/image/no_signal.css`, together with `no_signal.svg` and `no_signal.png`, and are linked in `tv.html` after `tv.css`.
 - 2026-12-23 IST: TV11: transparent background on channel logo icons (.channel img).
 - 2026-12-23 IST: TV12: high-contrast green (#2e8b57) background with white text on active/hovered channel tiles for D-pad visibility.
+- 2026-12-23 IST: TV13: bigger responsive channel logos (.channel img: 85% width, max 120px, 60-84px tall).
 
 ## 12. Related apps
 - Hub: `../hub/docs/hub_readme.md` (TV is in Favorite and Media, and a home tile that opens it in a new tab)
