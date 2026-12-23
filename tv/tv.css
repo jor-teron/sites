@@ -96,16 +96,33 @@ body {
 
 .channel:hover,
 .channel.active {
-  border-color: #4a90d9; /* (before TV R5) #6b8e23 */
-  box-shadow: 0 0 10px #4a90d9; /* (before TV R5) 0 0 10px #9acd32 */
-  background: #e3eefb; /* (before TV R5) rgba(10, 13, 21, 0.95) */
+  /* (before TV12) border-color: #4a90d9; (before TV R5) #6b8e23 */
+  border-color: #1b5e3a;
+  /* (before TV12) box-shadow: 0 0 10px #4a90d9; (before TV R5) 0 0 10px #9acd32 */
+  box-shadow: 0 0 10px #2e8b57;
+  /* (before TV12) background: #e3eefb; (before TV R5) rgba(10, 13, 21, 0.95) */
+  background: #2e8b57;
+  color: #fff; /* TV12: white text on the green highlight */
 }
 
 .channel.category:hover,
 .channel.category.active {
-  border-color: #4a90d9;
-  box-shadow: 0 0 10px #4a90d9;
-  background: #e3eefb; /* (before TV R5) fill came from .channel:hover dark */
+  /* (before TV12) border-color: #4a90d9; */
+  border-color: #1b5e3a;
+  /* (before TV12) box-shadow: 0 0 10px #4a90d9; */
+  box-shadow: 0 0 10px #2e8b57;
+  /* (before TV12) background: #e3eefb; (before TV R5) fill came from .channel:hover dark */
+  background: #2e8b57;
+  color: #fff; /* TV12: white text on the green highlight */
+}
+
+/* TV12: the red channel number and the brown group label are unreadable on
+   the green highlight, so they turn white there too. */
+.channel:hover .channel-number,
+.channel.active .channel-number,
+.channel:hover .channel-group,
+.channel.active .channel-group {
+  color: #fff;
 }
 
 /* TV R3: a channel whose stream failed and was auto-skipped (no toast). */
