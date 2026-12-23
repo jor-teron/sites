@@ -160,7 +160,8 @@ body {
   object-fit: contain;
   border-radius: 6px;
   margin-bottom: 4px;
-  background: #e8dfc9; /* (before TV R5) transparent */
+  /* (before TV11) background: #e8dfc9; */
+  background: transparent;
 }
 
 .channel-info {
