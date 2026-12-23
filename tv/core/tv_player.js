@@ -6,6 +6,9 @@
  * TV R2: weaker HLS buffers, one fatal recover, then silent auto-skip
  * (no toasts). On startup/auto-resume only, a 15 s wait with no 'playing'
  * event also triggers that silent skip.
+ * TV R6: one hls.js instance (and its worker) is reused across HLS channel
+ * switches; pauseBackground() / resumeBackground() stop HLS buffering while
+ * the page is hidden without PiP (called by tv_pip.js).
  */
 (function () {
   'use strict';
@@ -19,6 +22,10 @@
   var playingTimer = null; // TV R2: 15 s no-'playing' on auto-start only
   var recoverTimer = null; // TV R4: watchdog after the one allowed fatal-error recovery
   var blocked = false; // TV R4: autoplay refused by the browser (NotAllowedError)
+  var bgPaused = false; // TV R6: paused because the page was hidden without PiP
+  var bgStopped = false; // TV R6: HLS loading stopped while hidden (video was not playing)
+  var hlsManifestHandler = null; // TV R6: current channel's handlers (removed on reuse)
+  var hlsErrorHandler = null;
 
   function clearRecoverTimer() {
     if (recoverTimer) {
@@ -70,6 +77,8 @@
       hls.destroy();
       hls = null;
     }
+    bgPaused = false; // TV R6
+    bgStopped = false;
     nativeMode = false;
     video.removeAttribute('src');
     video.load();
@@ -109,13 +118,23 @@
     clearRecoverTimer(); // TV R4: channel switch
     blocked = false;
 
-    if (hls) {
+    // TV R6: keep the hls.js instance for an HLS -> HLS switch (reused below).
+    var nextIsHls = !!(ch && ch.url && window.Hls && window.Hls.isSupported());
+    // (before R6) if (hls) { hls.destroy(); hls = null; }
+    if (hls && !nextIsHls) {
       hls.destroy();
       hls = null;
     }
     nativeMode = false;
-    video.removeAttribute('src');
-    video.load();
+    // (before R6) video.removeAttribute('src'); video.load();
+    if (hls && nextIsHls) {
+      // TV R6: release the old stream but keep the instance and its worker.
+      hls.stopLoad();
+      hls.detachMedia();
+    } else {
+      video.removeAttribute('src');
+      video.load();
+    }
 
     if (!ch || !ch.url) return;
 
@@ -135,23 +154,38 @@
     if (Hls && Hls.isSupported()) {
       // TV R2: ordinary IPTV, not low-latency; cap buffers for a weak device.
       // (before TV R2) new Hls({ enableWorker: true, lowLatencyMode: true })
-      hls = new Hls({
-        enableWorker: true,
-        lowLatencyMode: false,
-        maxBufferLength: 15,
-        maxMaxBufferLength: 30,
-        maxBufferSize: 20 * 1024 * 1024,
-        capLevelToPlayerSize: true
-      });
+      // TV R6: reuse the existing instance (and its worker) on HLS -> HLS switches.
+      var fresh = !hls;
+      if (fresh) {
+        hls = new Hls({
+          enableWorker: true,
+          lowLatencyMode: false,
+          maxBufferLength: 15,
+          maxMaxBufferLength: 30,
+          maxBufferSize: 20 * 1024 * 1024,
+          capLevelToPlayerSize: true
+        });
+      } else if (typeof hls.off === 'function') {
+        // TV R6: drop the previous channel's handlers so its late events
+        // cannot act on the new channel.
+        if (hlsManifestHandler) hls.off(Hls.Events.MANIFEST_PARSED, hlsManifestHandler);
+        if (hlsErrorHandler) hls.off(Hls.Events.ERROR, hlsErrorHandler);
+      }
       hls.loadSource(ch.url);
       hls.attachMedia(video);
-      hls.on(Hls.Events.MANIFEST_PARSED, function () {
-        if (token !== playToken) return;
+      bgPaused = false; // TV R6: a new channel starts fresh
+      bgStopped = false;
+      // TV R6: handlers are keyed to this channel's token (rebound on reuse).
+      var boundToken = token;
+      hlsManifestHandler = function () {
+        if (boundToken !== playToken) return;
+        // (before R6) if (token !== playToken) return; // token captured per new instance
         // (before R4) video.play().catch(function () {});
         onPlayResult(video.play(), token);
-      });
-      hls.on(Hls.Events.ERROR, function (_e, data) {
-        if (token !== playToken) return;
+      };
+      hlsErrorHandler = function (_e, data) {
+        var token = boundToken;
+        if (boundToken !== playToken) return;
         if (!data || !data.fatal) return;
         console.error('Stream error', data);
         // (before TV R2) TV.ui.toast('Channel unavailable');
@@ -169,7 +203,9 @@
           return;
         }
         streamFailed();
-      });
+      };
+      hls.on(Hls.Events.MANIFEST_PARSED, hlsManifestHandler);
+      hls.on(Hls.Events.ERROR, hlsErrorHandler);
     } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
       nativeMode = true;
       video.src = ch.url;
@@ -182,5 +218,39 @@
     }
   }
 
-  TV.player = { video: video, play: play, showPoster: showPoster };
+  // TV R6: page hidden without PiP. Pause playback and stop HLS buffering.
+  function pauseBackground() {
+    if (bgPaused || bgStopped || !currentCh) return;
+    var wasPlaying = !video.paused && !video.ended;
+    if (wasPlaying) {
+      bgPaused = true;
+      video.pause();
+    } else {
+      bgStopped = true; // already paused by the user: do not auto-play later
+    }
+    if (hls) hls.stopLoad();
+    clearPlayingTimer();
+    clearRecoverTimer();
+  }
+
+  // TV R6: page visible again. Resume only what the background pause stopped.
+  function resumeBackground() {
+    if (bgStopped) {
+      bgStopped = false;
+      if (hls) hls.startLoad();
+      return;
+    }
+    if (!bgPaused) return;
+    bgPaused = false;
+    if (!currentCh) return;
+    if (hls) hls.startLoad();
+    onPlayResult(video.play(), playToken);
+  }
+
+  // A manual play (tap / key) while background-paused counts as resumed.
+  video.addEventListener('play', function () {
+    bgPaused = false;
+  });
+
+  TV.player = { video: video, play: play, showPoster: showPoster, pauseBackground: pauseBackground, resumeBackground: resumeBackground };
 })();

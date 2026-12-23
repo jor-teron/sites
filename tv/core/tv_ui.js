@@ -4,6 +4,8 @@
  * highlight, the big number display and grid show / auto-hide.
  * TV R2: no toasts (toast() commented out).
  * TV R3: markSkipped() dims a tile whose stream failed (no toast).
+ * TV R6: logos are lazy (loading=lazy, decoding=async) and not fetched
+ * while the channel list is hidden; they load when the list is shown.
  */
 (function () {
   'use strict';
@@ -15,6 +17,7 @@
   // (before TV R2) var toastTimeout = null;
 
   function buildList() {
+    if (logoObserver) logoObserver.disconnect(); // TV R6: old tiles go away
     channelList.innerHTML = '';
 
     state.items.forEach(function (item, idx) {
@@ -30,7 +33,15 @@
 
       var img = document.createElement('img');
       img.alt = '';
-      img.src = item.logo || config.PLACEHOLDER_LOGO;
+      // TV R6: lazy logos; while the list is hidden keep the URL in data-logo-src.
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      // (before R6) img.src = item.logo || config.PLACEHOLDER_LOGO;
+      if (listIsHidden()) {
+        img.dataset.logoSrc = item.logo || config.PLACEHOLDER_LOGO;
+      } else {
+        img.src = item.logo || config.PLACEHOLDER_LOGO;
+      }
       img.onerror = function () {
         img.src = config.PLACEHOLDER_LOGO;
       };
@@ -67,10 +78,49 @@
       };
       channelList.appendChild(div);
     });
+    loadDeferredLogos(); // TV R6: no-op while hidden
   }
 
   // TV R3: dim a failed channel tile (class .tv-tile-skipped + tiny label).
   // The list rebuild clears it when a new list loads.
+  // TV R6: the list is hidden with opacity 0 (still laid out), so native
+  // loading="lazy" would still fetch every logo. Hold the URLs back instead.
+  var logoObserver = null;
+
+  function listIsHidden() {
+    return channelList.classList.contains('hidden');
+  }
+
+  function loadLogo(img) {
+    var url = img.dataset.logoSrc;
+    if (!url) return;
+    delete img.dataset.logoSrc;
+    img.src = url;
+  }
+
+  // Called when the list is shown (and after a rebuild while it is shown).
+  function loadDeferredLogos() {
+    if (listIsHidden()) return;
+    var pending = Array.prototype.slice.call(channelList.querySelectorAll('img[data-logo-src]'));
+    if (!pending.length) return;
+    if (typeof IntersectionObserver !== 'function') {
+      pending.forEach(loadLogo); // fallback: loading="lazy" still skips off-screen ones
+      return;
+    }
+    if (!logoObserver) {
+      logoObserver = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting || listIsHidden()) return;
+          loadLogo(entry.target);
+          logoObserver.unobserve(entry.target);
+        });
+      }, { root: channelList, rootMargin: '200px' });
+    }
+    pending.forEach(function (img) {
+      logoObserver.observe(img);
+    });
+  }
+
   function markSkipped(index, on) {
     var el = channelList.querySelector('.channel[data-index="' + index + '"]');
     if (!el) return;
@@ -155,6 +205,7 @@
 
   function showList() {
     channelList.classList.remove('hidden');
+    loadDeferredLogos(); // TV R6
     startHideTimer();
   }
 

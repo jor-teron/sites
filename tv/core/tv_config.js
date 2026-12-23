@@ -32,7 +32,10 @@
     // Import (TV7, tv_import.js): IndexedDB database for the imported list
     // and the largest file accepted.
     IMPORT_DB: 'tv-import-v1',
-    IMPORT_MAX_BYTES: 20 * 1024 * 1024,
+    // (before R6) IMPORT_MAX_BYTES: 20 * 1024 * 1024,
+    IMPORT_MAX_BYTES: 5 * 1024 * 1024, // TV R6: URL and file imports
+    IMPORT_TIMEOUT_MS: 15000, // TV R6: URL import fetch timeout
+    IMPORT_MAX_CHANNELS: 2000, // TV R6: imported channel-count cap
 
     // Tiles shown before a list's channels. type 'link' opens href (same tab).
     // screen: which list shows the tile ('home' if missing). TV6: India
