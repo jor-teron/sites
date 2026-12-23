@@ -29,6 +29,11 @@
     HIDE_DELAY: 5000, // ms of no input before the grid hides
     AUTOPLAY_DELAY: 200, // ms after a playlist loads before its first channel plays
     PLAYING_TIMEOUT: 15000, // TV R2: ms with no 'playing' event on startup/auto-resume only; then silent skip
+
+    // TV10: no-signal backdrop while no channel is playing: 'css' | 'svg' | 'png'.
+    NO_SIGNAL_MODE: 'css',
+    NO_SIGNAL_SVG: 'image/no_signal.svg',
+    NO_SIGNAL_PNG: 'image/no_signal.png',
     // (before TV R2) TOAST_DELAY: 3000, // ms an error toast stays on screen (TV5)
 
     // Import (TV7, tv_import.js): IndexedDB database for the imported list

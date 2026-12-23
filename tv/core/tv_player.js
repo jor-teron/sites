@@ -3,6 +3,8 @@
  * Plays one stream: hls.js (vendor/hls) when supported, else native HLS
  * (Safari / iOS). A failed stream leaves the "no signal" poster
  * (image/no_signal.png, set on the <video> in tv.html); errors go to the console.
+ * (TV10: the backdrop is now image/no_signal.css / image/no_signal.svg / image/no_signal.png,
+ * chosen by NO_SIGNAL_MODE; the PNG poster is no longer set in tv.html.)
  * TV R2: weaker HLS buffers, one fatal recover, then silent auto-skip
  * (no toasts). On startup/auto-resume only, a 15 s wait with no 'playing'
  * event also triggers that silent skip.
@@ -11,6 +13,10 @@
  * the page is hidden without PiP (called by tv_pip.js).
  * TV R9: when a channel really plays ('playing'), it is removed from the
  * 7-day dead memory (TV.dead) and its red cross is cleared.
+ * TV10: the no-signal backdrop follows NO_SIGNAL_MODE ('css' default, 'svg',
+ * 'png'). .tv-playing on the <video> is on from 'playing' until the stream
+ * is cleared / switched / fails / ends, so the CSS bars give way to black
+ * behind the picture only while it plays.
  */
 (function () {
   'use strict';
@@ -28,6 +34,23 @@
   var bgStopped = false; // TV R6: HLS loading stopped while hidden (video was not playing)
   var hlsManifestHandler = null; // TV R6: current channel's handlers (removed on reuse)
   var hlsErrorHandler = null;
+
+  // TV10: pick the no-signal backdrop (tv.html no longer hardcodes the PNG poster).
+  (function applyNoSignalMode() {
+    var cfg = TV.config || {};
+    var mode = cfg.NO_SIGNAL_MODE || 'css';
+    if (mode === 'svg') {
+      video.classList.remove('tv-nosignal-css', 'tv-playing');
+      video.classList.add('tv-nosignal-svg'); // TV10: keeps the 16:9 idle box (image/no_signal.css)
+      video.poster = cfg.NO_SIGNAL_SVG || 'image/no_signal.svg';
+    } else if (mode === 'png') {
+      video.classList.remove('tv-nosignal-css', 'tv-playing');
+      video.poster = cfg.NO_SIGNAL_PNG || 'image/no_signal.png';
+    } else {
+      video.removeAttribute('poster');
+      video.classList.add('tv-nosignal-css');
+    }
+  })();
 
   function clearRecoverTimer() {
     if (recoverTimer) {
@@ -84,6 +107,7 @@
     nativeMode = false;
     video.removeAttribute('src');
     video.load();
+    video.classList.remove('tv-playing'); // TV10: colour bars back
     clearPlayingTimer();
     clearRecoverTimer(); // TV R4
   }
@@ -101,6 +125,7 @@
     clearPlayingTimer();
     clearRecoverTimer(); // TV R4
     blocked = false;
+    video.classList.add('tv-playing'); // TV10
     // TV R9: playback succeeded: forget a saved failure and drop the cross.
     if (currentCh && currentCh.url && TV.dead && TV.dead.isDead(currentCh.url)) {
       TV.dead.clearDead(currentCh.url);
@@ -124,6 +149,7 @@
     clearPlayingTimer();
     clearRecoverTimer(); // TV R4: channel switch
     blocked = false;
+    video.classList.remove('tv-playing'); // TV10: colour bars while the next channel loads
 
     // TV R6: keep the hls.js instance for an HLS -> HLS switch (reused below).
     var nextIsHls = !!(ch && ch.url && window.Hls && window.Hls.isSupported());
@@ -253,6 +279,11 @@
     if (hls) hls.startLoad();
     onPlayResult(video.play(), playToken);
   }
+
+  // TV10: a stream that ends shows the colour bars again.
+  video.addEventListener('ended', function () {
+    video.classList.remove('tv-playing');
+  });
 
   // A manual play (tap / key) while background-paused counts as resumed.
   video.addEventListener('play', function () {

@@ -1,0 +1,27 @@
+/*
+ * TV: no-signal backdrop (tv/image/no_signal.css)
+ * TV10: used by NO_SIGNAL_MODE in core/tv_config.js ('css' | 'svg' | 'png').
+ * Lives beside no_signal.svg and no_signal.png; linked in tv.html after tv.css.
+ * 'css' paints the 7 colour bars as a gradient (no image fetch); 'svg' uses the
+ * SVG poster. Without the 1280x720 PNG poster the idle <video> would fall back
+ * to its 300x150 default size, so while nothing plays (.tv-playing off) both
+ * keep the poster's 16:9 box.
+ */
+#video.tv-nosignal-css {
+  background: linear-gradient(90deg,
+    #efeae2 0 14.2857%,
+    #f0c03a 14.2857% 28.5714%,
+    #0f6680 28.5714% 42.8571%,
+    #8fe3b0 42.8571% 57.1429%,
+    #e54fc1 57.1429% 71.4286%,
+    #ee5555 71.4286% 85.7143%,
+    #0c1a45 85.7143% 100%);
+}
+#video.tv-nosignal-css:not(.tv-playing),
+#video.tv-nosignal-svg:not(.tv-playing) {
+  width: min(100%, calc(100vh * 16 / 9));
+  height: min(100%, calc(100vw * 9 / 16));
+  max-width: none;
+}
+/* While playing, plain black behind the video (letterbox / pillarbox bars). */
+#video.tv-nosignal-css.tv-playing { background: #000; }
