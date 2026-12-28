@@ -205,8 +205,6 @@ Writer.config = {
   pageBreakHtml: '<br clear="all" style="page-break-before:always" />',
 
   /* ----- Copy ----- */
-  /* Placeholder shown in an empty editor. */
-  placeholder: 'Start typing here…',
   /* First-run body when nothing is stored. */
   defaultHtml: '<p><br></p>',
   /* Fallback body if storage throws. */

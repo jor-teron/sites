@@ -32,7 +32,6 @@
   body.pn-on .paper .page-number { color: #000 !important; }
   .editor .dr-pagebreak { visibility: hidden !important; break-before: page; }
   .editor { color: #000 !important; }
-  .editor::before, .editor:empty::before { content: none !important; }
   .np-mark { display: none !important; }
 }
 /* FT3: keep text colour and highlight when printing (was ui/colour.css). */
