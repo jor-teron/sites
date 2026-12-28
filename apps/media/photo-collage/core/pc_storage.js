@@ -80,8 +80,12 @@
       targetState.orientation = record.orientation;
     }
     if (record.paper && cfg.PAPER_SIZES[record.paper]) targetState.paper = record.paper;
-    if (record.margin) targetState.margin = record.margin;
-    if (record.bgColor) targetState.bgColor = record.bgColor;
+    if (record.margin && cfg.MARGIN_MM && Object.prototype.hasOwnProperty.call(cfg.MARGIN_MM, record.margin)) {
+      targetState.margin = record.margin;
+    }
+    if (record.bgColor && cfg.BG_COLORS && cfg.BG_COLORS.indexOf(record.bgColor) !== -1) {
+      targetState.bgColor = record.bgColor;
+    }
     if (typeof record.showSlotFooter === 'boolean') targetState.showSlotFooter = record.showSlotFooter;
     if (typeof record.manualPages === 'number') targetState.manualPages = Math.max(1, record.manualPages);
     if (Array.isArray(record.photos)) {
@@ -101,6 +105,12 @@
     return true;
   }
 
+  function closeDatabaseSafe(db) {
+    if (db && typeof db.close === 'function') {
+      try { db.close(); } catch (_) {}
+    }
+  }
+
   function savePersistedState(st) {
     var payload = serializeState(st);
     if (!payload) return Promise.resolve(false);
@@ -109,11 +119,15 @@
       return new Promise(function (resolve, reject) {
         try {
           var tx = db.transaction(STORE_NAME, 'readwrite');
+          tx.oncomplete = function () { closeDatabaseSafe(db); };
+          tx.onerror = function () { closeDatabaseSafe(db); };
+          tx.onabort = function () { closeDatabaseSafe(db); };
           var store = tx.objectStore(STORE_NAME);
           var req = store.put(payload, RECORD_KEY);
           req.onsuccess = function () { resolve(true); };
           req.onerror = function (e) { reject(e.target.error); };
         } catch (e) {
+          closeDatabaseSafe(db);
           reject(e);
         }
       });
@@ -133,6 +147,9 @@
       return new Promise(function (resolve, reject) {
         try {
           var tx = db.transaction(STORE_NAME, 'readonly');
+          tx.oncomplete = function () { closeDatabaseSafe(db); };
+          tx.onerror = function () { closeDatabaseSafe(db); };
+          tx.onabort = function () { closeDatabaseSafe(db); };
           var store = tx.objectStore(STORE_NAME);
           var req = store.get(RECORD_KEY);
           req.onsuccess = function (e) {
@@ -142,6 +159,7 @@
             reject(e.target.error);
           };
         } catch (e) {
+          closeDatabaseSafe(db);
           reject(e);
         }
       });
@@ -157,15 +175,21 @@
   }
 
   function clearPersistedState() {
+    clearTimeout(saveTimer);
+    saveTimer = null;
     return openDatabase().then(function (db) {
       return new Promise(function (resolve, reject) {
         try {
           var tx = db.transaction(STORE_NAME, 'readwrite');
+          tx.oncomplete = function () { closeDatabaseSafe(db); };
+          tx.onerror = function () { closeDatabaseSafe(db); };
+          tx.onabort = function () { closeDatabaseSafe(db); };
           var store = tx.objectStore(STORE_NAME);
           var req = store.delete(RECORD_KEY);
           req.onsuccess = function () { resolve(true); };
           req.onerror = function (e) { reject(e.target.error); };
         } catch (e) {
+          closeDatabaseSafe(db);
           reject(e);
         }
       });
@@ -185,6 +209,7 @@
     if (typeof window === 'undefined') return;
     clearTimeout(saveTimer);
     saveTimer = setTimeout(function () {
+      saveTimer = null;
       savePersistedState(typeof getState === 'function' ? getState() : getState);
     }, 300);
   }

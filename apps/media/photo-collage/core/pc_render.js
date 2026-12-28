@@ -208,7 +208,7 @@
         }
         if (/^\d+$/.test(sourceIdxStr)) {
           var sourceIdx = parseInt(sourceIdxStr, 10);
-          if (sourceIdx >= 0 && sourceIdx !== slotIndex) {
+          if (sourceIdx >= 0 && sourceIdx < state.photos.length && sourceIdx !== slotIndex) {
             pushHistory(state);
             photoMod.swapPhotos(state.photos, sourceIdx, slotIndex);
             renderSheets();

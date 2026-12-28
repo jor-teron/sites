@@ -16,6 +16,7 @@
 
   var cropRenderCache = new Map();
   var MAX_CROP_CACHE = 40;
+  var MAX_PREVIEW_SIDE = 1200;
 
   function makeCropCacheKey(photo) {
     if (!photo || !photo.crop) return '';
@@ -46,13 +47,18 @@
     }
     var img = new Image();
     img.onload = function () {
+      var canvas = null;
       try {
         var rect = cropMath.calcSourceCropRect(img.naturalWidth, img.naturalHeight, c);
-        var canvas = document.createElement('canvas');
-        canvas.width = rect.sw;
-        canvas.height = rect.sh;
+        var maxSide = Math.max(rect.sw, rect.sh);
+        var scale = maxSide > MAX_PREVIEW_SIDE ? (MAX_PREVIEW_SIDE / maxSide) : 1;
+        var outW = Math.max(1, Math.round(rect.sw * scale));
+        var outH = Math.max(1, Math.round(rect.sh * scale));
+        canvas = document.createElement('canvas');
+        canvas.width = outW;
+        canvas.height = outH;
         var ctx = canvas.getContext('2d');
-        ctx.drawImage(img, rect.sx, rect.sy, rect.sw, rect.sh, 0, 0, rect.sw, rect.sh);
+        ctx.drawImage(img, rect.sx, rect.sy, rect.sw, rect.sh, 0, 0, outW, outH);
         var isJpeg = /^data:image\/jpe?g/i.test(photo.src);
         var outUrl = isJpeg ? canvas.toDataURL('image/jpeg', 0.94) : canvas.toDataURL('image/png');
         if (cropRenderCache.size >= MAX_CROP_CACHE) {
@@ -63,6 +69,11 @@
         if (callback) callback(outUrl);
       } catch (_) {
         if (callback) callback(photo.src);
+      } finally {
+        if (canvas) {
+          canvas.width = 0;
+          canvas.height = 0;
+        }
       }
     };
     img.onerror = function () {

@@ -49,7 +49,9 @@
       if (dom.confirmMessage) {
         dom.confirmMessage.textContent = opts.message || '';
       }
+      var hideCancel = Boolean(opts.hideCancel);
       if (dom.btnConfirmCancel) {
+        dom.btnConfirmCancel.hidden = hideCancel;
         dom.btnConfirmCancel.textContent = opts.cancelText || 'Cancel';
       }
       if (dom.btnConfirmOk) {
@@ -64,8 +66,9 @@
       };
 
       dom.confirmModal.hidden = false;
-      if (dom.btnConfirmCancel && typeof dom.btnConfirmCancel.focus === 'function') {
-        try { dom.btnConfirmCancel.focus(); } catch (_) {}
+      var focusTarget = hideCancel ? dom.btnConfirmOk : dom.btnConfirmCancel;
+      if (focusTarget && typeof focusTarget.focus === 'function') {
+        try { focusTarget.focus(); } catch (_) {}
       }
     }
 

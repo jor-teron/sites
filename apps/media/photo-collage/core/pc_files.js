@@ -14,6 +14,15 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (photoMod) {
   'use strict';
 
+  var IMAGE_EXT_RE = /\.(jpe?g|png|webp|gif|bmp|avif)$/i;
+
+  function isImageFile(file) {
+    if (!file) return false;
+    var type = typeof file.type === 'string' ? file.type : '';
+    var name = typeof file.name === 'string' ? file.name : '';
+    return type.startsWith('image/') || IMAGE_EXT_RE.test(name);
+  }
+
   function isDragWithFiles(e) {
     if (!e.dataTransfer || !e.dataTransfer.types) return false;
     for (var i = 0; i < e.dataTransfer.types.length; i++) {
@@ -46,31 +55,44 @@
     }
 
     function handleIncomingFiles(fileList) {
-      var files = Array.from(fileList).filter(function (file) {
-        return file.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|bmp|avif)$/i.test(file.name);
-      });
+      var files = Array.from(fileList || []).filter(isImageFile);
 
       if (!files.length) return;
 
       var loadedCount = 0;
       var newItems = [];
 
+      function finishOne() {
+        loadedCount++;
+        if (loadedCount === files.length) {
+          var validItems = newItems.filter(Boolean);
+          if (validItems.length) {
+            appendPhotosToState(validItems);
+          }
+        }
+      }
+
       files.forEach(function (file, idx) {
         var reader = new FileReader();
         reader.onload = function (e) {
           var item = photoMod.createPhotoItem(e.target.result, file.name);
           newItems[idx] = item;
-          loadedCount++;
-          if (loadedCount === files.length) {
-            appendPhotosToState(newItems);
-          }
+          finishOne();
         };
+        reader.onerror = finishOne;
+        reader.onabort = finishOne;
         reader.readAsDataURL(file);
       });
     }
 
     function handleSingleSlotFile(file, slotIndex) {
-      if (!file.type.startsWith('image/')) return;
+      if (!isImageFile(file)) {
+        if (state.activeSlotIndex === slotIndex) state.activeSlotIndex = null;
+        return;
+      }
+      var clearActiveSlot = function () {
+        if (state.activeSlotIndex === slotIndex) state.activeSlotIndex = null;
+      };
       var reader = new FileReader();
       reader.onload = function (e) {
         pushHistory(state);
@@ -79,13 +101,17 @@
           state.photos.push(null);
         }
         state.photos[slotIndex] = item;
+        clearActiveSlot();
         renderSheets();
         scheduleAutoSave();
       };
+      reader.onerror = clearActiveSlot;
+      reader.onabort = clearActiveSlot;
       reader.readAsDataURL(file);
     }
 
     return {
+      isImageFile: isImageFile,
       isDragWithFiles: isDragWithFiles,
       appendPhotosToState: appendPhotosToState,
       handleIncomingFiles: handleIncomingFiles,
@@ -94,6 +120,7 @@
   }
 
   return {
+    isImageFile: isImageFile,
     isDragWithFiles: isDragWithFiles,
     createFileLoader: createFileLoader
   };

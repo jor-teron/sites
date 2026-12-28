@@ -137,6 +137,22 @@
   function createPdfExporter(deps) {
     var state = deps.state;
     var dom = deps.dom;
+    var onError = deps.onError;
+
+    function reportError(title, message) {
+      if (typeof onError === 'function') {
+        onError(title, message);
+      } else if (typeof alert === 'function') {
+        alert(message);
+      }
+    }
+
+    function resetPdfButton() {
+      if (dom.btnPdf) {
+        dom.btnPdf.disabled = false;
+        dom.btnPdf.textContent = 'Save PDF';
+      }
+    }
 
     function renderPageToCanvas(pageIndex, mmW, mmH, slotsPerPage, callback) {
       var dpi = 200;
@@ -153,10 +169,7 @@
         ctx.fillRect(0, 0, pxW, pxH);
       }
 
-      var marginMm = 8;
-      if (state.margin === 'none') marginMm = 0;
-      else if (state.margin === 'small') marginMm = 4;
-      else if (state.margin === 'wide') marginMm = 12;
+      var marginMm = cfg.getMarginMm ? cfg.getMarginMm(state.margin) : 8;
 
       var marginPx = Math.round((marginMm / 25.4) * dpi);
       var gapPx = marginPx;
@@ -252,34 +265,42 @@
           function processNextPage(pageIdx) {
             if (pageIdx >= totalPages) {
               doc.save('photo-collage.pdf');
-              if (dom.btnPdf) {
-                dom.btnPdf.disabled = false;
-                dom.btnPdf.textContent = 'Save PDF';
-              }
+              resetPdfButton();
               return;
             }
 
             renderPageToCanvas(pageIdx, mmWidth, mmHeight, slotsPerPage, function (canvas) {
-              if (pageIdx > 0) {
-                doc.addPage(pdfFormat, isLand ? 'landscape' : 'portrait');
+              var ok = false;
+              try {
+                if (pageIdx > 0) {
+                  doc.addPage(pdfFormat, isLand ? 'landscape' : 'portrait');
+                }
+                var isTransparent = state.bgColor === 'transparent';
+                var imgFormat = isTransparent ? 'PNG' : 'JPEG';
+                var imgData = isTransparent
+                  ? canvas.toDataURL('image/png')
+                  : canvas.toDataURL('image/jpeg', 0.94);
+                doc.addImage(imgData, imgFormat, 0, 0, mmWidth, mmHeight);
+                ok = true;
+              } catch (err) {
+                resetPdfButton();
+                reportError('PDF Export Error', 'PDF Export error: ' + (err && err.message ? err.message : err));
+              } finally {
+                if (canvas) {
+                  canvas.width = 0;
+                  canvas.height = 0;
+                }
               }
-              var isTransparent = state.bgColor === 'transparent';
-              var imgFormat = isTransparent ? 'PNG' : 'JPEG';
-              var imgData = isTransparent
-                ? canvas.toDataURL('image/png')
-                : canvas.toDataURL('image/jpeg', 0.94);
-              doc.addImage(imgData, imgFormat, 0, 0, mmWidth, mmHeight);
-              processNextPage(pageIdx + 1);
+              if (ok) {
+                processNextPage(pageIdx + 1);
+              }
             });
           }
 
           processNextPage(0);
         } catch (err) {
-          alert('PDF Export error: ' + (err && err.message ? err.message : err));
-          if (dom.btnPdf) {
-            dom.btnPdf.disabled = false;
-            dom.btnPdf.textContent = 'Save PDF';
-          }
+          resetPdfButton();
+          reportError('PDF Export Error', 'PDF Export error: ' + (err && err.message ? err.message : err));
         }
       }, 40);
     }
@@ -297,11 +318,11 @@
       loadJsPdf().then(function (J) {
         exportToPdfWith(J);
       }).catch(function () {
-        if (dom.btnPdf) {
-          dom.btnPdf.disabled = false;
-          dom.btnPdf.textContent = 'Save PDF';
-        }
-        alert('The PDF generation library is not loaded. Please use the Print button to Save as PDF.');
+        resetPdfButton();
+        reportError(
+          'PDF Library Unavailable',
+          'The PDF generation library is not loaded. Please use the Print button to Save as PDF.'
+        );
       });
     }
 

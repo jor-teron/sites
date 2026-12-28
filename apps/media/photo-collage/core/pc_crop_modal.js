@@ -43,7 +43,8 @@
       rotation: 0,
       vcrop: { x: 0, y: 0, w: 1, h: 1 },
       drag: null,
-      img: null
+      img: null,
+      loadSeq: 0
     };
 
     function updateCropBoxUI() {
@@ -128,13 +129,14 @@
       modalState.aspect = null;
       modalState.vcrop = cropMath.cropToVisual(photo.crop, modalState.rotation);
       modalState.img = null;
+      var loadToken = ++modalState.loadSeq;
       updateCropPresetButtons();
 
       dom.cropModal.hidden = false;
 
       var img = new Image();
       img.onload = function () {
-        if (!modalState.open) return;
+        if (!modalState.open || loadToken !== modalState.loadSeq) return;
         var nw = img.naturalWidth || 1;
         var nh = img.naturalHeight || 1;
         var isRot90 = modalState.rotation === 90 || modalState.rotation === 270;
@@ -145,10 +147,15 @@
         modalState.img = img;
         renderCropStageCanvas();
       };
+      img.onerror = function () {
+        if (!modalState.open || loadToken !== modalState.loadSeq) return;
+        closeCropModal();
+      };
       img.src = photo.src;
     }
 
     function closeCropModal() {
+      modalState.loadSeq++;
       modalState.open = false;
       modalState.drag = null;
       modalState.img = null;
@@ -202,6 +209,7 @@
       var presetBtns = dom.cropModal.querySelectorAll('.crop-preset-btn');
       presetBtns.forEach(function (btn) {
         btn.addEventListener('click', function () {
+          if (!modalState.open || !modalState.img) return;
           var key = btn.getAttribute('data-aspect') || 'free';
           modalState.preset = key;
           modalState.aspect = parseAspectPreset(key, modalState.slotAspect);

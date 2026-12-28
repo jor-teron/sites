@@ -170,8 +170,9 @@
     var nextW, nextH;
     if (handle === 'n' || handle === 's') {
       maxW = 1 - left;
-      var rawH = Math.max(minH, Math.min(maxH, base.h + dirY * dy));
-      nextH = Math.min(rawH, maxW / normRatio);
+      var maxAllowedH = Math.min(maxH, maxW / normRatio);
+      var effMinH = Math.min(minH, maxAllowedH);
+      nextH = Math.max(effMinH, Math.min(maxAllowedH, base.h + dirY * dy));
       nextW = nextH * normRatio;
       return {
         x: roundCropVal(left),
@@ -182,8 +183,9 @@
     }
     if (handle === 'e' || handle === 'w') {
       maxH = 1 - top;
-      var rawW = Math.max(minW, Math.min(maxW, base.w + dirX * dx));
-      nextW = Math.min(rawW, maxH * normRatio);
+      var maxAllowedW = Math.min(maxW, maxH * normRatio);
+      var effMinW = Math.min(minW, maxAllowedW);
+      nextW = Math.max(effMinW, Math.min(maxAllowedW, base.w + dirX * dx));
       nextH = nextW / normRatio;
       return {
         x: roundCropVal(handle === 'w' ? anchorX - nextW : anchorX),
@@ -198,7 +200,8 @@
     var candH = base.h + dirY * dy;
     var rawCornerW = Math.abs(dx) >= Math.abs(dy) ? candW : (candH * normRatio);
     var clampedMaxW = Math.min(maxW, maxH * normRatio);
-    nextW = Math.max(minW, Math.min(clampedMaxW, rawCornerW));
+    var effMinCornerW = Math.min(minW, clampedMaxW);
+    nextW = Math.max(effMinCornerW, Math.min(clampedMaxW, rawCornerW));
     nextH = nextW / normRatio;
     return {
       x: roundCropVal(dirX < 0 ? anchorX - nextW : anchorX),

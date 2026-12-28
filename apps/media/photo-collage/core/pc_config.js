@@ -26,6 +26,21 @@
 
   var SLOT_FOOTER_MM = 22;
 
+  var MARGIN_MM = {
+    'none': 0,
+    'small': 4,
+    'normal': 8,
+    'wide': 12
+  };
+
+  var BG_COLORS = ['#ffffff', '#faf8f5', '#181a1f', 'transparent'];
+
+  function getMarginMm(marginKey) {
+    return Object.prototype.hasOwnProperty.call(MARGIN_MM, marginKey)
+      ? MARGIN_MM[marginKey]
+      : MARGIN_MM.normal;
+  }
+
   function getSlotsPerPage(layoutKey) {
     var layout = LAYOUTS[layoutKey];
     return layout ? layout.slots : 4;
@@ -58,10 +73,7 @@
     var pageW = isLand ? paperDims.landscape[0] : paperDims.portrait[0];
     var pageH = isLand ? paperDims.landscape[1] : paperDims.portrait[1];
 
-    var marginMm = 8;
-    if (marginKey === 'none') marginMm = 0;
-    else if (marginKey === 'small') marginMm = 4;
-    else if (marginKey === 'wide') marginMm = 12;
+    var marginMm = getMarginMm(marginKey);
 
     var gapMm = marginMm;
     var layout = LAYOUTS[layoutKey] || LAYOUTS['4-grid'];
@@ -90,6 +102,9 @@
     LAYOUTS: LAYOUTS,
     PAPER_SIZES: PAPER_SIZES,
     SLOT_FOOTER_MM: SLOT_FOOTER_MM,
+    MARGIN_MM: MARGIN_MM,
+    BG_COLORS: BG_COLORS,
+    getMarginMm: getMarginMm,
     getSlotsPerPage: getSlotsPerPage,
     calcTotalPages: calcTotalPages,
     getPageSizeCss: getPageSizeCss,

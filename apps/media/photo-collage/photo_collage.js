@@ -115,7 +115,16 @@
 
   pdfExporter = core.pdf.createPdfExporter({
     state: state,
-    dom: dom
+    dom: dom,
+    onError: function (title, message) {
+      confirmModalCtrl.open({
+        title: title,
+        message: message,
+        confirmText: 'OK',
+        danger: false,
+        hideCancel: true
+      });
+    }
   });
 
   function bindSelector(el, prop, updatePrint) {
@@ -150,6 +159,8 @@
         }
         return;
       }
+
+      if (confirmModalCtrl.isOpen()) return;
 
       if (!(e.ctrlKey || e.metaKey)) return;
       var tag = e.target && e.target.tagName;
@@ -250,6 +261,8 @@
     if (dom.btnZoomReset) dom.btnZoomReset.addEventListener('click', function () { renderer.setZoom(1.0); });
 
     document.addEventListener('wheel', function (e) {
+      if (confirmModalCtrl.isOpen()) return;
+
       if (!(e.ctrlKey || e.metaKey)) return;
       e.preventDefault();
       if (e.deltaY > 0) renderer.setZoom(state.zoom - 0.1);
