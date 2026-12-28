@@ -85,16 +85,45 @@ body.in-hub .topbar { display: none; }
   .toolbar { gap: 6px; padding: 0 8px; }
   .workspace { padding: 12px 10px 40px; }
   .brand-name { display: none; }
-  .font-select { width: 118px; }
+  .font-select { width: 146px; }
   .file-name { width: 130px; }
-  :root { --tab-w: 56px; }
+  .topbar .file-btn, .ribbon-tab { width: auto; min-width: max-content; padding: 0 10px; }
   .ribbon > .ribbon-panel { margin: 0; }
+  .ribbon {
+    padding-right: 24px;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent 100%);
+  }
+}
+@media (max-width: 600px) {
+  .toolbar.topbar {
+    height: auto;
+    min-height: var(--topbar-h);
+    flex-wrap: wrap;
+    row-gap: 4px;
+    padding: 5px 8px;
+  }
+  .toolbar.topbar .brand { display: none; }
+  .toolbar.topbar .file-btn { margin-right: 0; }
+  .toolbar.topbar .file-name {
+    flex: 1 1 80px;
+    width: auto;
+    min-width: 72px;
+    margin-left: 0;
+    text-align: left;
+  }
+  .toolbar.topbar #settingsBtn { margin-left: 0; }
+  .toolbar.topbar .ribbon-tabs {
+    order: 2;
+    flex: 1 0 100%;
+    width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    justify-content: flex-start;
+  }
 }
 @media (max-width: 480px) {
-  .topbar .brand { display: none; }
-  .file-name { width: 110px; }
-  :root { --tab-w: 48px; }
-  .topbar .file-name { width: auto; flex: 1 1 60px; min-width: 60px; }
   :root { --page-gap: 16px; }
 }
 /* File > Dark mode / Light mode: show the icon of the theme it switches to */

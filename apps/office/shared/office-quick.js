@@ -44,7 +44,7 @@ var OfficeQuick = (function () {
     if (id === "undo") return !!(A.undo && call(A.canUndo, false));
     if (id === "redo") return !!(A.redo && call(A.canRedo, false));
     if (id === "save") return !!A.save && !saving && call(A.canSave, true) !== false;
-    if (id === "print") return !!A.print;
+    if (id === "print") return !!A.print && call(A.canPrint, true) !== false;
     return false;
   }
   function note(m) { if (typeof OfficeNotify !== "undefined") OfficeNotify.show(m, 3000); }

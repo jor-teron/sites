@@ -146,7 +146,7 @@ Writer.docs.toggleRecent = function toggleRecent() {
   pending.then(function (rows) {
     menu.innerHTML = '';
     if (!rows.length) {
-      var empty = (Writer.how && Writer.how.inHub && Writer.how.inHub()) ? 'No .how files in Documents' : 'No saved documents';
+      var empty = (Writer.how && Writer.how.inHub && Writer.how.inHub()) ? 'No .how files in Documents' : 'No recent documents';
       menu.innerHTML = '<div class="recent-empty">' + empty + '</div>';
     }
     rows.forEach(function (row) {

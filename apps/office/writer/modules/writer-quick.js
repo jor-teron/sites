@@ -33,6 +33,7 @@
     canUndo: function () { return !(D.empty && D.empty.isEmpty()) && D.history.canUndo(); },
     canRedo: function () { return !(D.empty && D.empty.isEmpty()) && D.history.redoStack.length > 0; },
     canSave: function () { return !(D.empty && D.empty.isEmpty()); },
+    canPrint: function () { return !(D.empty && D.empty.isEmpty()); },
     /* (before HOW1) save: function () { return D.storage.save().then(function () { return true; }); }, */
     save: function () {
       var p = (D.how && D.how.save) ? D.how.save({ explicit: true }) : D.storage.save();

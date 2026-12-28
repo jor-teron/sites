@@ -28,3 +28,8 @@
 /* Keep local toast cards above the status/zoom bar in Writer only. */
 .of-notes { bottom: max(38px, calc(env(safe-area-inset-bottom) + 38px)); }
 body:has(.status-bar[hidden]) .of-notes { bottom: max(12px, env(safe-area-inset-bottom)); }
+
+@media (max-width: 600px) {
+  .status-bar { gap: 8px; padding: 0 10px; white-space: nowrap; }
+  .status-chars, .status-read { display: none; }
+}

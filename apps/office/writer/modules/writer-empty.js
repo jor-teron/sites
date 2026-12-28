@@ -203,7 +203,7 @@
       var list = E.recentRows(rows, S.how && S.how.stem);
       box.innerHTML = '';
       if (!list.length) {
-        var msg = (S.how && S.how.inHub && S.how.inHub()) ? 'No .how files in Documents' : 'No recent documents here. Use Open... to pick a file.';
+        var msg = (S.how && S.how.inHub && S.how.inHub()) ? 'No .how files in Documents' : 'No recent documents';
         var p = root.document.createElement('div');
         p.className = 'empty-none';
         p.textContent = msg;

@@ -35,11 +35,16 @@
 /* Paragraph spacing: same value on screen, print, DOCX and PDF. */
 .editor p { margin: 0 0 var(--para-space); }
 
-.editor:empty:before {
+.editor:empty::before,
+.paper:first-child .editor:has(> p:only-child > br:only-child)::before,
+.paper:first-child .editor:has(> p:only-child:empty)::before {
   content: attr(data-placeholder);
   color: var(--placeholder);
   font-style: italic;
   pointer-events: none;
+  position: absolute;
+  top: 0;
+  left: 0;
 }
 
 /* DF18: base.css's "* { margin: 0; padding: 0 }" reset (kept there) took the indent off ul/ol,
