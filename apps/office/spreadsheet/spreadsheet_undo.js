@@ -6,8 +6,23 @@
  * History length: CFG.undo.limit.
  * SH8: sheet add, rename, delete, reorder, freeze and hide are covered.
  */
-var UNDO = { past: [], future: [], lastTag: "", lastTime: 0 };
+var UNDO = { past: [], future: [], lastTag: "", lastTime: 0, maxBytes: 16 * 1024 * 1024 };
 var UNDO_MERGE_TAGS = ["fill-color", "text-color", "cell-fill", "cell-text"];
+
+function undoStackBytes(arr) {
+  var total = 0, i;
+  for (i = 0; i < arr.length; i++) total += (arr[i] ? arr[i].length * 2 : 0);
+  return total;
+}
+function undoTrimPast() {
+  var bytes = undoStackBytes(UNDO.past);
+  var limit = (typeof CFG !== "undefined" && CFG && CFG.undo && CFG.undo.limit) ? CFG.undo.limit : 100;
+  var maxBytes = UNDO.maxBytes > 0 ? UNDO.maxBytes : 16 * 1024 * 1024;
+  while (UNDO.past.length > 1 && (UNDO.past.length > limit || bytes > maxBytes)) {
+    var old = UNDO.past.shift();
+    bytes -= (old ? old.length * 2 : 0);
+  }
+}
 
 /* (before SH24) undoCellGrid copied every cell, empty ones included.
 function undoCellGrid(grid) {
@@ -40,11 +55,11 @@ function undoSnapshot() {
         hiddenCols: sh.hiddenCols.slice(),
         freeze: { rows: sh.freeze.rows || 0, cols: sh.freeze.cols || 0 },
         sel: (sh.sel || [0, 0, 0, 0, "cell"]).slice(),
-        filters: sh.filters ? JSON.parse(JSON.stringify(sh.filters)) : { on: false, r1: 0, r2: 0, c1: 0, c2: 0, cols: {} },
-        validations: sh.validations ? JSON.parse(JSON.stringify(sh.validations)) : [],
-        merges: sh.merges ? JSON.parse(JSON.stringify(sh.merges)) : [],
-        condFormats: sh.condFormats ? JSON.parse(JSON.stringify(sh.condFormats)) : [],
-        charts: sh.charts ? JSON.parse(JSON.stringify(sh.charts)) : [],
+        filters: sh.filters || { on: false, r1: 0, r2: 0, c1: 0, c2: 0, cols: {} },
+        validations: sh.validations || [],
+        merges: sh.merges || [],
+        condFormats: sh.condFormats || [],
+        charts: sh.charts || [],
         heights: sh.heights ? sh.heights.slice() : null,
         lazy: sh.lazy != null ? sh.lazy : undefined   /* SH49: a not-yet-loaded xlsx sheet stays one */
       };
@@ -60,7 +75,7 @@ function undoRecord(tag) {
     return;
   }
   UNDO.past.push(undoSnapshot());
-  if (UNDO.past.length > CFG.undo.limit) UNDO.past.shift();
+  undoTrimPast();
   UNDO.future = [];
   UNDO.lastTag = tag;
   UNDO.lastTime = now;
@@ -112,11 +127,11 @@ function undoRestoreCore(snap) {
     if (src.hiddenCols) { for (c = 0; c < COLS; c++) sh.hiddenCols[c] = !!src.hiddenCols[c]; }
     sh.freeze = { rows: (src.freeze && src.freeze.rows) || 0, cols: (src.freeze && src.freeze.cols) || 0 };
     sh.sel = src.sel || [0, 0, 0, 0, "cell"];
-    sh.filters = src.filters ? JSON.parse(JSON.stringify(src.filters)) : { on: false, r1: 0, r2: 0, c1: 0, c2: 0, cols: {} };
-    sh.validations = src.validations ? JSON.parse(JSON.stringify(src.validations)) : [];
-    sh.merges = src.merges ? JSON.parse(JSON.stringify(src.merges)) : [];
-    sh.condFormats = src.condFormats ? JSON.parse(JSON.stringify(src.condFormats)) : [];
-    sh.charts = src.charts ? JSON.parse(JSON.stringify(src.charts)) : [];
+    sh.filters = src.filters || { on: false, r1: 0, r2: 0, c1: 0, c2: 0, cols: {} };
+    sh.validations = src.validations || [];
+    sh.merges = src.merges || [];
+    sh.condFormats = src.condFormats || [];
+    sh.charts = src.charts || [];
     if (src.heights && sh.heights) {
       for (r = 0; r < ROWS; r++) sh.heights[r] = typeof src.heights[r] === "number" ? src.heights[r] : null;
     }
@@ -150,6 +165,7 @@ function undo() {
 function redo() {
   if (!UNDO.future.length) return;
   UNDO.past.push(undoSnapshot());
+  undoTrimPast();
   undoRestore(UNDO.future.pop());
   setStatus(TXT.redone);
 }

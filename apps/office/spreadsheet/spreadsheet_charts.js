@@ -342,7 +342,12 @@ var CHART_DRAG = null;
 function renderCharts() {
   var wrap = document.getElementById("sheet-wrap"), layer, list, i, ch, box;
   if (!wrap) return;
+  list = chartList();
   layer = document.getElementById("chart-layer");
+  if (!list.length) {
+    if (layer && layer.childElementCount) layer.innerHTML = "";
+    return;
+  }
   if (!layer) {
     layer = document.createElement("div");
     layer.id = "chart-layer";
@@ -354,7 +359,6 @@ function renderCharts() {
   var lh = Math.max(wrap.scrollHeight, table ? table.scrollHeight : 0, wrap.clientHeight);
   layer.style.width = lw + "px";
   layer.style.height = lh + "px";
-  list = chartList();
   for (i = 0; i < list.length; i++) {
     ch = list[i];
     box = document.createElement("div");
