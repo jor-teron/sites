@@ -44,11 +44,14 @@ Writer.zip.dosStamp = function dosStamp(d) {
 };
 
 Writer.zip.build = function build(entries) {
+  var MAX_U16 = 65535, MAX_U32 = 0xFFFFFFFF;
   var enc = new TextEncoder(), parts = [], central = [], offset = 0, stamp = Writer.zip.dosStamp();
-  if (entries.length > 65535) throw new Error('Too many files for a ZIP');
+  if (entries.length > MAX_U16) throw new Error('Too many files for a ZIP');
   entries.forEach(function (e) {
     var data = e.data instanceof Uint8Array ? e.data : new Uint8Array(e.data);
     var name = enc.encode(e.name);
+    if (name.length > MAX_U16) throw new Error('ZIP entry name too long');
+    if (offset + 30 + name.length + data.length > MAX_U32) throw new Error('ZIP archive too large');
     var crc = Writer.zip.crc32(data);
     var lh = new DataView(new ArrayBuffer(30));
     lh.setUint32(0, 0x04034b50, true);
@@ -85,6 +88,7 @@ Writer.zip.build = function build(entries) {
   });
   var cdSize = 0;
   central.forEach(function (c) { cdSize += c.byteLength !== undefined ? c.byteLength : c.length; });
+  if (offset + cdSize + 22 > MAX_U32) throw new Error('ZIP archive too large');
   var end = new DataView(new ArrayBuffer(22));
   end.setUint32(0, 0x06054b50, true);
   end.setUint16(8, entries.length, true);

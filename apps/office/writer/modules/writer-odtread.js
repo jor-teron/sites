@@ -24,7 +24,7 @@
     'sequence-decls': 1, 'variable-decls': 1, 'user-field-decls': 1,
     'tracked-changes': 1, 'dde-connection-decls': 1, 'alphabetical-index-auto-mark-file': 1,
     'forms': 1, 'scripts': 1, 'font-face-decls': 1, 'automatic-styles': 1, 'master-styles': 1,
-    'settings': 1, 'meta': 1, 'scripts': 1, 'presentation': 1
+    'settings': 1, 'meta': 1, 'presentation': 1
   };
   var SKIP_INLINE = {
     'bookmark': 1, 'bookmark-start': 1, 'bookmark-end': 1, 'reference-mark': 1,
@@ -521,7 +521,7 @@
         html += takeText(Array(count + 1).join(' '));
       } else if (n === 'tab') html += wrapRun('&emsp;', baseText || {}, isHead);
       else if (n === 'line-break') html += '<br>';
-      else if (n === 'span' || n === 'a' || n === 'ruby' || n === 'ruby-base' || n === 'span') {
+      else if (n === 'span' || n === 'a' || n === 'ruby' || n === 'ruby-base') {
         var innerBase = baseText || {};
         if (n === 'span' || n === 'a') {
           var sn = att(c, 'style-name');
@@ -534,10 +534,9 @@
           var base = first(c, 'ruby-base') || c;
           html += me.inline(base, innerBase, isHead);
         } else html += me.inline(c, innerBase, isHead);
-      } else if (n === 'frame' || n === 'a' && deep(c, 'image')) {
+      } else if (n === 'frame' || n === 'image') {
         html += me.image(c);
-      } else if (n === 'image') html += me.image(c);
-      else if (SKIP_INLINE[n]) { /* drop quietly */ }
+      } else if (SKIP_INLINE[n]) { /* drop quietly */ }
       else if (n === 'p' || n === 'h' || n === 'list' || n === 'table') { /* unexpected here */ }
       else html += me.inline(c, baseText, isHead);
     });
@@ -703,7 +702,7 @@
           walk(c);
         } else if (n === 'table-of-content' || n === 'illustration-index' || n === 'table-index' ||
                    n === 'object-index' || n === 'user-index' || n === 'alphabetical-index' ||
-                   n === 'bibliography' || n === 'illustration-index') {
+                   n === 'bibliography') {
           var body = first(c, 'index-body') || first(c, 'index-title');
           if (body) walk(body);
         } else if (SKIP_BLOCK[n]) { /* drop quietly */ }
