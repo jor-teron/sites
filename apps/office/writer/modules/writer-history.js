@@ -17,9 +17,18 @@ window.Writer = Writer;
 
 Writer.history = {};
 
-/* Steps kept, and the pause that ends one typing step. */
+/* Steps kept, byte budget for history strings/dead images, and typing pause. */
 Writer.history.limit = 100;
+Writer.history.maxBytes = 16 * 1024 * 1024;
 Writer.history.typingMs = 450;
+
+Writer.history._minAssetLen = 256;
+Writer.history._tokPrefix = 'data:writer-asset;id=' + Math.random().toString(36).slice(2, 8) + '-';
+Writer.history._tokRe = new RegExp(Writer.history._tokPrefix + '(\\d+)', 'g');
+Writer.history._imgRe = /data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+\/=]+/gi;
+Writer.history._assets = new Map();
+Writer.history._assetIds = new Map();
+Writer.history._nextAssetId = 1;
 
 Writer.history.undoStack = [];
 Writer.history.redoStack = [];
@@ -27,6 +36,107 @@ Writer.history.current = null;
 Writer.history.timer = null;
 Writer.history.applying = false;
 Writer.history.dirty = false;
+Writer.history._pendingCount = 0;
+Writer.history._pendingNext = false;
+
+/* Replace large embedded data:image URLs with lightweight session tokens so
+   snapshots never duplicate megabytes of base64 image data. */
+Writer.history.dehydrate = function dehydrate(html) {
+  var h = Writer.history;
+  if (!html || html.length < h._minAssetLen || !/data:image\//i.test(html)) return html;
+  return html.replace(h._imgRe, function (m) {
+    if (m.length < h._minAssetLen) return m;
+    var id = h._assetIds.get(m);
+    if (!id) {
+      id = h._nextAssetId++;
+      h._assetIds.set(m, id);
+      h._assets.set(id, m);
+    }
+    return h._tokPrefix + id;
+  });
+};
+
+/* Restore embedded data:image URLs before writing a snapshot back to the DOM. */
+Writer.history.hydrate = function hydrate(html) {
+  var h = Writer.history;
+  if (!html || !h._assets.size || html.indexOf(h._tokPrefix) === -1) return html;
+  h._tokRe.lastIndex = 0;
+  return html.replace(h._tokRe, function (m, id) {
+    var val = h._assets.get(Number(id));
+    return val != null ? val : m;
+  });
+};
+
+/* Collect asset IDs referenced inside a list of snapshot objects. */
+Writer.history._collectAssetIds = function _collectAssetIds(html, into) {
+  var h = Writer.history;
+  if (!html || !h._assets.size || html.indexOf(h._tokPrefix) === -1) return;
+  h._tokRe.lastIndex = 0;
+  var m;
+  while ((m = h._tokRe.exec(html))) into.add(Number(m[1]));
+};
+
+/* Free stored base64 images no longer referenced by any live snapshot. */
+Writer.history.pruneAssets = function pruneAssets() {
+  var h = Writer.history;
+  if (!h._assets.size) return;
+  var live = new Set();
+  var i;
+  if (h.current) h._collectAssetIds(h.current.html, live);
+  for (i = 0; i < h.undoStack.length; i++) h._collectAssetIds(h.undoStack[i].html, live);
+  for (i = 0; i < h.redoStack.length; i++) h._collectAssetIds(h.redoStack[i].html, live);
+  h._assets.forEach(function (val, id) {
+    if (!live.has(id)) {
+      h._assets.delete(id);
+      h._assetIds.delete(val);
+    }
+  });
+};
+
+/* Estimate UTF-16 bytes of dead images referenced only in undo/redo stacks. */
+Writer.history._deadAssetBytes = function _deadAssetBytes() {
+  var h = Writer.history;
+  if (!h._assets.size) return 0;
+  var currentIds = new Set();
+  var stackIds = new Set();
+  var i;
+  if (h.current) h._collectAssetIds(h.current.html, currentIds);
+  for (i = 0; i < h.undoStack.length; i++) h._collectAssetIds(h.undoStack[i].html, stackIds);
+  for (i = 0; i < h.redoStack.length; i++) h._collectAssetIds(h.redoStack[i].html, stackIds);
+  var bytes = 0;
+  stackIds.forEach(function (id) {
+    if (currentIds.has(id)) return;
+    var val = h._assets.get(id);
+    if (val) bytes += val.length * 2;
+  });
+  return bytes;
+};
+
+/* Enforce step count and memory budget on undoStack, then prune orphan images. */
+Writer.history.trim = function trim() {
+  var h = Writer.history;
+  var dropped = false;
+  var i;
+  while (h.undoStack.length > h.limit) {
+    h.undoStack.shift();
+    dropped = true;
+  }
+  if (h.undoStack.length > 1) {
+    var strBytes = 0;
+    for (i = 0; i < h.undoStack.length; i++) strBytes += h.undoStack[i].html.length * 2;
+    for (i = 0; i < h.redoStack.length; i++) strBytes += h.redoStack[i].html.length * 2;
+    var deadBytes = h._deadAssetBytes();
+    while (h.undoStack.length > 1 && (strBytes + deadBytes) > h.maxBytes) {
+      var old = h.undoStack.shift();
+      strBytes -= old.html.length * 2;
+      dropped = true;
+      if (h._assets.size && old.html.indexOf(h._tokPrefix) !== -1) {
+        deadBytes = h._deadAssetBytes();
+      }
+    }
+  }
+  if (dropped && h._assets.size) h.pruneAssets();
+};
 
 /* Caret as a character offset across all pages (text + <br> = 1). */
 Writer.history.caretOffset = function caretOffset() {
@@ -101,9 +211,12 @@ Writer.history.setCaret = function setCaret(offset) {
   Writer.editor.saveSelection();
 };
 
-/* Snapshot of the whole document. */
+/* Snapshot of the whole document (images deduplicated into session asset map). */
 Writer.history.snapshot = function snapshot() {
-  return { html: Writer.pages.combinedHtml(), caret: Writer.history.caretOffset() };
+  return {
+    html: Writer.history.dehydrate(Writer.pages.combinedHtml()),
+    caret: Writer.history.caretOffset()
+  };
 };
 
 /* Enable / disable the toolbar buttons. */
@@ -125,15 +238,53 @@ Writer.history.commit = function commit() {
   clearTimeout(h.timer);
   h.timer = null;
   h.dirty = false;
-  if (h.applying || !Writer.app || !Writer.app.ready) return;
+  if (h.applying || !Writer.app || !Writer.app.ready) { h._pendingNext = false; return; }
   var snap = h.snapshot();
-  if (!h.current) { h.current = snap; h.sync(); return; }
-  if (snap.html === h.current.html) { h.current.caret = snap.caret; h.sync(); return; }
+  if (!h.current) {
+    h.current = snap;
+    h._pendingCount = 0;
+    h._pendingNext = false;
+    h.sync();
+    return;
+  }
+  if (snap.html === h.current.html) {
+    h.current.caret = snap.caret;
+    h._pendingNext = false;
+    h.sync();
+    return;
+  }
   h.undoStack.push(h.current);
-  if (h.undoStack.length > h.limit) h.undoStack.shift();
+  if (h._pendingNext) h._pendingCount++;
+  else h._pendingCount = 0;
+  h._pendingNext = false;
+  var hadRedoAssets = h._assets.size > 0 && h.redoStack.length > 0;
   h.redoStack = [];
   h.current = snap;
+  h.trim();
+  if (hadRedoAssets && h._assets.size) h.pruneAssets();
   h.sync();
+};
+
+/* Drop redundant undo step(s) created purely by abandoned pending style spans,
+   without serializing the whole document via combinedHtml(). */
+Writer.history.dropPendingStep = function dropPendingStep() {
+  var h = Writer.history;
+  if (h.applying || h.dirty || !h._pendingCount || !h.undoStack.length) return false;
+  var n = Math.min(h._pendingCount, h.undoStack.length);
+  var restored = null;
+  while (n > 0) {
+    restored = h.undoStack.pop();
+    n--;
+  }
+  h._pendingCount = 0;
+  h._pendingNext = false;
+  if (restored) {
+    h.current = restored;
+    h.current.caret = h.caretOffset();
+  }
+  if (h._assets.size) h.pruneAssets();
+  h.sync();
+  return true;
 };
 
 /* Before a command: close the pending typing step. */
@@ -146,6 +297,7 @@ Writer.history.schedule = function schedule() {
   var h = Writer.history;
   if (h.applying) return;
   h.dirty = true;
+  if (!h._pendingNext) h._pendingCount = 0;
   clearTimeout(h.timer);
   h.timer = setTimeout(h.commit, h.typingMs);
   h.sync();
@@ -157,8 +309,13 @@ Writer.history.reset = function reset() {
   clearTimeout(h.timer);
   h.timer = null;
   h.dirty = false;
+  h._pendingCount = 0;
+  h._pendingNext = false;
   h.undoStack = [];
   h.redoStack = [];
+  h._assets.clear();
+  h._assetIds.clear();
+  h._nextAssetId = 1;
   h.current = (Writer.app && Writer.app.ready) ? h.snapshot() : null;
   h.sync();
 };
@@ -170,7 +327,7 @@ Writer.history.apply = function apply(snap) {
   try {
     Writer.pages.rebuildSinglePage();
     var editor = Writer.pages.firstEditor();
-    editor.innerHTML = snap.html || Writer.config.defaultHtml;
+    editor.innerHTML = h.hydrate(snap.html) || Writer.config.defaultHtml;
     Writer.editor.stripMarks(editor);
     Writer.flow.caret = null;
     Writer.pages.layoutAll();
@@ -194,6 +351,8 @@ Writer.history.undo = function undo() {
   var h = Writer.history;
   h.commit();
   if (!h.undoStack.length) return false;
+  h._pendingCount = 0;
+  h._pendingNext = false;
   h.redoStack.push(h.current);
   h.current = h.undoStack.pop();
   h.apply(h.current);
@@ -204,8 +363,11 @@ Writer.history.redo = function redo() {
   var h = Writer.history;
   h.commit();
   if (!h.redoStack.length) return false;
+  h._pendingCount = 0;
+  h._pendingNext = false;
   h.undoStack.push(h.current);
   h.current = h.redoStack.pop();
+  h.trim();
   h.apply(h.current);
   return true;
 };

@@ -349,14 +349,8 @@ Writer.editor.detachPendingAtCaret = function detachPendingAtCaret() {
   var r = Writer.editor._makeRange(node, off);
   if (sel.removeAllRanges) sel.removeAllRanges();
   if (sel.addRange) sel.addRange(r);
-  if (Writer.history && !Writer.history.applying && Writer.pages && Writer.pages.combinedHtml) {
-    var h = Writer.history;
-    if (h.undoStack && h.undoStack.length &&
-        Writer.pages.combinedHtml() === h.undoStack[h.undoStack.length - 1].html) {
-      h.undoStack.pop();
-      h.current = h.snapshot();
-      if (h.sync) h.sync();
-    }
+  if (Writer.history && !Writer.history.applying && Writer.history.dropPendingStep) {
+    Writer.history.dropPendingStep();
   }
   return snap;
 };
@@ -444,14 +438,9 @@ Writer.editor.cleanupPendingSpans = function cleanupPendingSpans(keepSpan) {
       }
     }
   }
-  if (removed && Writer.history && !Writer.history.applying && Writer.pages && Writer.pages.combinedHtml) {
-    var h = Writer.history;
-    if (h.undoStack && h.undoStack.length &&
-        Writer.pages.combinedHtml() === h.undoStack[h.undoStack.length - 1].html) {
-      h.undoStack.pop();
-      h.current = h.snapshot();
-      if (h.sync) h.sync();
-    }
+  if (removed && Writer.history && !Writer.history.applying && Writer.history.dropPendingStep &&
+      !(keepSpan && keepSpan.isConnected && Writer.editor.isPendingEmpty(keepSpan))) {
+    Writer.history.dropPendingStep();
   }
   return removed;
 };
@@ -625,12 +614,40 @@ Writer.editor.setAlign = function setAlign(kind) {
   if (Writer.editor.restoreSelection) Writer.editor.restoreSelection();
   var bl = Writer.editor.alignBlocks();
   if (!bl.length) return;
+  var changed = false;
   bl.forEach(function (b) {
-    if (b.removeAttribute && b.getAttribute && b.getAttribute('align')) b.removeAttribute('align');
-    b.style.textAlign = v;
+    if (b.removeAttribute && b.getAttribute && b.getAttribute('align')) {
+      b.removeAttribute('align');
+      changed = true;
+    }
+    if (b.style.textAlign !== v) {
+      b.style.textAlign = v;
+      changed = true;
+    }
   });
-  /* Style-only change: the incremental reflow only notices moved nodes, so lay out fully. */
-  if (Writer.pages && Writer.pages.layoutAll) Writer.pages.layoutAll();
+  if (!changed) {
+    if (Writer.ui) Writer.ui.updateToolbarState();
+    Writer.editor.saveSelection();
+    return;
+  }
+  /* Reflow only from the first affected page through the last instead of rebuilding page 1..N. */
+  if (Writer.flow && Writer.flow.reflow && Writer.flow.editors) {
+    var eds = Writer.flow.editors();
+    var minP = eds.length, maxP = -1, bi, pi;
+    for (bi = 0; bi < bl.length; bi++) {
+      for (pi = 0; pi < eds.length; pi++) {
+        if (eds[pi].contains(bl[bi])) {
+          if (pi < minP) minP = pi;
+          if (pi > maxP) maxP = pi;
+          break;
+        }
+      }
+    }
+    if (maxP >= 0) Writer.flow.reflow(Math.max(0, minP - 1), true, maxP);
+    else if (Writer.pages && Writer.pages.layoutAll) Writer.pages.layoutAll();
+  } else if (Writer.pages && Writer.pages.layoutAll) {
+    Writer.pages.layoutAll();
+  }
   if (Writer.app && Writer.app.ready) {
     clearTimeout(Writer.app.inputTimer);
     Writer.app.inputTimer = setTimeout(function () { Writer.storage.save(); }, Writer.config.inputDebounceMs);
@@ -655,7 +672,9 @@ Writer.editor.execCmd = function execCmd(command, value) {
         if (command === 'bold') patch.bold = cur.bold ? ((parentCur && parentCur.bold) ? false : '') : true;
         if (command === 'italic') patch.italic = cur.italic ? ((parentCur && parentCur.italic) ? false : '') : true;
         if (command === 'underline') patch.underline = cur.underline ? ((parentCur && parentCur.underline) ? false : '') : true;
-        Writer.editor.applyPendingStyle(patch);
+        if (Writer.editor.applyPendingStyle(patch) && Writer.history && !Writer.history.applying) {
+          Writer.history._pendingNext = true;
+        }
         if (Writer.ui) Writer.ui.updateToolbarState();
         Writer.editor.saveSelection();
         return;
@@ -688,7 +707,9 @@ Writer.editor.setFontFamily = function setFontFamily(name) {
   var sel = window.getSelection();
   var range = Writer.editor._selRange(sel);
   if (range && Writer.editor._isCollapsed(sel, range) && Writer.editor.isInEditor(range.startContainer)) {
-    Writer.editor.applyPendingStyle({ fontFamily: family });
+    if (Writer.editor.applyPendingStyle({ fontFamily: family }) && Writer.history && !Writer.history.applying) {
+      Writer.history._pendingNext = true;
+    }
   } else {
     document.execCommand('fontName', false, family);
   }
@@ -711,7 +732,9 @@ Writer.editor.applyFontSize = function applyFontSize(pt) {
   var sel0 = window.getSelection();
   var r0 = Writer.editor._selRange(sel0);
   if (r0 && Writer.editor._isCollapsed(sel0, r0) && Writer.editor.isInEditor(r0.startContainer)) {
-    Writer.editor.applyPendingStyle({ fontSize: size + 'pt' });
+    if (Writer.editor.applyPendingStyle({ fontSize: size + 'pt' }) && Writer.history && !Writer.history.applying) {
+      Writer.history._pendingNext = true;
+    }
     if (Writer.ui) Writer.ui.updateToolbarState();
     Writer.editor.saveSelection();
     var host0 = Writer.editor.activeEditor;

@@ -153,14 +153,15 @@ document.addEventListener('scroll', function (e) {
 }, true);
 
 /* ----- main entry ----- */
-/* Reflow from page `start` onward; stops at the first page that did not change. */
-Writer.flow.reflow = function reflow(start, keepCaret) {
+/* Reflow from page `start` onward (at least through `end`); stops at the first unchanged page. */
+Writer.flow.reflow = function reflow(start, keepCaret, end) {
   if (Writer.flow.busy) return;
   Writer.flow.busy = true;
   try {
     if (keepCaret !== false) Writer.flow.saveCaret();
     var eds = Writer.flow.editors();
     var i = Math.max(0, Math.min(start || 0, eds.length - 1));
+    var stopAt = Math.max(start || 0, end || 0);
     var changed;
     var guard = 0;
     var sig = function (ed) { return ed ? ed.childElementCount + ':' + ed.textContent.length : '-'; };
@@ -171,7 +172,7 @@ Writer.flow.reflow = function reflow(start, keepCaret) {
       Writer.flow.pull(eds, i);
       Writer.flow.push(eds, i);
       changed = before !== sig(eds[i]) + '|' + sig(eds[i + 1]);
-      if (!changed && i > start) break;
+      if (!changed && i > start && i >= stopAt) break;
     }
     /* drop empty trailing pages (keep page 1) */
     eds = Writer.flow.editors();
