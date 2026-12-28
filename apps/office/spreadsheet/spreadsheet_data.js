@@ -456,6 +456,10 @@ function dataRenderFilterButtons() {
   }
 }
 
+function dataEscHtml(s) {
+  return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
 function dataOpenFilterMenu(c, anchor) {
   var s = workbook.sheets[workbook.active], f = s.filters, box, info, cur, i, html, r;
   if (!f || !f.on) return;
@@ -468,14 +472,14 @@ function dataOpenFilterMenu(c, anchor) {
     "<button type=\"button\" class=\"fx-picker-close\" data-filter-close=\"1\" aria-label=\"Close\">×</button></div>";
   html += "<label class=\"data-check\"><input type=\"checkbox\" data-filter-all checked> (Select all)</label>";
   if (info.blanks) {
-    html += "<label class=\"data-check\"><input type=\"checkbox\" data-filter-blank\"" +
+    html += "<label class=\"data-check\"><input type=\"checkbox\" data-filter-blank" +
       (cur.blanks !== false ? " checked" : "") + "> (Blanks)</label>";
   }
   for (i = 0; i < info.items.length; i++) {
     var checked = !cur.values || cur.values.some(function (v) { return dataNorm(v).toLowerCase() === info.items[i].toLowerCase(); });
+    var esc = dataEscHtml(info.items[i]);
     html += "<label class=\"data-check\"><input type=\"checkbox\" data-filter-val=\"" +
-      String(info.items[i]).replace(/&/g, "&amp;").replace(/"/g, "&quot;") + "\"" + (checked ? " checked" : "") + "> " +
-      String(info.items[i]).replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</label>";
+      esc + "\"" + (checked ? " checked" : "") + "> " + esc + "</label>";
   }
   html += "<div class=\"data-actions\"><button type=\"button\" data-filter-ok=\"1\">OK</button> " +
     "<button type=\"button\" data-filter-close=\"1\">Cancel</button></div>";
@@ -702,9 +706,9 @@ function dataOpenValidList() {
   if (!box) return;
   html = "";
   for (i = 0; i < list.length; i++) {
+    var vEsc = dataEscHtml(list[i]);
     html += "<button type=\"button\" class=\"fx-item\" data-valid-pick=\"" +
-      String(list[i]).replace(/&/g, "&amp;").replace(/\"/g, "&quot;") + "\">" +
-      String(list[i]).replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</button>";
+      vEsc + "\">" + vEsc + "</button>";
   }
   if (!html) html = "<div class=\"fx-help\">The list is empty.</div>";
   box.innerHTML = html;

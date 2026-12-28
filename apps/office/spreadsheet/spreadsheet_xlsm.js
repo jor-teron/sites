@@ -33,6 +33,10 @@
   M.REL_DOC = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument';
   M.MIME = 'application/vnd.ms-excel.sheet.macroEnabled.12';
 
+  M.MAX_ENTRIES = 2000;
+  M.MAX_PART_BYTES = 16 * 1024 * 1024;
+  M.MAX_TOTAL_BYTES = 48 * 1024 * 1024;
+
   /* ---------- small helpers ---------- */
   function utf8(bytes) {
     if (!bytes) return '';
@@ -40,13 +44,19 @@
     if (typeof TextDecoder !== 'undefined') return new TextDecoder('utf-8').decode(u);
     var s = '', i;
     for (i = 0; i < u.length; i++) s += String.fromCharCode(u[i]);
-    return decodeURIComponent(escape(s));
+    try { return decodeURIComponent(s.replace(/[^\x00-\x7f]/g, function (ch) { return '%' + ch.charCodeAt(0).toString(16).padStart(2, '0'); })); }
+    catch (e) { return s; }
   }
   function bytesOf(str) {
     if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(str);
-    var s = unescape(encodeURIComponent(str)), u = new Uint8Array(s.length), i;
-    for (i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
-    return u;
+    var s = String(str == null ? '' : str), u = [], i, c;
+    for (i = 0; i < s.length; i++) {
+      c = s.charCodeAt(i);
+      if (c < 128) u.push(c);
+      else if (c < 2048) u.push(192 | (c >> 6), 128 | (c & 63));
+      else u.push(224 | (c >> 12), 128 | ((c >> 6) & 63), 128 | (c & 63));
+    }
+    return new Uint8Array(u);
   }
   function copy(bytes) {
     var u = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
@@ -94,12 +104,17 @@
 
   /* Every zip entry as { path: 'xl/workbook.xml', bytes } (SheetJS CFB). */
   function zipEntries(CFB, z) {
-    var out = [], i, p, e;
+    var out = [], i, p, e, total = 0, len;
+    if (!z || !z.FullPaths) return out;
+    if (z.FullPaths.length > M.MAX_ENTRIES) throw new Error('Too many entries in .xlsm archive.');
     for (i = 0; i < z.FullPaths.length; i++) {
       e = z.FileIndex[i];
       if (!e || e.type !== 2 || !e.content) continue;
       p = String(z.FullPaths[i]).replace(/^[^\/]*\//, '');   /* drop "Root Entry/" */
       if (!p || p.charAt(0) === '\u0001') continue;
+      len = e.content.length || 0;
+      total += len;
+      if (len > M.MAX_PART_BYTES || total > M.MAX_TOTAL_BYTES) throw new Error('.xlsm archive exceeds size limit.');
       out.push({ path: p, bytes: e.content });
     }
     return out;
@@ -137,6 +152,7 @@
   /* Which raw parts SH33 carries over. */
   M.isKeptPart = function isKeptPart(path) {
     var p = String(path || '');
+    if (p.indexOf('..') !== -1 || p.indexOf('\u0000') !== -1) return false;
     return /^xl\/vbaProject[^\/]*\.bin$/i.test(p) ||
       /^xl\/_rels\/vbaProject[^\/]*\.bin\.rels$/i.test(p) ||
       /^customUI\//i.test(p);

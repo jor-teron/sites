@@ -500,9 +500,10 @@ function styleOpenCf() {
 
 function styleCfLabel(rule) {
   var a = colLetter(rule.c1) + (rule.r1 + 1) + ":" + colLetter(rule.c2) + (rule.r2 + 1);
+  var val = String(rule.value == null ? "" : rule.value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   if (rule.type === "scale") return "Colour scale " + a;
-  if (rule.type === "above") return "Above " + rule.value + " " + a;
-  if (rule.type === "below") return "Below " + rule.value + " " + a;
+  if (rule.type === "above") return "Above " + val + " " + a;
+  if (rule.type === "below") return "Below " + val + " " + a;
   return a;
 }
 

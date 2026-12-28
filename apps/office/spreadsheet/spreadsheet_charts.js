@@ -365,9 +365,22 @@ function renderCharts() {
     box.dataset.id = ch.id;
     var bar = document.createElement("div");
     bar.className = "sheet-chart-bar";
-    bar.innerHTML = "<span class=\"sheet-chart-title\">" + String(ch.title || ch.type || "Chart").replace(/</g, "&lt;") +
-      "</span><button type=\"button\" data-chart-png=\"1\" title=\"Save as PNG\">PNG</button>" +
-      "<button type=\"button\" data-chart-del=\"1\" title=\"Delete chart\">×</button>";
+    var titleEl = document.createElement("span");
+    titleEl.className = "sheet-chart-title";
+    titleEl.textContent = String(ch.title || ch.type || "Chart");
+    var pngBtn = document.createElement("button");
+    pngBtn.type = "button";
+    pngBtn.setAttribute("data-chart-png", "1");
+    pngBtn.title = "Save as PNG";
+    pngBtn.textContent = "PNG";
+    var delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.setAttribute("data-chart-del", "1");
+    delBtn.title = "Delete chart";
+    delBtn.textContent = "×";
+    bar.appendChild(titleEl);
+    bar.appendChild(pngBtn);
+    bar.appendChild(delBtn);
     var canvas = document.createElement("canvas");
     canvas.className = "sheet-chart-canvas";
     box.appendChild(bar);

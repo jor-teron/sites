@@ -124,10 +124,35 @@
     s = (s && typeof s === 'object' && !Array.isArray(s)) ? s : {};
     return {};
   };
+  function stripProto(v) {
+    if (!v || typeof v !== 'object') return v;
+    if (Array.isArray(v)) {
+      for (var i = 0; i < v.length; i++) stripProto(v[i]);
+      return v;
+    }
+    delete v.__proto__;
+    delete v.constructor;
+    delete v.prototype;
+    var keys = Object.keys(v);
+    for (var k = 0; k < keys.length; k++) {
+      var key = keys[k];
+      if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+        delete v[key];
+      } else {
+        stripProto(v[key]);
+      }
+    }
+    return v;
+  }
   function clone(v, fallback) {
     if (v == null) return fallback;
-    try { return JSON.parse(JSON.stringify(v)); }
+    try { return stripProto(JSON.parse(JSON.stringify(v))); }
     catch (e) { return fallback; }
+  }
+  function cloneList(v, max) {
+    var arr = clone(v, []);
+    if (!Array.isArray(arr)) return [];
+    return arr.length > max ? arr.slice(0, max) : arr;
   }
   function sizeList(list, n, clamp) {
     var out = [], i, v;
@@ -223,10 +248,10 @@
       },
       sel: selOf(raw.sel),
       filters: clone(raw.filters, { on: false, r1: 0, r2: 0, c1: 0, c2: 0, cols: {} }),
-      validations: clone(raw.validations, []),
-      merges: clone(raw.merges, []),
-      condFormats: clone(raw.condFormats, []),
-      charts: clone(raw.charts, [])
+      validations: cloneList(raw.validations, 2000),
+      merges: cloneList(raw.merges, 2000),
+      condFormats: cloneList(raw.condFormats, 200),
+      charts: cloneList(raw.charts, 100)
     };
   }
 
