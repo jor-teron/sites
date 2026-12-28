@@ -40,8 +40,14 @@
 .of-set-sec h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--of-muted, #777); margin: 8px 0 2px; }
 .of-set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; font-size: 14px; }
 .of-set-row select {
-  min-height: 36px; min-width: 140px; font: inherit; color: inherit; background: var(--of-group, #f3f3f3);
-  border: 1px solid var(--of-border, #ddd); border-radius: 8px; padding: 0 8px;
+  -webkit-appearance: none; appearance: none; cursor: pointer;
+  min-height: 36px; min-width: 140px; font: inherit; color: inherit;
+  background-color: var(--of-group, #f3f3f3);
+  background-image: linear-gradient(45deg, transparent 50%, var(--of-muted, #666) 50%), linear-gradient(135deg, var(--of-muted, #666) 50%, transparent 50%);
+  background-position: calc(100% - 14px) 52%, calc(100% - 10px) 52%;
+  background-size: 4px 4px, 4px 4px;
+  background-repeat: no-repeat;
+  border: 1px solid var(--of-border, #ddd); border-radius: 8px; padding: 0 28px 0 10px;
 }
 .of-switch {
   position: relative; flex-shrink: 0; width: 44px; height: 26px; margin: 9px 0; padding: 0; border: 0; border-radius: 13px;

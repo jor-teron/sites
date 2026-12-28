@@ -20,7 +20,12 @@ Writer.ui.showNonPrinting = false;
 
 /* Show a short message as a notification card (shared ../shared/office-notify.js, SH7). */
 Writer.ui.showToast = function showToast(msg) {
-  if (typeof OfficeNotify !== 'undefined') OfficeNotify.show(msg, Writer.config.toastMs);
+  if (typeof OfficeNotify === 'undefined') return;
+  if (msg && typeof msg === 'object') {
+    OfficeNotify.show(Object.assign({ title: 'Writer' }, msg), Writer.config.toastMs);
+  } else {
+    OfficeNotify.show({ title: 'Writer', text: msg == null ? '' : String(msg) }, Writer.config.toastMs);
+  }
 };
 
 /* Read the non-printing flag. */

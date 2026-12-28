@@ -73,5 +73,6 @@ Writer.lists.syncSuffix = function syncSuffix() {
   if (!suffixNode) return;
   var list = Writer.lists.current();
   suffixNode.disabled = !list || list.tagName !== 'OL';
+  suffixNode.hidden = suffixNode.disabled;
   if (!suffixNode.disabled) suffixNode.value = list.getAttribute('data-suffix') || Writer.config.defaultListSuffix;
 };

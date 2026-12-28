@@ -94,6 +94,13 @@ select option { background: var(--select-bg); color: var(--text-primary); }
 select:hover, .file-name:hover { background-color: var(--btn-hover); }
 select:focus-visible, .file-name:focus { box-shadow: 0 0 0 2px var(--accent) inset; background-color: var(--select-bg); }
 select:disabled { opacity: 0.4; cursor: default; }
+select[hidden] { display: none; }
+.file-name {
+  padding: 0 8px;
+  background-color: var(--bg-group);
+  border: 1px solid var(--border-light);
+}
+.file-name:hover { border-color: var(--text-secondary); }
 .font-select { width: 150px; font-family: var(--font-family); font-size: 14px; }
 .size-select { width: 56px; }
 .list-select { width: 82px; }
