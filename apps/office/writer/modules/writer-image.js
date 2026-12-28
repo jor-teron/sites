@@ -232,8 +232,17 @@ Writer.image.init = function init() {
   /* undo / redo / reload replace the DOM: drop the stale selection */
   var apply = Writer.history.apply;
   Writer.history.apply = function () { var out = apply.apply(this, arguments); I.select(null); return out; };
-  window.addEventListener('resize', I.place);
-  document.addEventListener('scroll', I.place, true);
+  var placeRaf = 0;
+  function schedulePlace() {
+    if (!I.sel || placeRaf) return;
+    var raf = window.requestAnimationFrame || function (fn) { return setTimeout(fn, 16); };
+    placeRaf = raf(function () {
+      placeRaf = 0;
+      I.place();
+    });
+  }
+  window.addEventListener('resize', schedulePlace);
+  document.addEventListener('scroll', schedulePlace, { capture: true, passive: true });
 };
 
 Writer.image.init();

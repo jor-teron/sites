@@ -89,13 +89,20 @@ Writer.format.bind = function bind() {
     });
   }
 
-  /* Keep the toolbar in step with the caret. */
+  /* Keep the toolbar in step with the caret (coalesced to once per frame). */
+  var uiRaf = 0;
   document.addEventListener('selectionchange', function () {
     var active = document.activeElement;
     if (active && active.classList && active.classList.contains(cfg.editorClass)) {
       Writer.editor.activeEditor = active;
-      Writer.ui.updateToolbarState();
       Writer.editor.saveSelection();
+      if (!uiRaf) {
+        var raf = window.requestAnimationFrame || function (fn) { return setTimeout(fn, 16); };
+        uiRaf = raf(function () {
+          uiRaf = 0;
+          Writer.ui.updateToolbarState();
+        });
+      }
     }
   });
 };

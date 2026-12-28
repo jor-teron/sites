@@ -207,7 +207,15 @@ Writer.table.init = function init() {
   Writer.history.wrap(T, 'insert');
   Writer.history.wrap(T, 'op');
   document.addEventListener('keydown', T.onKey, true);
-  document.addEventListener('selectionchange', T.sync);
+  var syncRaf = 0;
+  document.addEventListener('selectionchange', function () {
+    if (syncRaf) return;
+    var raf = window.requestAnimationFrame || function (fn) { return setTimeout(fn, 16); };
+    syncRaf = raf(function () {
+      syncRaf = 0;
+      T.sync();
+    });
+  });
   var grid = document.getElementById('tpGrid');
   var btn = document.getElementById('tableBtn');
   if (!grid || !btn) return;

@@ -26,6 +26,7 @@ Writer.history.redoStack = [];
 Writer.history.current = null;
 Writer.history.timer = null;
 Writer.history.applying = false;
+Writer.history.dirty = false;
 
 /* Caret as a character offset across all pages (text + <br> = 1). */
 Writer.history.caretOffset = function caretOffset() {
@@ -35,23 +36,28 @@ Writer.history.caretOffset = function caretOffset() {
   if (!Writer.editor.isInEditor(r.startContainer)) return null;
   var eds = Writer.flow.editors();
   var count = 0;
-  var i, w, n, probe;
+  var i, w, n, inEd;
+  var probe = document.createRange();
   for (i = 0; i < eds.length; i++) {
+    inEd = eds[i].contains(r.startContainer);
     w = document.createTreeWalker(eds[i], NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
     while ((n = w.nextNode())) {
       if (n.nodeType === 3) {
-        if (n === r.startContainer) return count + r.startOffset;
-        probe = document.createRange();
-        probe.selectNode(n);
-        if (probe.compareBoundaryPoints(Range.START_TO_START, r) > 0) return count;
+        if (inEd) {
+          if (n === r.startContainer) return count + r.startOffset;
+          probe.selectNode(n);
+          if (probe.compareBoundaryPoints(Range.START_TO_START, r) > 0) return count;
+        }
         count += n.nodeValue.length;
       } else if (n.tagName === 'BR') {
-        probe = document.createRange();
-        probe.selectNode(n);
-        if (probe.compareBoundaryPoints(Range.START_TO_START, r) >= 0) return count;
+        if (inEd) {
+          probe.selectNode(n);
+          if (probe.compareBoundaryPoints(Range.START_TO_START, r) >= 0) return count;
+        }
         count += 1;
       }
     }
+    if (inEd) return count;
   }
   return count;
 };
@@ -110,8 +116,7 @@ Writer.history.sync = function sync() {
 
 Writer.history.canUndo = function canUndo() {
   if (Writer.history.undoStack.length) return true;
-  return !!(Writer.history.timer && Writer.history.current &&
-    Writer.pages.combinedHtml() !== Writer.history.current.html);
+  return !!(Writer.history.dirty && Writer.history.timer && Writer.history.current);
 };
 
 /* Record the document now if it differs from the last step. */
@@ -119,6 +124,7 @@ Writer.history.commit = function commit() {
   var h = Writer.history;
   clearTimeout(h.timer);
   h.timer = null;
+  h.dirty = false;
   if (h.applying || !Writer.app || !Writer.app.ready) return;
   var snap = h.snapshot();
   if (!h.current) { h.current = snap; h.sync(); return; }
@@ -139,6 +145,7 @@ Writer.history.checkpoint = function checkpoint() {
 Writer.history.schedule = function schedule() {
   var h = Writer.history;
   if (h.applying) return;
+  h.dirty = true;
   clearTimeout(h.timer);
   h.timer = setTimeout(h.commit, h.typingMs);
   h.sync();
@@ -149,6 +156,7 @@ Writer.history.reset = function reset() {
   var h = Writer.history;
   clearTimeout(h.timer);
   h.timer = null;
+  h.dirty = false;
   h.undoStack = [];
   h.redoStack = [];
   h.current = (Writer.app && Writer.app.ready) ? h.snapshot() : null;

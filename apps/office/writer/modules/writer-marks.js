@@ -84,17 +84,18 @@ Writer.marks.endRect = function endRect(block) {
 };
 
 Writer.marks.redraw = function redraw() {
-  var papers = document.querySelectorAll('.paper');
   var on = Writer.marks.on();
-  var i, j, layer, ed, base, blocks, brs, br, rc, block;
+  if (on && typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+  var papers = document.querySelectorAll('.paper');
+  var i, j, layer, frag, ed, base, blocks, brs, br, rc, block, pending;
   for (i = 0; i < papers.length; i++) {
     layer = papers[i].querySelector(':scope > .np-layer');
     if (!on) { if (layer) layer.remove(); continue; }
-    layer = Writer.marks.layerFor(papers[i]);
-    layer.textContent = '';
     ed = papers[i].querySelector('.' + Writer.config.editorClass);
     if (!ed) continue;
+    /* Read layout rects before mutating the overlay layer to avoid thrashing. */
     base = papers[i].getBoundingClientRect();
+    pending = [];
     /* ↵ at real line breaks (a trailing placeholder <br> is not one) */
     brs = ed.querySelectorAll('br');
     for (j = 0; j < brs.length; j++) {
@@ -103,7 +104,7 @@ Writer.marks.redraw = function redraw() {
       if (Writer.marks.isTrailing(br, block)) continue;
       rc = br.getBoundingClientRect();
       if (!rc.height) continue;
-      Writer.marks.put(layer, base, '↵', rc.left + 1, rc.top, rc.height);
+      pending.push(['↵', rc.left + 1, rc.top, rc.height]);
     }
     /* ¶ at the end of each paragraph (not on a piece that continues on the next page) */
     blocks = ed.querySelectorAll('p, li, h1, h2, h3, h4, h5, h6, blockquote, pre, div:not(:has(p, div, li))');
@@ -111,8 +112,15 @@ Writer.marks.redraw = function redraw() {
       block = blocks[j];
       if (Writer.marks.continuesNext(block, ed)) continue;
       rc = Writer.marks.endRect(block);
-      Writer.marks.put(layer, base, '¶', rc.x + 1, rc.top, rc.h);
+      pending.push(['¶', rc.x + 1, rc.top, rc.h]);
     }
+    layer = layer || Writer.marks.layerFor(papers[i]);
+    frag = document.createDocumentFragment();
+    for (j = 0; j < pending.length; j++) {
+      Writer.marks.put(frag, base, pending[j][0], pending[j][1], pending[j][2], pending[j][3]);
+    }
+    layer.textContent = '';
+    layer.appendChild(frag);
   }
 };
 

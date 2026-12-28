@@ -341,8 +341,17 @@ Writer.indent.init = function init() {
     else if (!I.drag && I.lastV) I.sync(I.lastV, live);
     return out;
   };
-  document.addEventListener('selectionchange', function () { if (!I.drag) I.sync(); });
-  document.addEventListener('input', function () { if (!I.drag) I.sync(); });
+  var syncRaf = 0;
+  var scheduleSync = function () {
+    if (I.drag || syncRaf) return;
+    var raf = window.requestAnimationFrame || function (fn) { return setTimeout(fn, 16); };
+    syncRaf = raf(function () {
+      syncRaf = 0;
+      if (!I.drag) I.sync();
+    });
+  };
+  document.addEventListener('selectionchange', scheduleSync);
+  document.addEventListener('input', scheduleSync);
   I.sync();
 };
 
