@@ -43,11 +43,17 @@
     return typeof window !== 'undefined' && !!(window.FsDrives && window.FsDrives.hasLocal);
   };
 
+  function isSafeSeg(s) {
+    return typeof s === 'string' && s.length > 0 && s !== '.' && s !== '..' && !/[\\/\u0000-\u001f]/.test(s);
+  }
   function dirFor(dest, create) {
     var drives = window.FsDrives;
     return drives.handle(dest.drive).then(function (dir) {
       if (!dir) fail('The Hub drive is not available.');
       var parts = String(dest.path || '').split('/').filter(Boolean);
+      for (var p = 0; p < parts.length; p++) {
+        if (!isSafeSeg(parts[p])) fail('Invalid folder path.');
+      }
       var i = 0;
       function next() {
         if (i >= parts.length) return dir;
@@ -385,6 +391,7 @@
       if (file.size > N.MAX) { toast('This .' + ext + ' file is too large.'); return Promise.resolve(false); }
       if (!opts.quiet) toast('Opening ' + (file.name || 'file') + '\u2026');
       return file.text().then(function (text) {
+        if (typeof text !== 'string' || text.length > N.MAX) fail('This .' + ext + ' file is too large.');
         var doc = spec.parse(text);
         return enqueue(function () {
           return saveNow({}).catch(function () {}).then(function () {
@@ -407,6 +414,10 @@
     };
     N.openRef = function openRef(ref, opts) {
       if (!window.FsRef) return Promise.resolve(false);
+      if (!ref || !isSafeSeg(ref.name || '')) {
+        toast('Could not open file');
+        return Promise.resolve(false);
+      }
       return window.FsRef.resolve(ref).then(function (got) {
         return got.file.getFile().then(function (file) {
           return N.openFile(file, { kind: 'hub', drive: ref.drive, path: ref.path || '', name: ref.name }, opts);

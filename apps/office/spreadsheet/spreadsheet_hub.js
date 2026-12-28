@@ -27,9 +27,13 @@ SHEET_INIT.push(function () {   /* runs in boot(), after initRibbon() */
   var lastTitle = null, lastTab = null;
   H.tabs = [{ id: "file", label: "File", menu: true }].concat(SHEET_RIBBON_TABS.map(function (t) { return { id: t.id, label: t.label }; }));
 
-  function post(msg) { try { window.parent.postMessage(Object.assign({ v: H.V }, msg), "*"); } catch (e) {} }
+  function targetOrigin() {
+    return location.protocol === 'file:' || location.origin === 'null' ? '*' : location.origin;
+  }
+  function post(msg) { try { window.parent.postMessage(Object.assign({ v: H.V }, msg), targetOrigin()); } catch (e) {} }
   function originOk(origin) {
-    return origin === location.origin || origin === "null" || location.origin === "null" || String(origin).indexOf("file:") === 0;
+    if (location.origin === 'null') return origin === 'null' || String(origin).indexOf('file:') === 0;
+    return origin === location.origin;
   }
   function fm() { return document.getElementById("of-file-menu"); }
   function isFileOpen() { var m = fm(); return !!(m && !m.hidden); }
@@ -133,7 +137,7 @@ SHEET_INIT.push(function () {   /* runs in boot(), after initRibbon() */
     if (e.source !== window.parent || !originOk(e.origin)) return;
     var d = e.data;
     if (!d || typeof d !== "object") return;
-    if (d.type === "hub-settings") { if (SHEET_SETTINGS) SHEET_SETTINGS.open(); return; }
+    if (d.type === "hub-settings" && (d.v === undefined || d.v === H.V)) { if (SHEET_SETTINGS) SHEET_SETTINGS.open(); return; }
     if (d.v !== H.V) return;
     if (d.type === "hub-hello") {
       if (!H.linked) { H.linked = true; document.body.classList.add("in-hub"); }

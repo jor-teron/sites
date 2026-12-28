@@ -132,8 +132,5 @@ body.in-hub .topbar { display: none; }
 body.dark .file-item .icon-sun { display: inline-flex; }
 body.dark .file-item .icon-moon { display: none; }
 
-/* GUI Phase 2: hide duplicate ribbon Undo/Redo (Quick Access bar holds them) and tint Delete red. */
+/* GUI Phase 2: hide duplicate ribbon Undo/Redo (Quick Access bar holds them). Danger Delete style lives in shared/office-tools.css. */
 .ribbon-history-group { display: none; }
-.file-item-danger { color: #d93636; }
-body.dark .file-item-danger { color: #ff8a8a; }
-.file-item-danger:hover, .file-item-danger:focus-visible { background: rgba(217, 54, 54, 0.1); }

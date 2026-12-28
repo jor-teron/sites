@@ -75,3 +75,6 @@
 .file-item svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
 .file-item:hover, .file-item:focus-visible { background: var(--btn-hover); outline: none; }
 .file-sep { height: 1px; margin: 5px 6px; background: var(--border-light); }
+.file-item-danger { color: #d93636; }
+body.dark .file-item-danger { color: #ff8a8a; }
+.file-item-danger:hover, .file-item-danger:focus-visible { background: rgba(217, 54, 54, 0.1); }
