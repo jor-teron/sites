@@ -29,6 +29,7 @@
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   const R = PE.pix, L = PE.layers, Sel = PE.select, M = PE.masks;
   const TS = 256;                                                  // tile size
+  const MAX_RADIUS = 192;                                          // max brush radius in patch px (prevents OOM on zoomed-out/tiny layers)
   const TOOLS = [['heal', 'Healing'], ['clone', 'Clone'], ['redeye', 'Red-eye'], ['blur', 'Blur'], ['smudge', 'Smudge']];
   const RT = PE.retouch = { on: false, tool: 'heal', size: 40, hard: 50, str: { heal: 100, clone: 100, redeye: 100, blur: 60, smudge: 60 },
     aligned: true, src: null, offset: null, setSrc: false, stroke: null, live: null };
@@ -56,18 +57,23 @@
   }
   // Tiles from a full RGBA array; reuse old tiles where nothing changed (dirty: Set of tile indexes, or null = all).
   function putPatch(w, h, data, old, dirty) {
-    const tiles = [];
+    const tiles = []; let semi = false;
     forTiles(w, h, (t, tx, ty, tw, th) => {
-      if (old && dirty && !dirty.has(t)) { tiles[t] = old.tiles[t] || null; return; }
+      if (old && dirty && !dirty.has(t)) {
+        const reused = old.tiles[t] || null;
+        tiles[t] = reused;
+        if (reused && !semi) { for (let i = 3; i < reused.length; i += 4) if (reused[i] && reused[i] < 255) { semi = true; break; } }
+        return;
+      }
       const d = new Uint8ClampedArray(tw * th * 4); let any = false;
       for (let y = 0; y < th; y++) {
         const s = ((ty + y) * w + tx) * 4; d.set(data.subarray(s, s + tw * 4), y * tw * 4);
       }
-      for (let i = 3; i < d.length; i += 4) if (d[i]) { any = true; break; }
+      for (let i = 3; i < d.length; i += 4) { const a = d[i]; if (a) { any = true; if (a < 255) semi = true; } }
       tiles[t] = any ? d : null;
     });
     if (!tiles.some(Boolean)) return null;
-    const k = 'p' + (++R.seq); R.bufs.set(k, { w, h, rgba: true, tiles }); return k;
+    const k = 'p' + (++R.seq); R.bufs.set(k, { w, h, rgba: true, tiles, hasSemi: semi }); return k;
   }
   function patchData(b) {                                          // full RGBA array of a patch
     const d = new Uint8ClampedArray(b.w * b.h * 4);
@@ -101,21 +107,40 @@
   function composite(id, bitmap, w, h) {
     const pc = patchCanvas(id); if (!pc) return null;
     const live = RT.live && RT.live.id === id;
-    const sig = live ? 'live' + RT.live.n : patchOf(tgt(id));
+    const pKey = live ? null : patchOf(tgt(id));
+    const sig = live ? 'live' + RT.live.n : pKey;
     let e = comps.get(id);
     if (e && e.sig === sig && e.bm === bitmap && !live) return e.c;
-    if (!e) { e = { c: canvas(w, h) }; comps.set(id, e); }
+    if (!e) { e = { c: canvas(w, h), mask: null }; comps.set(id, e); }
     if (e.c.width !== w || e.c.height !== h) { e.c.width = w; e.c.height = h; }
     const x = e.c.getContext('2d'); x.clearRect(0, 0, w, h);
     x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
-    x.drawImage(bitmap, 0, 0, w, h); x.drawImage(pc, 0, 0, w, h);
+    x.drawImage(bitmap, 0, 0, w, h);
+    const hasSemi = live ? !!RT.live.hasSemi : !!(pKey && R.get(pKey) && R.get(pKey).hasSemi);
+    if (hasSemi) {
+      // Replace patched pixels instead of double-compositing semi-transparent alpha.
+      if (!e.mask) e.mask = canvas(pc.width, pc.height);
+      if (e.mask.width !== pc.width || e.mask.height !== pc.height) { e.mask.width = pc.width; e.mask.height = pc.height; }
+      const pData = pc.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, pc.width, pc.height);
+      const md = pData.data;
+      for (let i = 3; i < md.length; i += 4) md[i] = md[i] ? 255 : 0;
+      e.mask.getContext('2d').putImageData(pData, 0, 0);
+      x.globalCompositeOperation = 'destination-out';
+      x.drawImage(e.mask, 0, 0, w, h);
+      x.globalCompositeOperation = 'source-over';
+    }
+    x.drawImage(pc, 0, 0, w, h);
     e.sig = sig; e.bm = bitmap;
     return e.c;
   }
   function freeComps() {                                           // drop composites no current target uses
     for (const [id, e] of [...comps]) {
       const t = id === 'bg' ? (S.photo ? L.bg() : null) : L.get(id);
-      if (!t || (!patchOf(t) && !(RT.live && RT.live.id === id))) { e.c.width = e.c.height = 0; comps.delete(id); }
+      if (!t || (!patchOf(t) && !(RT.live && RT.live.id === id))) {
+        e.c.width = e.c.height = 0;
+        if (e.mask) e.mask.width = e.mask.height = 0;
+        comps.delete(id);
+      }
     }
   }
   const hasBg = () => !!S.photo && !!patchCanvas('bg');
@@ -149,8 +174,8 @@
   function radiusIn(id, Mp, z) {
     const ppp = Math.sqrt(Math.abs(Mp.A * Mp.D - Mp.B * Mp.C)) || 1;
     let r = (RT.size / 2) / ppp;
-    if (id === 'bg') return Math.max(0.5, r * z.w / S.photo.w);
-    const l = L.get(id); r /= (l.scale || 1); return Math.max(0.5, r * z.w / Math.max(1, l.w));
+    if (id === 'bg') return Math.max(0.5, Math.min(MAX_RADIUS, r * z.w / S.photo.w));
+    const l = L.get(id); r /= (l.scale || 1); return Math.max(0.5, Math.min(MAX_RADIUS, r * z.w / Math.max(1, l.w)));
   }
   function selWeights(id, z) {                                     // Uint8Array at patch size, or null = everywhere
     const k = Sel.key(); if (!k) return null;
@@ -184,7 +209,7 @@
     else if (old) { lx.drawImage(R.canvas(ok), 0, 0, z.w, z.h); LD = lx.getImageData(0, 0, z.w, z.h); }
     else LD = lx.createImageData(z.w, z.h);
     lx.putImageData(LD, 0, 0);
-    RT.live = { id, c: lc, n: 0 };
+    RT.live = { id, c: lc, n: 0, hasSemi: !!(old && old.hasSemi) };
     return { id, z, W: W.data, O: new Uint8ClampedArray(W.data), LD, lx, sel: selWeights(id, z), dirty: new Set(), old: keep ? old : null, last: null, carry: null };
   }
   function finish(st) {
@@ -202,20 +227,23 @@
     const w = st.z.w, W = st.W, D = st.LD.data;
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const i = y * w + x; if (!touched[(y - y0) * (x1 - x0 + 1) + (x - x0)]) continue;
-      const o = i * 4; D[o] = W[o]; D[o + 1] = W[o + 1]; D[o + 2] = W[o + 2]; D[o + 3] = Math.max(W[o + 3], 1);
+      const o = i * 4, a = W[o + 3]; D[o] = W[o]; D[o + 1] = W[o + 1]; D[o + 2] = W[o + 2]; D[o + 3] = a;
+      if (a > 0 && a < 255 && RT.live) RT.live.hasSemi = true;
       st.dirty.add(Math.floor(y / TS) * Math.ceil(w / TS) + Math.floor(x / TS));
     }
     st.lx.putImageData(st.LD, 0, 0, x0, y0, x1 - x0 + 1, y1 - y0 + 1);
     RT.live.n++;
   }
   function meanAt(O, w, h, cx, cy, r) {
-    const m = [0, 0, 0]; let n = 0, s = Math.max(1, Math.floor(r / 6));
+    const m = [0, 0, 0]; let wtSum = 0, s = Math.max(1, Math.floor(r / 6));
     for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(h - 1, Math.ceil(cy + r)); y += s)
       for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(w - 1, Math.ceil(cx + r)); x += s) {
         if ((x - cx) * (x - cx) + (y - cy) * (y - cy) > r * r) continue;
-        const o = (y * w + x) * 4; m[0] += O[o]; m[1] += O[o + 1]; m[2] += O[o + 2]; n++;
+        const o = (y * w + x) * 4, wt = O[o + 3] / 255;
+        if (!wt) continue;
+        m[0] += O[o] * wt; m[1] += O[o + 1] * wt; m[2] += O[o + 2] * wt; wtSum += wt;
       }
-    return n ? [m[0] / n, m[1] / n, m[2] / n] : null;
+    return wtSum > 0 ? [m[0] / wtSum, m[1] / wtSum, m[2] / wtSum] : null;
   }
   function dab(st, c, r) {
     const { w, h } = st.z, W = st.W, O = st.O, sel = st.sel, tool = RT.tool, k = RT.str[tool] / 100;
@@ -227,51 +255,65 @@
       ox = Math.round(st.off.x); oy = Math.round(st.off.y);
       if (tool === 'heal') { const a = meanAt(O, w, h, c.x + ox, c.y + oy, r), b = meanAt(O, w, h, c.x, c.y, r); if (a && b) shift = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; }
     } else if (tool === 'blur') {
-      kb = Math.max(1, Math.round(r / 5));
+      kb = Math.max(1, Math.round(Math.min(MAX_RADIUS, r) / 5));
       const bx0 = Math.max(0, x0 - kb), by0 = Math.max(0, y0 - kb), bx1 = Math.min(w - 1, x1 + kb), by1 = Math.min(h - 1, y1 + kb), ew = bx1 - bx0 + 1, eh = by1 - by0 + 1;
-      const tmp = new Float32Array(ew * eh * 3), out = new Float32Array(ew * eh * 3);
-      for (let y = 0; y < eh; y++) for (let ch = 0; ch < 3; ch++) {   // horizontal box
+      const tmp = new Float32Array(ew * eh * 4), out = new Float32Array(ew * eh * 4);
+      for (let y = 0; y < eh; y++) for (let ch = 0; ch < 4; ch++) {   // horizontal premultiplied box
         let s = 0, n = 0;
         for (let x = -kb; x < ew + kb; x++) {
-          const xi = x + kb; if (xi >= 0 && xi < ew) { s += W[((by0 + y) * w + bx0 + xi) * 4 + ch]; n++; }
-          const xo = x - kb - 1; if (xo >= 0 && xo < ew) { s -= W[((by0 + y) * w + bx0 + xo) * 4 + ch]; n--; }
-          if (x >= 0 && x < ew) tmp[(y * ew + x) * 3 + ch] = s / n;
+          const xi = x + kb;
+          if (xi >= 0 && xi < ew) { const pi = ((by0 + y) * w + bx0 + xi) * 4, wa = W[pi + 3] / 255; s += ch === 3 ? wa : W[pi + ch] * wa; n++; }
+          const xo = x - kb - 1;
+          if (xo >= 0 && xo < ew) { const po = ((by0 + y) * w + bx0 + xo) * 4, wa = W[po + 3] / 255; s -= ch === 3 ? wa : W[po + ch] * wa; n--; }
+          if (x >= 0 && x < ew) tmp[(y * ew + x) * 4 + ch] = s / n;
         }
       }
-      for (let x = 0; x < ew; x++) for (let ch = 0; ch < 3; ch++) {   // vertical box
+      for (let x = 0; x < ew; x++) for (let ch = 0; ch < 4; ch++) {   // vertical premultiplied box
         let s = 0, n = 0;
         for (let y = -kb; y < eh + kb; y++) {
-          const yi = y + kb; if (yi >= 0 && yi < eh) { s += tmp[(yi * ew + x) * 3 + ch]; n++; }
-          const yo = y - kb - 1; if (yo >= 0 && yo < eh) { s -= tmp[(yo * ew + x) * 3 + ch]; n--; }
-          if (y >= 0 && y < eh) out[(y * ew + x) * 3 + ch] = s / n;
+          const yi = y + kb; if (yi >= 0 && yi < eh) { s += tmp[(yi * ew + x) * 4 + ch]; n++; }
+          const yo = y - kb - 1; if (yo >= 0 && yo < eh) { s -= tmp[(yo * ew + x) * 4 + ch]; n--; }
+          if (y >= 0 && y < eh) out[(y * ew + x) * 4 + ch] = s / n;
         }
       }
       blur = { out, ew, bx0, by0 };
     } else if (tool === 'smudge' && !st.carry) {
-      st.carry = { r: Math.ceil(r), d: new Float32Array((2 * Math.ceil(r) + 1) ** 2 * 3).fill(-1) };
+      const cr = Math.min(MAX_RADIUS, Math.ceil(r));
+      st.carry = { r: cr, d: new Float32Array((2 * cr + 1) ** 2 * 4).fill(-1) };
     }
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const d = Math.hypot(x + 0.5 - c.x, y + 0.5 - c.y); if (d >= r) continue;
       const o = (y * w + x) * 4;
       let a = fall(d, r) * k * (sel ? sel[y * w + x] / 255 : 1); if (a <= 0) continue;
-      let v0, v1, v2;
+      let v0, v1, v2, v3;
       if (tool === 'clone' || tool === 'heal') {
         const sx = x + ox, sy = y + oy; if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
-        const so = (sy * w + sx) * 4; v0 = O[so]; v1 = O[so + 1]; v2 = O[so + 2];
+        const so = (sy * w + sx) * 4; v0 = O[so]; v1 = O[so + 1]; v2 = O[so + 2]; v3 = O[so + 3];
         if (shift) { v0 += shift[0]; v1 += shift[1]; v2 += shift[2]; }
       } else if (tool === 'blur') {
-        const bo = ((y - blur.by0) * blur.ew + (x - blur.bx0)) * 3; v0 = blur.out[bo]; v1 = blur.out[bo + 1]; v2 = blur.out[bo + 2];
-      } else {                                                    // smudge: carry the colour along
+        const bo = ((y - blur.by0) * blur.ew + (x - blur.bx0)) * 4, ba = blur.out[bo + 3];
+        if (ba > 1e-4) { v0 = blur.out[bo] / ba; v1 = blur.out[bo + 1] / ba; v2 = blur.out[bo + 2] / ba; }
+        else { v0 = v1 = v2 = 0; }
+        v3 = ba * 255;
+      } else {                                                    // smudge: carry premultiplied RGBA along
         const cr = st.carry.r, ci = Math.round(x - c.x) + cr, cj = Math.round(y - c.y) + cr;
         if (ci < 0 || cj < 0 || ci > 2 * cr || cj > 2 * cr) continue;
-        const co = (cj * (2 * cr + 1) + ci) * 3, cd = st.carry.d;
-        if (cd[co] < 0) { cd[co] = W[o]; cd[co + 1] = W[o + 1]; cd[co + 2] = W[o + 2]; continue; }
-        v0 = cd[co]; v1 = cd[co + 1]; v2 = cd[co + 2];
-        const n0 = W[o] + (v0 - W[o]) * a, n1 = W[o + 1] + (v1 - W[o + 1]) * a, n2 = W[o + 2] + (v2 - W[o + 2]) * a;
-        cd[co] = n0; cd[co + 1] = n1; cd[co + 2] = n2;
-        W[o] = n0; W[o + 1] = n1; W[o + 2] = n2; touched[(y - y0) * bw + x - x0] = 1; continue;
+        const co = (cj * (2 * cr + 1) + ci) * 4, cd = st.carry.d, da = W[o + 3] / 255;
+        const p0 = W[o] * da, p1 = W[o + 1] * da, p2 = W[o + 2] * da;
+        if (cd[co + 3] < 0) { cd[co] = p0; cd[co + 1] = p1; cd[co + 2] = p2; cd[co + 3] = da; continue; }
+        const n0 = p0 + (cd[co] - p0) * a, n1 = p1 + (cd[co + 1] - p1) * a, n2 = p2 + (cd[co + 2] - p2) * a, na = da + (cd[co + 3] - da) * a;
+        cd[co] = n0; cd[co + 1] = n1; cd[co + 2] = n2; cd[co + 3] = na;
+        if (na > 1e-4) { W[o] = n0 / na; W[o + 1] = n1 / na; W[o + 2] = n2 / na; } else { W[o] = W[o + 1] = W[o + 2] = 0; }
+        W[o + 3] = na * 255; touched[(y - y0) * bw + x - x0] = 1; continue;
       }
-      W[o] += (v0 - W[o]) * a; W[o + 1] += (v1 - W[o + 1]) * a; W[o + 2] += (v2 - W[o + 2]) * a;
+      const da = W[o + 3] / 255, sa = v3 / 255, outA = da + (sa - da) * a;
+      if (outA > 1e-4) {
+        const p0 = W[o] * da, p1 = W[o + 1] * da, p2 = W[o + 2] * da;
+        W[o] = (p0 + (v0 * sa - p0) * a) / outA;
+        W[o + 1] = (p1 + (v1 * sa - p1) * a) / outA;
+        W[o + 2] = (p2 + (v2 * sa - p2) * a) / outA;
+      } else { W[o] = W[o + 1] = W[o + 2] = 0; }
+      W[o + 3] = outA * 255;
       touched[(y - y0) * bw + x - x0] = 1;
     }
     commitRect(st, x0, y0, x1, y1, touched);
@@ -295,7 +337,8 @@
     const touched = new Uint8Array((x1 - x0 + 1) * (y1 - y0 + 1)); let n = 0;
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const e = ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2; if (e >= 1) continue;
-      const o = (y * w + x) * 4, R0 = W[o], g = W[o + 1], bl = W[o + 2], m = (g + bl) / 2;
+      const o = (y * w + x) * 4; if (W[o + 3] < 128) continue;
+      const R0 = W[o], g = W[o + 1], bl = W[o + 2], m = (g + bl) / 2;
       if (R0 < 50 || R0 < m * 1.4) continue;
       const red = Math.min(1, (R0 - m * 1.4) / 50), edge = e < 0.7 ? 1 : (1 - e) / 0.3;
       const a2 = red * edge * k * (sel ? sel[y * w + x] / 255 : 1); if (a2 <= 0) continue;

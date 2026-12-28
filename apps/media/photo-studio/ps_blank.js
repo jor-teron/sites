@@ -98,10 +98,17 @@
     }
     return pat;
   }
+  function needsChecker() {
+    if (!S.photo || !PE.view.shown || PE.crop.active) return false;
+    if (S.photo.blank && S.photo.blank.bg === 'clear') return true;
+    const L = PE.layers;
+    if (L && ((L.bgMasked && L.bgMasked()) || (L.bg && (!L.bg().visible || L.bg().opacity < 1)))) return true;
+    return S.photo.type === 'image/png' || S.photo.type === 'image/webp' || S.photo.type === 'image/gif';
+  }
   function hookRender() {
     const V = PE.view, canvas = $('view'), ctx = canvas.getContext('2d'), orig = V.renderNow;
     V.renderNow = () => {
-      if (!(S.photo && S.photo.blank && S.photo.blank.bg === 'clear' && V.shown) || PE.crop.active) return orig();
+      if (!needsChecker()) return orig();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.fillStyle = C.colors.stage; ctx.fillRect(0, 0, canvas.width, canvas.height);
       const r = V.imageRect(), d = V.dpr;
