@@ -137,15 +137,24 @@
     }
     return { bytes: bytes, text: function (nm) { return bytes(nm).then(function (x) { return x ? utf8(x) : null; }); }, dir: dir, find: find };
   }
-  function zipJs(buf) {
-    var load = (root && root.JSZip) ? Promise.resolve(root.JSZip) : new Promise(function (res, rej) {
+  var jszipPromise = null;
+  function loadJsZip() {
+    if (root && root.JSZip) return Promise.resolve(root.JSZip);
+    if (jszipPromise) return jszipPromise;
+    jszipPromise = new Promise(function (res, rej) {
       if (!root || !root.document) return rej(fail('Could not load the zip library'));
       var s = root.document.createElement('script'); s.src = R.jszipUrl;
       s.onload = function () { root.JSZip ? res(root.JSZip) : rej(fail('Could not load the zip library')); };
       s.onerror = function () { rej(fail('Could not load the zip library')); };
       root.document.head.appendChild(s);
+    }).catch(function (err) {
+      jszipPromise = null;
+      throw err;
     });
-    return load.then(function (J) { return J.loadAsync(buf); }).then(function (z) {
+    return jszipPromise;
+  }
+  function zipJs(buf) {
+    return loadJsZip().then(function (J) { return J.loadAsync(buf); }).then(function (z) {
       function find(name) {
         name = String(name || '').replace(/^\.\//, '').replace(/^\/+/, '');
         if (z.file(name)) return name;
@@ -744,6 +753,9 @@
         if (!MIME[ext]) return Promise.resolve('');
         return zip.bytes(j.path).then(function (by) {
           if (!by) return '';
+          if (root && root.Writer && root.Writer.image && root.Writer.image.load && typeof Blob !== 'undefined') {
+            return root.Writer.image.load(new Blob([by], { type: MIME[ext] })).catch(function () { return ''; });
+          }
           return dataUrl(by, MIME[ext]);
         }).catch(function () { return ''; });
       })).then(function (urls) {

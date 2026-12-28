@@ -434,7 +434,10 @@ Writer.paste.wantChip = function wantChip(plan, html) {
 Writer.paste.dataBlob = function dataBlob(url) {
   var m = /^data:([^;,]+);base64,([\s\S]*)$/i.exec(String(url || ''));
   if (!m) return null;
-  var bin = atob(m[2].replace(/\s+/g, '')), n = bin.length, u = new Uint8Array(n);
+  var bin;
+  try { bin = atob(m[2].replace(/\s+/g, '')); }
+  catch (e) { return null; }
+  var n = bin.length, u = new Uint8Array(n);
   for (var i = 0; i < n; i++) u[i] = bin.charCodeAt(i);
   return new Blob([u], { type: m[1].toLowerCase() });
 };
@@ -504,9 +507,23 @@ Writer.paste.handle = function handle(e) {
   P.shiftUntil = 0;
   var file = (!html && !text && cd.files && cd.files.length) ? P.imageFile(cd) : null;
   var plan = P.plan({ html: html, text: text, hasFile: !!(cd.files && cd.files.length && Writer.image), plainOnly: plainOnly });
+  function captureDoc() {
+    return {
+      ed: Writer.pages && Writer.pages.firstEditor ? Writer.pages.firstEditor() : null,
+      name: Writer.storage && Writer.storage.currentName ? Writer.storage.currentName() : ''
+    };
+  }
+  function sameDoc(snap) {
+    if (typeof document !== 'undefined' && document.body && document.body.classList.contains('writer-empty')) return false;
+    var curEd = Writer.pages && Writer.pages.firstEditor ? Writer.pages.firstEditor() : null;
+    var curName = Writer.storage && Writer.storage.currentName ? Writer.storage.currentName() : '';
+    return curEd === snap.ed && curName === snap.name;
+  }
   if (plan === 'image') {
     if (file) {
+      var imgSnap = captureDoc();
       Writer.image.load(file).then(function (url) {
+        if (!sameDoc(imgSnap)) return;
         Writer.history.checkpoint(); P.replaceSel(); Writer.image.insert(url); Writer.history.commit();
       }).catch(function () { P.toast('Could not read the pasted image'); });
     }
@@ -526,7 +543,9 @@ Writer.paste.handle = function handle(e) {
   var chip = P.wantChip(plan, html);
   if (P.bigImgs(safe).length && Writer.image && Writer.image.load) {
     /* very big pictures: downscale first, then insert as its own undo step */
+    var pasteSnap = captureDoc();
     P.shrink(safe).then(function (small) {
+      if (!sameDoc(pasteSnap)) return;
       Writer.history.checkpoint(); P.replaceSel(); P.insertHtml(small); Writer.history.commit();
       if (chip) P.showChip(text);
     });

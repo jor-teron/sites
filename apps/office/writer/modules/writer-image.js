@@ -40,17 +40,23 @@ Writer.image.load = function load(file, maxSide) {
         w = Math.max(1, Math.round(w * sc)); h = Math.max(1, Math.round(h * sc));
       } else if (w > I.MAX_W) { h = Math.round(h * I.MAX_W / w); w = I.MAX_W; }
       var c = document.createElement('canvas'); c.width = w; c.height = h;
-      var g = c.getContext('2d'); g.drawImage(im, 0, 0, w, h);
-      var alpha = false;
-      if (/png|gif|webp/.test(file.type)) {
-        var d = g.getImageData(0, 0, w, h).data;
-        for (var i = 3; i < d.length; i += 16) if (d[i] < 250) { alpha = true; break; }
+      try {
+        var g = c.getContext('2d'); g.drawImage(im, 0, 0, w, h);
+        var alpha = false;
+        if (/png|gif|webp/.test(file.type)) {
+          var d = g.getImageData(0, 0, w, h).data;
+          for (var i = 3; i < d.length; i += 16) if (d[i] < 250) { alpha = true; break; }
+        }
+        var png = alpha ? c.toDataURL('image/png') : null;
+        if (png && png.length * 0.75 <= I.PNG_MAX) return res(png);
+        g.globalCompositeOperation = 'destination-over';   /* JPEG: white behind transparency */
+        g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
+        res(c.toDataURL('image/jpeg', I.Q));
+      } catch (err) {
+        rej(err);
+      } finally {
+        c.width = 0; c.height = 0;
       }
-      var png = alpha ? c.toDataURL('image/png') : null;
-      if (png && png.length * 0.75 <= I.PNG_MAX) return res(png);
-      g.globalCompositeOperation = 'destination-over';   /* JPEG: white behind transparency */
-      g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
-      res(c.toDataURL('image/jpeg', I.Q));
     };
     im.onerror = function () { URL.revokeObjectURL(url); rej(new Error('unreadable image')); };
     im.src = url;

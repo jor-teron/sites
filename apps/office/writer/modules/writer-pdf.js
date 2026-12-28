@@ -77,8 +77,12 @@ Writer.pdf.download = function download() {
       logging: false,
       onclone: onclone
     }).then(function (canvas) {
-      if (i > 0) doc.addPage([Math.min(w, h), Math.max(w, h)], landscape ? 'landscape' : 'portrait');
-      doc.addImage(canvas.toDataURL('image/jpeg', cfg.pdfJpegQuality), 'JPEG', 0, 0, w, h, undefined, 'FAST');
+      try {
+        if (i > 0) doc.addPage([Math.min(w, h), Math.max(w, h)], landscape ? 'landscape' : 'portrait');
+        doc.addImage(canvas.toDataURL('image/jpeg', cfg.pdfJpegQuality), 'JPEG', 0, 0, w, h, undefined, 'FAST');
+      } finally {
+        canvas.width = 0; canvas.height = 0;
+      }
       i++;
       next();
     }).catch(function (err) {

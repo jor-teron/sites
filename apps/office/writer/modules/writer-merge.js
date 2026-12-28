@@ -50,7 +50,13 @@ Writer.merge = {
       var raw = JSON.parse(localStorage.getItem(M.settingsKey) || 'null');
       if (raw && typeof raw === 'object') {
         var s = M.settings;
-        if (raw.src && typeof raw.src === 'object' && typeof raw.src.name === 'string') s.src = raw.src;
+        if (raw.src && typeof raw.src === 'object' && typeof raw.src.name === 'string') {
+          if (raw.src.kind === 'drive' && typeof raw.src.drive === 'string' && typeof raw.src.path === 'string') {
+            s.src = { kind: 'drive', drive: raw.src.drive, path: raw.src.path, name: raw.src.name };
+          } else if (raw.src.kind === 'local') {
+            s.src = { kind: 'local', name: raw.src.name };
+          }
+        }
         if (['auto', ',', ';', '\t'].indexOf(raw.delim) !== -1) s.delim = raw.delim;
         if (typeof raw.pattern === 'string') s.pattern = raw.pattern.slice(0, 200);
         if (raw.fmt === 'zip' || raw.fmt === 'combined') s.fmt = raw.fmt;

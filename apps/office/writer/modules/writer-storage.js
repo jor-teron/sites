@@ -50,7 +50,17 @@ Writer.storage.open = function open() {
           db.createObjectStore(cfg.storeName, { keyPath: 'name' });
         }
       };
-      req.onsuccess = function () { resolve(req.result); };
+      req.onsuccess = function () {
+        var db = req.result;
+        db.onversionchange = function () {
+          try { db.close(); } catch (e) {}
+          if (Writer.storage.dbPromise === p) Writer.storage.dbPromise = null;
+        };
+        db.onclose = function () {
+          if (Writer.storage.dbPromise === p) Writer.storage.dbPromise = null;
+        };
+        resolve(db);
+      };
       /* (before HO2) req.onerror = function () { reject(req.error); }; */
       req.onerror = function () { reject(req.error || new Error('IndexedDB failed')); };
     } catch (e) { reject(e); }

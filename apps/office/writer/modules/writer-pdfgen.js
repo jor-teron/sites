@@ -126,13 +126,14 @@ Writer.pdfgen = (function () {
     var src = im.getAttribute('src') || '';
     var m = /^data:image\/(png|jpe?g)/i.exec(src);
     if (m) return { data: src, fmt: /png/i.test(m[1]) ? 'PNG' : 'JPEG' };
+    var c = document.createElement('canvas');
     try {   /* GIF / WebP / SVG / files: redraw as PNG (may fail on file:// for non-data src) */
-      var c = document.createElement('canvas');
       c.width = im.naturalWidth || im.width; c.height = im.naturalHeight || im.height;
       if (!c.width || !c.height) return null;
       c.getContext('2d').drawImage(im, 0, 0);
       return { data: c.toDataURL('image/png'), fmt: 'PNG' };
     } catch (e) { return null; }
+    finally { c.width = 0; c.height = 0; }
   }
 
   /* -------------------------------------------- collect draw ops
@@ -460,22 +461,30 @@ Writer.pdfgen = (function () {
         return window.html2canvas(box.ed, { scale: c.pdfScale || 2, backgroundColor: '#ffffff', logging: false, useCORS: true });
       }).then(function (cv) {
         box.paper.remove();
-        var sc = cv.width / box.ed.offsetWidth, n = Math.max(1, Math.ceil(cv.height / sc / pageHpx - 0.01));
-        for (var k = 0; k < n; k++) {
-          if (!firstPage) doc.addPage([Math.min(g.w, g.h), Math.max(g.w, g.h)], g.land ? 'landscape' : 'portrait');
-          firstPage = false;
-          var sl = document.createElement('canvas'), hpx = Math.min(pageHpx * sc, cv.height - k * pageHpx * sc);
-          sl.width = cv.width; sl.height = Math.max(1, Math.round(hpx));
-          var cx = sl.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, sl.width, sl.height);
-          cx.drawImage(cv, 0, -Math.round(k * pageHpx * sc));
-          doc.addImage(sl.toDataURL('image/jpeg', c.pdfJpegQuality || 0.92), 'JPEG', g.ml, g.mt, sl.width / sc * PX_MM, sl.height / sc * PX_MM, undefined, 'FAST');
-          if (part.hf) {   /* header / footer text still real text when it is Latin */
-            /* (before DW11) if (latinOk(part.hf.head.join('') + part.hf.foot.join(''))) { drawHf(doc, g, part.hf.head, true, k + 1, n); drawHf(doc, g, part.hf.foot, false, k + 1, n); } */
-            var pics = partPics(part);
-            /* (before DW13c) ... drawHf(doc, g, part.hf.head, true, k + 1, n, pics && pics.head, cache); drawHf(doc, g, part.hf.foot, false, k + 1, n, pics && pics.foot, cache); } */
-            var al2 = partAligns(part);
-            if (latinOk(part.hf.head.join('') + part.hf.foot.join(''))) { drawHf(doc, g, part.hf.head, true, k + 1, n, pics && pics.head, cache, al2.head); drawHf(doc, g, part.hf.foot, false, k + 1, n, pics && pics.foot, cache, al2.foot); }
+        try {
+          var sc = cv.width / box.ed.offsetWidth, n = Math.max(1, Math.ceil(cv.height / sc / pageHpx - 0.01));
+          for (var k = 0; k < n; k++) {
+            if (!firstPage) doc.addPage([Math.min(g.w, g.h), Math.max(g.w, g.h)], g.land ? 'landscape' : 'portrait');
+            firstPage = false;
+            var sl = document.createElement('canvas'), hpx = Math.min(pageHpx * sc, cv.height - k * pageHpx * sc);
+            try {
+              sl.width = cv.width; sl.height = Math.max(1, Math.round(hpx));
+              var cx = sl.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, sl.width, sl.height);
+              cx.drawImage(cv, 0, -Math.round(k * pageHpx * sc));
+              doc.addImage(sl.toDataURL('image/jpeg', c.pdfJpegQuality || 0.92), 'JPEG', g.ml, g.mt, sl.width / sc * PX_MM, sl.height / sc * PX_MM, undefined, 'FAST');
+            } finally {
+              sl.width = 0; sl.height = 0;
+            }
+            if (part.hf) {   /* header / footer text still real text when it is Latin */
+              /* (before DW11) if (latinOk(part.hf.head.join('') + part.hf.foot.join(''))) { drawHf(doc, g, part.hf.head, true, k + 1, n); drawHf(doc, g, part.hf.foot, false, k + 1, n); } */
+              var pics = partPics(part);
+              /* (before DW13c) ... drawHf(doc, g, part.hf.head, true, k + 1, n, pics && pics.head, cache); drawHf(doc, g, part.hf.foot, false, k + 1, n, pics && pics.foot, cache); } */
+              var al2 = partAligns(part);
+              if (latinOk(part.hf.head.join('') + part.hf.foot.join(''))) { drawHf(doc, g, part.hf.head, true, k + 1, n, pics && pics.head, cache, al2.head); drawHf(doc, g, part.hf.foot, false, k + 1, n, pics && pics.foot, cache, al2.foot); }
+            }
           }
+        } finally {
+          cv.width = 0; cv.height = 0;
         }
       }, function (e) { box.paper.remove(); throw e; }).then(next);
     }

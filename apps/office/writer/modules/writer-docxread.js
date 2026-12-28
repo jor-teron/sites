@@ -85,14 +85,23 @@ Writer.docxread = (function () {
     }
     return { bytes: bytes, text: function (nm) { return bytes(nm).then(function (x) { return x ? utf8(x) : null; }); } };
   }
-  function zipJs(buf) {
-    var load = window.JSZip ? Promise.resolve(window.JSZip) : new Promise(function (res, rej) {
+  var jszipPromise = null;
+  function loadJsZip() {
+    if (window.JSZip) return Promise.resolve(window.JSZip);
+    if (jszipPromise) return jszipPromise;
+    jszipPromise = new Promise(function (res, rej) {
       var s = document.createElement('script'); s.src = R.jszipUrl;
       s.onload = function () { window.JSZip ? res(window.JSZip) : rej(fail('Could not load the zip library')); };
       s.onerror = function () { rej(fail('Could not load the zip library')); };
       document.head.appendChild(s);
+    }).catch(function (err) {
+      jszipPromise = null;
+      throw err;
     });
-    return load.then(function (J) { return J.loadAsync(buf); }).then(function (z) {
+    return jszipPromise;
+  }
+  function zipJs(buf) {
+    return loadJsZip().then(function (J) { return J.loadAsync(buf); }).then(function (z) {
       function f(n, t) { var x = z.file(n); return x ? x.async(t) : Promise.resolve(null); }
       return { bytes: function (n) { return f(n, 'uint8array'); }, text: function (n) { return f(n, 'string'); } };
     });
