@@ -291,7 +291,13 @@
       L.images.set(src, { bitmap: d.bitmap, blob: blob, name: name || 'image', type: blob.type || 'image/png', w: d.w, h: d.h });
       const p = placeAt(), sc = Math.min(1, 0.6 * p.w / d.w, 0.6 * p.h / d.h);
       PE.ui.busy(false);
-      return L.add({ type: 'image', name: (name || 'Image').replace(/\.[^.]+$/, '').slice(0, 30) || 'Image', src: src, w: d.w, h: d.h, x: p.x, y: p.y, scale: sc });
+      const added = L.add({ type: 'image', name: (name || 'Image').replace(/\.[^.]+$/, '').slice(0, 30) || 'Image', src: src, w: d.w, h: d.h, x: p.x, y: p.y, scale: sc });
+      if (!added) {
+        const cur = L.images.get(src);
+        if (cur && cur.bitmap === d.bitmap) L.images.delete(src);
+        if (d.bitmap && d.bitmap.close) d.bitmap.close();
+      }
+      return added;
     } catch (err) {
       PE.ui.busy(false); PE.ui.toast('Could not open that image'); console.warn('[photo-studio] layer image', err);
       return null;

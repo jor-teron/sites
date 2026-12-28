@@ -191,11 +191,15 @@
   const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
   const col = (v, d) => (/^#[0-9a-f]{6}$/i.test(v) ? v : d);
   const str = (v, d, n) => (typeof v === 'string' ? v.slice(0, n || 60) : d);
+  const safeLayerId = (v) => {
+    const s = str(v, '', 20);
+    return /^[\w-]+$/.test(s) && s !== 'background' && s !== 'adjust' ? s : '';
+  };
   function cleanLayer(l, f, imgs) {
     if (!l || typeof l !== 'object') return null;
     const type = ['image', 'text', 'shape'].includes(l.type) ? l.type : null;
     if (!type) return null;
-    const o = { id: str(l.id, '', 20) || L.newId(), type: type, name: str(l.name, type), visible: l.visible !== false,
+    const o = { id: safeLayerId(l.id), type: type, name: str(l.name, type), visible: l.visible !== false,
       opacity: clamp(num(l.opacity, 1), 0, 1), blend: L.BLENDS.some((b) => b[0] === l.blend) ? l.blend : 'source-over',
       x: num(l.x, 0) * f, y: num(l.y, 0) * f, w: Math.max(0, num(l.w, 1)), h: Math.max(0, num(l.h, 1)),
       scale: Math.max(1e-4, num(l.scale, 1) * f), rot: num(l.rot, 0) };
@@ -220,6 +224,8 @@
     if (P_.busy || PE.io.isBusy()) return null;
     P_.busy = true; PE.ui.busy('Opening project…');
     const before = S.photo;
+    let B = {}, bgBlob = null, bgSwapped = false;
+    const imgs = new Map();
     try {
       let zip;
       try { zip = await PSZip.read(file); } catch (_) { throw fail('This file is not a Photo Studio project (.hps), or it is damaged.'); }
@@ -230,19 +236,19 @@
       if (!J || J.format !== 'hps') throw fail('This is not a Photo Studio project (format is not "hps").');
       if (!(J.version >= 1)) throw fail('This project file has no version number.');
       if (J.version > VERSION) throw fail('This project was saved by a newer Photo Studio (version ' + J.version + '). Please update the Hub.');
-      const B = J.background || {}, be = zip.get(B.src);
+      B = J.background && typeof J.background === 'object' ? J.background : {};
+      const be = zip.get(B.src);
       if (!be) throw fail('The background photo is missing from this project.');
-      const bgBlob = await be.blob(B.type || typeOf(extOf('', B.src)));
-      PE.ui.busy(false);
-      P_.busy = false;
+      bgBlob = await be.blob(B.type || typeOf(extOf('', B.src)));
       L.loadingProject = true;
       pending = null;
       await engineLoad(bgBlob, (J.name || baseName()) + '.' + extOf(bgBlob.type, B.src));
       if (!S.photo || S.photo === before) throw fail('The background photo in this project could not be opened.');
-      P_.busy = true; PE.ui.busy('Opening project…');
+      bgSwapped = true;
+      PE.ui.busy('Opening project…');
       const Ph = S.photo, f = J.canvas && J.canvas.w ? Ph.w / J.canvas.w : 1;
-      const imgs = new Map();
-      for (const [src, d] of Object.entries(J.images || {})) {
+      for (const [src, d] of Object.entries(J.images && typeof J.images === 'object' ? J.images : {})) {
+        if (!d || typeof d !== 'object' || typeof d.path !== 'string') continue;
         const ent = zip.get(d.path); if (!ent) continue;
         const blob = await ent.blob(d.type || typeOf(extOf('', d.path)));
         try {
@@ -254,10 +260,29 @@
       const max = C.studio.layers.maxLayers - 1;
       let cut = 0;
       if (layers.length > max) { cut = layers.length - max; layers = layers.slice(0, max); }
-      const ed = J.edits || {}, de = S.defaultEdits(Ph.w, Ph.h);
+      const usedIds = new Set(layers.map((l) => l.id).filter(Boolean));
+      let genSeq = 0;
+      const seenIds = new Set();
+      for (const l of layers) {
+        if (!l.id || seenIds.has(l.id)) {
+          let nid;
+          do { nid = 'L' + (++genSeq); } while (usedIds.has(nid) || seenIds.has(nid));
+          l.id = nid; usedIds.add(nid);
+        }
+        seenIds.add(l.id);
+      }
+      const ed = J.edits && typeof J.edits === 'object' ? J.edits : {}, de = S.defaultEdits(Ph.w, Ph.h);
+      const rawAdj = ed.adj && typeof ed.adj === 'object' ? ed.adj : {};
+      const adj = {
+        b: clamp(num(rawAdj.b, de.adj.b), -100, 100),
+        c: clamp(num(rawAdj.c, de.adj.c), -100, 100),
+        s: clamp(num(rawAdj.s, de.adj.s), -100, 100),
+        w: clamp(num(rawAdj.w, de.adj.w), -100, 100),
+        sh: clamp(num(rawAdj.sh, de.adj.sh), 0, 100)
+      };
       const e = Object.assign(de, {
         m: Array.isArray(ed.m) && ed.m.length === 4 && ed.m.every((v) => [-1, 0, 1].includes(v)) ? ed.m : de.m,
-        adj: Object.assign(de.adj, ed.adj || {}), preset: str(ed.preset, 'none', 20),
+        adj: adj, preset: str(ed.preset, 'none', 20),
         k: Array.isArray(ed.k) && ed.k.length === 2 && ed.k.every((v) => num(v, 0) > 0) ? ed.k : de.k
       });
       if (ed.crop) {
@@ -281,6 +306,11 @@
       if (f !== 1) PE.ui.toast('Project photo reduced to ' + Ph.w + ' × ' + Ph.h + ' for this device', 3200);
       return J;
     } catch (err) {
+      closeImages(imgs);
+      if (bgSwapped) {
+        closeImages(L.images); L.images = new Map(); L.sel = null; L.seq = 0; L.imgSeq = 0;
+        L.bgFile = bgBlob ? { blob: bgBlob, name: str(B.fileName, 'background', 200), type: bgBlob.type } : null;
+      }
       PE.ui.busy(false);
       console.warn('[photo-studio] open project', err);
       notify(err && err.friendly ? err.message : 'Could not open this project.');

@@ -178,15 +178,19 @@
     e.stopImmediatePropagation(); e.preventDefault();
     hover = stagePos(e); paintTo(M.stroke, hover); redraw();
   }
+  function freeCanvas(c) { if (c) { c.width = 0; c.height = 0; } }
+  function freeStroke(st) { freeCanvas(st.base); freeCanvas(st.s); freeCanvas(st.sel); freeCanvas(st.t); }
   function onUp(e) {
     const st = M.stroke; if (!st || e.pointerId !== st.pid) return;
     e.stopImmediatePropagation(); M.stroke = null;
     R.bufs.set(st.key, { w: st.c.width, h: st.c.height, data: R.alphaOf(st.c) });
+    freeStroke(st);
     S.commit('geom');                                            // the live mask is already in S.edits
   }
   function onCancel(e) {
     const st = M.stroke; if (!st || e.pointerId !== st.pid) return;
     e.stopImmediatePropagation(); M.stroke = null;
+    freeStroke(st);
     S.edits = JSON.parse(JSON.stringify(S.history[S.index])); PE.emit('history');
   }
   function drawCursor() {
@@ -275,7 +279,7 @@
   M.toHps = async (J, enc) => {
     const out = [], put = async (name, key) => { const b = await pngOf(key); out.push({ name, data: b, method: 'store' }); return name; };
     for (const l of J.layers || []) {
-      if (l.mask && R.has(l.mask.key)) { const z = R.get(l.mask.key); l.mask = { src: await put('masks/' + l.id + '.png', l.mask.key), on: l.mask.on !== false, w: z.w, h: z.h }; }
+      if (l.mask && R.has(l.mask.key) && /^[\w-]+$/.test(l.id)) { const z = R.get(l.mask.key); l.mask = { src: await put('masks/' + l.id + '.png', l.mask.key), on: l.mask.on !== false, w: z.w, h: z.h }; }
       else delete l.mask;
     }
     if (J.background && J.background.mask && R.has(J.background.mask.key)) J.background.mask = { src: await put('masks/background.png', J.background.mask.key), on: J.background.mask.on !== false };

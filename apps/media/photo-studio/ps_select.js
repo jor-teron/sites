@@ -151,7 +151,7 @@
   V.adjustMask = (ctx, w, h, offY) => { const k = Sel.regionKey(); return k ? Sel.drawPhotoMask(ctx, k, w, h, offY) : false; };
 
   // ---------- marching ants (screen space) ----------
-  let edge = null, edgeSig = '', ov = null;
+  let edge = null, edgeSig = '', ov = null, ovId = null, ovEdge = null;
   function mapDev() {
     const M = PE.layers.mapping(), d = V.dpr;
     return [M.A * d, M.C * d, M.B * d, M.D * d, (M.rx - M.A * M.cx - M.B * M.cy) * d, (M.ry - M.C * M.cx - M.D * M.cy) * d];
@@ -177,13 +177,16 @@
     const tf = mapDev(), sig = key + '|' + cv.width + 'x' + cv.height + '|' + tf.map((v) => v.toFixed(3)).join(',') + '|' + PE.crop.active + '|' + JSON.stringify(S.edits.crop);
     if (sig !== edgeSig) { edgeSig = sig; edge = buildEdges(key, cv.width, cv.height, tf); }
     if (!edge.list.length) return;
-    if (!ov || ov.width !== edge.W || ov.height !== edge.H) ov = canvas(edge.W, edge.H);
-    const ox = ov.getContext('2d'), id = ox.createImageData(edge.W, edge.H), d = id.data, ph = Math.floor(performance.now() / 200) % 8, W = edge.W;
+    if (!ov || ov.width !== edge.W || ov.height !== edge.H) { ov = canvas(edge.W, edge.H); ovId = null; ovEdge = null; }
+    const ox = ov.getContext('2d');
+    if (!ovId || ovId.width !== edge.W || ovId.height !== edge.H) { ovId = ox.createImageData(edge.W, edge.H); ovEdge = edge; }
+    else if (ovEdge !== edge) { ovId.data.fill(0); ovEdge = edge; }
+    const d = ovId.data, ph = Math.floor(performance.now() / 200) % 8, W = edge.W;
     for (const i of edge.list) {
       const v = (((i % W) + ((i / W) | 0) + ph) & 7) < 4 ? 255 : 0, j = i * 4;
       d[j] = d[j + 1] = d[j + 2] = v; d[j + 3] = 255;
     }
-    ox.putImageData(id, 0, 0);
+    ox.putImageData(ovId, 0, 0);
     const ctx = cv.getContext('2d'); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(ov, 0, 0); ctx.restore();
   }
   function drawDrag() {
@@ -311,7 +314,7 @@
         Sel.liveAdj = false;
         if (now !== was) { S.edits.adjSel = now; if (S.history[S.index]) S.history[S.index].adjSel = now; V.rebuild(); }
       } else if (kind === 'history' || kind === 'photo') Sel.liveAdj = false;
-      if (kind === 'photo') { edgeSig = ''; if (!S.photo) Sel.on = false; }
+      if (kind === 'photo') { edgeSig = ''; edge = null; ovEdge = null; if (!S.photo) { Sel.on = false; if (ov) { ov.width = ov.height = 0; ov = null; } ovId = null; } }
       R.gc(); syncBar();
       if (kind === 'sel') { edgeSig = ''; V.requestRender(); }
     });
