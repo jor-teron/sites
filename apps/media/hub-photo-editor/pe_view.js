@@ -32,7 +32,7 @@
   function clipAdjusted(w, h) {
     if (!V.adjustMask) return;
     if (!mk) mk = document.createElement('canvas');
-    mk.width = w; mk.height = h;
+    if (mk.width !== w || mk.height !== h) { mk.width = w; mk.height = h; }
     if (!V.adjustMask(mk.getContext('2d'), w, h, 0)) return;
     actx.save(); actx.setTransform(1, 0, 0, 1, 0, 0);
     actx.globalCompositeOperation = 'destination-in'; actx.drawImage(mk, 0, 0);
@@ -150,7 +150,16 @@
 
   function buildBase() {
     clearTimeout(resizeTimer);
-    if (!S.photo) { V.shown = null; V.renderNow(); return; }
+    if (!S.photo) {
+      clearTimeout(sharpTimer); clearTimeout(rebuildTimer);
+      V.shown = null; V.baseScale = 0;
+      base.width = 0; base.height = 0;
+      adj.width = 0; adj.height = 0;
+      if (mk) { mk.width = 0; mk.height = 0; mk = null; }
+      baseData = null; workData = null; sharpData = null;
+      V.renderNow();
+      return;
+    }
     const t0 = performance.now();
     const P = S.photo, e = S.edits, c = V.content(), O = c.O;
     const k = targetScale(O);

@@ -66,6 +66,12 @@
     return { px: touch ? L.maxPixelsTouch : L.maxPixelsDesktop, side: L.maxSide };
   };
 
+  IO.freeBitmap = (bm) => {
+    if (!bm) return;
+    if (typeof bm.close === 'function') { try { bm.close(); } catch (_) { /* already closed */ } }
+    else if (bm.tagName === 'CANVAS') { bm.width = 0; bm.height = 0; }
+  };
+
   async function fitToLimit(img) {
     const d = dims(img), L = IO.limit();
     const k = Math.min(1, Math.sqrt(L.px / (d.w * d.h)), L.side / Math.max(d.w, d.h));
@@ -79,7 +85,7 @@
       out = document.createElement('canvas'); out.width = w; out.height = h;
       const x = out.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, w, h);
     }
-    if (img.close) img.close();
+    IO.freeBitmap(img);
     return { img: out, w: w, h: h, scaled: true };
   }
 
@@ -95,7 +101,7 @@
       if (PE.crop.active) PE.crop.cancel();
       const old = S.photo;
       S.setPhoto({ bitmap: r.img, w: r.w, h: r.h, origW: o.w, origH: o.h, scaled: r.scaled, name: name || 'photo', type: blob.type || '' });
-      if (old && old.bitmap && old.bitmap.close && old.bitmap !== r.img) old.bitmap.close();
+      if (old && old.bitmap && old.bitmap !== r.img) IO.freeBitmap(old.bitmap);
       PE.ui.busy(false);
       if (r.scaled) toast('Large photo: working at ' + r.w + '×' + r.h, 3200);
     } catch (err) {
@@ -125,44 +131,48 @@
   async function processFull(x, W, H, lut, amount, rows, mask) {
     let tYield = performance.now(), prevRow = null, mc = null;
     const W4 = W * 4;
-    for (let y = 0; y < H; y += rows) {
-      const hh = Math.min(rows, H - y);
-      const orig = mask ? x.getImageData(0, y, W, hh) : null;   // HPS3: untouched strip (null for Hub Photo Editor)
-      if (!amount) {
-        const id = x.getImageData(0, y, W, hh);
-        PE.adjust.process(id.data, lut);
-        x.putImageData(id, 0, y);
-      } else {
-        const top = Math.max(0, y - 1), bot = Math.min(H, y + hh + 1), n = bot - top;
-        const id = x.getImageData(0, top, W, n), d = id.data;
-        if (top < y) {
-          if (lut) PE.adjust.process(d.subarray(W4), lut);
-          d.set(prevRow, 0);                         // unsharpened, already coloured
-        } else if (lut) PE.adjust.process(d, lut);
-        const last = (y + hh - 1 - top) * W4;
-        prevRow = d.slice(last, last + W4);
-        const out = new ImageData(W, n);
-        PE.adjust.sharpen(d, out.data, W, n, y - top, y - top + hh, amount);
-        x.putImageData(out, 0, top, 0, y - top, W, hh);
-      }
-      if (orig) {                                    // HPS3: blend back outside the mask
-        if (!mc) mc = document.createElement('canvas');
-        mc.width = W; mc.height = hh;
-        const mx = mc.getContext('2d', { willReadFrequently: true });
-        if (!mask(mx, W, H, y)) mask = null;
-        else {
-          const a = mx.getImageData(0, 0, W, hh).data, r = x.getImageData(0, y, W, hh), d = r.data, o = orig.data;
-          for (let i = 0; i < d.length; i += 4) {
-            const k = a[i + 3];
-            if (k === 255) continue;
-            if (k === 0) { d[i] = o[i]; d[i + 1] = o[i + 1]; d[i + 2] = o[i + 2]; continue; }
-            const f = k / 255;
-            d[i] = o[i] + (d[i] - o[i]) * f; d[i + 1] = o[i + 1] + (d[i + 1] - o[i + 1]) * f; d[i + 2] = o[i + 2] + (d[i + 2] - o[i + 2]) * f;
-          }
-          x.putImageData(r, 0, y);
+    try {
+      for (let y = 0; y < H; y += rows) {
+        const hh = Math.min(rows, H - y);
+        const orig = mask ? x.getImageData(0, y, W, hh) : null;   // HPS3: untouched strip (null for Hub Photo Editor)
+        if (!amount) {
+          const id = x.getImageData(0, y, W, hh);
+          PE.adjust.process(id.data, lut);
+          x.putImageData(id, 0, y);
+        } else {
+          const top = Math.max(0, y - 1), bot = Math.min(H, y + hh + 1), n = bot - top;
+          const id = x.getImageData(0, top, W, n), d = id.data;
+          if (top < y) {
+            if (lut) PE.adjust.process(d.subarray(W4), lut);
+            d.set(prevRow, 0);                         // unsharpened, already coloured
+          } else if (lut) PE.adjust.process(d, lut);
+          const last = (y + hh - 1 - top) * W4;
+          prevRow = d.slice(last, last + W4);
+          const out = new ImageData(W, n);
+          PE.adjust.sharpen(d, out.data, W, n, y - top, y - top + hh, amount);
+          x.putImageData(out, 0, top, 0, y - top, W, hh);
         }
+        if (orig) {                                    // HPS3: blend back outside the mask
+          if (!mc) mc = document.createElement('canvas');
+          if (mc.width !== W || mc.height !== hh) { mc.width = W; mc.height = hh; }
+          const mx = mc.getContext('2d', { willReadFrequently: true });
+          if (!mask(mx, W, H, y)) mask = null;
+          else {
+            const a = mx.getImageData(0, 0, W, hh).data, r = x.getImageData(0, y, W, hh), d = r.data, o = orig.data;
+            for (let i = 0; i < d.length; i += 4) {
+              const k = a[i + 3];
+              if (k === 255) continue;
+              if (k === 0) { d[i] = o[i]; d[i + 1] = o[i + 1]; d[i + 2] = o[i + 2]; continue; }
+              const f = k / 255;
+              d[i] = o[i] + (d[i] - o[i]) * f; d[i + 1] = o[i + 1] + (d[i + 1] - o[i + 1]) * f; d[i + 2] = o[i + 2] + (d[i + 2] - o[i + 2]) * f;
+            }
+            x.putImageData(r, 0, y);
+          }
+        }
+        if (performance.now() - tYield > 50) { await nextFrame(); tYield = performance.now(); }
       }
-      if (performance.now() - tYield > 50) { await nextFrame(); tYield = performance.now(); }
+    } finally {
+      if (mc) { mc.width = 0; mc.height = 0; mc = null; }
     }
   }
 

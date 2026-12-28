@@ -21,13 +21,14 @@
   let hubHello = false, hubDevices = [];
 
   if (inHub) {
+    const target = (location.origin && location.origin !== 'null') ? location.origin : '*';
     window.addEventListener('message', (e) => {
       const d = e.data;
-      if (e.source !== window.parent || !d || typeof d !== 'object') return;
+      if (e.source !== window.parent || (target !== '*' && e.origin !== target) || !d || typeof d !== 'object') return;
       if (d.sharedLink === 'hello') { hubHello = true; hubDevices = d.devices || []; }
       else if (d.sharedLink === 'devices') hubDevices = d.devices || [];
     });
-    window.parent.postMessage({ sharedLink: 'ready', app: appId, types: ['x-none/']   /* sender only: never offered in "Open in…" */ }, '*');
+    window.parent.postMessage({ sharedLink: 'ready', app: appId, types: ['x-none/']   /* sender only: never offered in "Open in…" */ }, target);
   }
 
   /* Small big-button chooser. items [{label, value}] → Promise(value | null). */
@@ -93,7 +94,8 @@
     if (!list.length) { alert('No device is connected to the Hub. Scan the Hub QR with a phone first.'); return; }
     const to = list.length === 1 ? list[0].id : await choose('Send to', list.map((d) => ({ label: '📱 ' + d.name, value: d.id })));
     if (!to) return;
-    window.parent.postMessage({ sharedLink: 'sendFile', blob: file, name: file.name, type: file.type, app: '', to: to }, '*');
+    const target = (location.origin && location.origin !== 'null') ? location.origin : '*';
+    window.parent.postMessage({ sharedLink: 'sendFile', blob: file, name: file.name, type: file.type, app: '', to: to }, target);
   }
 
   PE.send = () => PE.io.save('jpeg', (blob) => {

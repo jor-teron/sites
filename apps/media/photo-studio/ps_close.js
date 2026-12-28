@@ -39,7 +39,10 @@
       const old = S.photo;
       S.photo = null; S.edits = null; S.history = []; S.index = -1;
       PE.emit('photo');
-      if (old && old.bitmap && old.bitmap.close) { try { old.bitmap.close(); } catch (_) { /* already closed */ } }
+      if (old && old.bitmap) {
+        if (PE.io && PE.io.freeBitmap) PE.io.freeBitmap(old.bitmap);
+        else if (old.bitmap.close) { try { old.bitmap.close(); } catch (_) { /* already closed */ } }
+      }
       clean = null;
       PE.ui.sync();
       PE.ui.toast('Project closed', 1400);
