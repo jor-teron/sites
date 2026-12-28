@@ -28,20 +28,43 @@
     el.addEventListener('click', () => run(b.id));
     row.appendChild(el);
   }
+  const isEnabled = (b) => {
+    const has = !!(window.PE && PE.state && PE.state.photo);
+    const el = document.querySelector(b.sel);
+    return has && (!el || !el.disabled);
+  };
+  const syncRow = () => {
+    for (const b of BTNS) {
+      const btn = row.querySelector('[data-top="' + b.id + '"]');
+      if (btn) btn.disabled = !isEnabled(b);
+    }
+  };
   const app = document.getElementById('stage');
   if (app) app.insertBefore(row, app.firstChild);
 
-  if (window.parent === window) return;
-  let linked = false;
+  let linked = false, lastSig = '';
   const target = (location.origin && location.origin !== 'null') ? location.origin : '*';
   const post = (body) => { body.v = V; try { window.parent.postMessage({ hubTitleBar: body }, target); } catch (_) { /* parent gone */ } };
+  const sendSet = (force) => {
+    if (!linked) return;
+    const btns = BTNS.map((b) => ({ id: b.id, label: b.label, icon: b.icon, showLabel: true, enabled: isEnabled(b), title: b.title }));
+    const sig = btns.map((b) => (b.enabled ? '1' : '0')).join('');
+    if (!force && sig === lastSig) return;
+    lastSig = sig;
+    post({ op: 'set', align: 'left', buttons: btns });
+  };
+  const syncAll = () => { syncRow(); sendSet(false); };
+  syncRow();
+  if (window.PE && PE.on) PE.on((k) => { if (k !== 'adjlive') syncAll(); });
+
+  if (window.parent === window) return;
   window.addEventListener('message', (e) => {
     if (e.source !== window.parent || (target !== '*' && e.origin !== target)) return;
     const d = e.data; if (!d || typeof d !== 'object') return;
     if (d.hubTitleBarHello && d.hubTitleBarHello.v === V) {
       linked = true;
       document.body.classList.add('hub-titlebar');
-      post({ op: 'set', align: 'left', buttons: BTNS.map((b) => ({ id: b.id, label: b.label, icon: b.icon, showLabel: true, enabled: true, title: b.title })) });   // HPS5.4
+      sendSet(true);   // HPS5.4
     } else if (linked && d.hubTitleBarClick && d.hubTitleBarClick.v === V && d.hubTitleBarClick.kind === 'button') {
       run(d.hubTitleBarClick.id);
     }

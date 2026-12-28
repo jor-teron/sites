@@ -1,10 +1,13 @@
-# Hub Photo Studio (HPS5.1)
+# Hub Photo Studio (HPS6.1)
 
 The Hub's bigger photo editor (Media → Photo). Release **HPS1** had exactly Photo Editor v2's
 feature set (PE5) under its own name, settings and About. Release **HPS2** adds **layers** (image,
 text and shape layers with opacity and blend modes), the **.hps project file** and **.ora export**.
 Release **HPS3** adds **selections** (rectangle, ellipse, lasso, magic wand) that limit Adjust / Looks,
-and **layer masks** (mask brush, mask from selection). Planned next: retouch, pro adjustments.
+and **layer masks** (mask brush, mask from selection). Release **HPS4** adds **retouch** (healing,
+clone, red-eye, blur, smudge). Release **HPS5** adds **new blank pages** and the title bar / shortcut
+updates (**HPS5.1–5.4**). Release **HPS6** adds **close project** (`Ctrl+W` / `Alt+W`) and own hover
+tips; **HPS6.1** adds the **eraser** (`E`). Planned next: pro adjustments.
 
 Open `photo-studio.html` (or the folder; `index.html` redirects). Works from `file://` too.
 
@@ -13,7 +16,7 @@ Open `photo-studio.html` (or the folder; `index.html` redirects). Works from `fi
   are reduced once on open, with a message; the original file is not changed. Open also takes a
   `.hps` project.
 - Crop (Free, Original, 1:1, 4:3, 16:9), rotate left / right, flip H / V.
-- Resize both ways (`E`): pixels or percent, aspect lock, presets; enlarging up to 4× or 8000 px.
+- Resize both ways: pixels or percent, aspect lock, presets; enlarging up to 4× or 8000 px.
 - Adjust (`A`): Brightness, Contrast, Saturation, Warmth, Sharpen (0–100); looks Original, B&W,
   Sepia, Vivid; Reset.
 - Non-destructive: every edit is a setting on top of the original; pixels are only rendered when

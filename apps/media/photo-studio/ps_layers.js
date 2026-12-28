@@ -643,6 +643,7 @@
     window.addEventListener('keydown', (e) => {
       if (L.textOpen()) {
         if (e.key === 'Escape') { closeText(false); e.preventDefault(); }
+        else if (e.key === 'Enter' && e.target && e.target.id === 'tx-cancel') { closeText(false); e.preventDefault(); }
         else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || e.target.tagName !== 'TEXTAREA')) { closeText(true); e.preventDefault(); }
         e.stopImmediatePropagation();
         return;

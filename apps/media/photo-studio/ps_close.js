@@ -15,7 +15,13 @@
   const S = PE.state;
   const $ = (id) => document.getElementById(id);
   const modal = () => !!document.querySelector('.dlg-wrap:not([hidden])');
-  const snap = () => { try { return JSON.stringify(S.edits); } catch (_) { return ''; } };
+  const snap = () => {
+    try {
+      if (!S.edits) return '';
+      const { sel, ...rest } = S.edits;
+      return JSON.stringify(rest);
+    } catch (_) { return ''; }
+  };
   let clean = null, done = null;
 
   const CP = PE.closeProject = {
