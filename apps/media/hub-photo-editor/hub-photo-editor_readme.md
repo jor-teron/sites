@@ -14,6 +14,8 @@ A phone-first photo editor: rotate, flip, crop, resize (smaller or larger), and 
 - `pe_resize.js`: the Resize dialog and the step-by-step resampling (PE5)
 - `pe_input.js`: touch / mouse gestures and keyboard
 - `pe_io.js`: open (picker, drag-and-drop, paste) and save
+- `pe_print.js`: print the current edited photo at full size
+- `pe_send.js`: send the current edited photo over the shared Hub link
 - `pe_ui.js`: toolbar, panels, save menu, toast, zoom pill, start-up
 - `hub-photo-editor_icon.png`: hub icon
 - `index.html`: opens `hub-photo-editor.html`

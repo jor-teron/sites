@@ -101,7 +101,7 @@
 
   function key(e) {
     const K = PE.config.keys, t = e.target, ui = PE.ui;
-    if (t && ((t.tagName === 'INPUT' && t.type !== 'range') || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    if (t && ((t.tagName === 'INPUT' && t.type !== 'range') || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
     const k = (e.key || '').toLowerCase();
     if (PE.resize.open) {                    // modal dialog: only Esc / Enter
       if (k === 'escape') { PE.resize.close(); e.preventDefault(); }
@@ -111,7 +111,7 @@
     if (e.ctrlKey || e.metaKey) {
       if (k === K.undo && !e.shiftKey) ui.act('undo');
       else if (k === K.redo || (k === K.undo && e.shiftKey)) ui.act('redo');
-      else if (k === K.save) ui.act('saveDefault');
+      else if (k === K.save && !e.shiftKey) ui.act('saveDefault');
       else if (k === K.open) ui.act('open');
       else return;
       e.preventDefault();

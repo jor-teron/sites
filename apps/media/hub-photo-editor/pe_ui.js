@@ -86,7 +86,7 @@
       case 'cancel':
         if (PE.resize.open) PE.resize.close();
         else if (C.active) C.cancel();
-        else if (U.panel) U.panel = null;
+        else if (U.panel) { if (U.panel === 'adjust' && S.revert) S.revert(); U.panel = null; }
         else PE.view.resetZoom();
         break;
       default: return;

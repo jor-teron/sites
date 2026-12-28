@@ -20,6 +20,8 @@
   // ---------- resampling ----------
   // Each step changes each side by at most 2x, so the browser's smoothing never skips pixels.
   R.steps = (w, h, tw, th) => {
+    w = Math.max(1, Math.round(w || 1)); h = Math.max(1, Math.round(h || 1));
+    tw = Math.max(1, Math.round(tw || 1)); th = Math.max(1, Math.round(th || 1));
     const out = [];
     const next = (a, t) => (t < a ? Math.max(t, Math.ceil(a / 2)) : Math.min(t, a * 2));
     while (w !== tw || h !== th) { w = next(w, tw); h = next(h, th); out.push([w, h]); }

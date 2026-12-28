@@ -41,11 +41,13 @@
   C.cancel = () => {
     if (!C.active) return;
     C.active = false; drag = null;
+    if (PE.view.stage) PE.view.stage.style.cursor = '';
     PE.emit('crop');
   };
 
   C.apply = () => {
     if (!C.active) return;
+    if (!C.box) { C.cancel(); return; }
     const P = S.photo, e = S.edits;
     const r = T.displayRectToSource(C.box, e.m, P.w, P.h);
     const x = Math.max(0, Math.min(P.w - 1, Math.round(r.x)));
@@ -53,6 +55,7 @@
     const w = Math.max(1, Math.min(P.w, Math.round(r.x + r.w)) - x);
     const h = Math.max(1, Math.min(P.h, Math.round(r.y + r.h)) - y);
     C.active = false; drag = null;
+    if (PE.view.stage) PE.view.stage.style.cursor = '';
     e.crop = { x: x, y: y, w: w, h: h };
     if (!S.commit('geom')) PE.emit('crop');
   };

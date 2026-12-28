@@ -37,9 +37,14 @@
       const box = document.createElement('div');
       box.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center';
       const card = document.createElement('div');
+      card.setAttribute('role', 'dialog');
+      card.setAttribute('aria-modal', 'true');
+      card.setAttribute('aria-label', title);
       card.style.cssText = 'background:#1d2026;color:#eee;padding:16px;border-radius:12px;display:grid;gap:8px;min-width:240px;font:16px system-ui';
       const h = document.createElement('b'); h.textContent = title; card.append(h);
-      const done = (v) => { box.remove(); res(v); };
+      const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(null); } };
+      const done = (v) => { window.removeEventListener('keydown', onKey, true); box.remove(); res(v); };
+      window.addEventListener('keydown', onKey, true);
       items.concat([{ label: 'Cancel', value: null }]).forEach((it) => {
         const b = document.createElement('button');
         b.type = 'button'; b.textContent = it.label;

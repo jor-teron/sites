@@ -30,7 +30,7 @@
       e.preventDefault();
       document.body.classList.remove('dragging');
       const files = e.dataTransfer ? Array.from(e.dataTransfer.files || []) : [];
-      const f = files.find((x) => x.type.startsWith('image/'));
+      const f = files.find((x) => (x.type && x.type.startsWith('image/')) || /\.(jpe?g|png|webp|gif|bmp|avif)$/i.test(x.name || ''));
       if (f) IO.load(f, f.name); else if (files.length) toast('That is not an image');
     });
     window.addEventListener('paste', (e) => {
