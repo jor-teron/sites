@@ -130,7 +130,8 @@ SHEET_INIT.push(function () {
     document.addEventListener("keydown", function (ev) {
       if (ev.key === "Escape") closeGridContextMenu();
     });
-    if (typeof window !== "undefined" && window && window.addEventListener) {
+    if (typeof sheetOnResize === "function") sheetOnResize(closeGridContextMenu);
+    else if (typeof window !== "undefined" && window && window.addEventListener) {
       window.addEventListener("resize", closeGridContextMenu);
     }
   }

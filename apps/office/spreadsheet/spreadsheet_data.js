@@ -686,6 +686,19 @@ function dataSetValidation(g, source) {
 
 function dataClearValidation(g) { dataSetValidation(g, ""); }
 
+var _dataValidRaf = 0;
+function dataScheduleValidBtn() {
+  var btn = document.getElementById("data-valid-arrow");
+  if (!btn) return;
+  if (!dataValidationAt(selR, selC)) { btn.hidden = true; return; }
+  if (_dataValidRaf) return;
+  if (typeof requestAnimationFrame === "function") {
+    _dataValidRaf = requestAnimationFrame(function () { _dataValidRaf = 0; dataRenderValidBtn(); });
+  } else {
+    dataRenderValidBtn();
+  }
+}
+
 function dataRenderValidBtn() {
   var btn = document.getElementById("data-valid-arrow"), v, inp, td, r;
   if (!btn) return;
@@ -816,8 +829,9 @@ function initDataTools() {
     commitCell._dataWrap = true;
   }
   wrap = document.getElementById("sheet-wrap");
-  if (wrap) wrap.addEventListener("scroll", function () { dataRenderValidBtn(); }, { passive: true });
-  window.addEventListener("resize", function () { dataRenderValidBtn(); });
+  if (wrap) wrap.addEventListener("scroll", dataScheduleValidBtn, { passive: true });
+  if (typeof sheetOnResize === "function") sheetOnResize(dataScheduleValidBtn);
+  else window.addEventListener("resize", dataScheduleValidBtn);
   dataRenderFilterButtons();
   dataRenderValidBtn();
   if (typeof highlightSel === "function" && !highlightSel._dataWrap) {

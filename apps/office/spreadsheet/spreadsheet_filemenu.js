@@ -240,7 +240,8 @@
       doc.addEventListener('keydown', function (e) {
         if (e.key === 'Escape' && M.isChooserOpen()) M.closeChooser();
       });
-      root.addEventListener('resize', function () { M.closeChooser(); });
+      if (typeof root.sheetOnResize === 'function') root.sheetOnResize(function () { M.closeChooser(); });
+      else root.addEventListener('resize', function () { M.closeChooser(); });
     }
     /* DW16-style height: record the top each time the File menu opens (after any
        repositioning by the ribbon or the Hub bridge, which run synchronously first). */

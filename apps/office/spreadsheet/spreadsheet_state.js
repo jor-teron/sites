@@ -55,6 +55,27 @@ var selMode = CFG.start.mode;
 /* Start-up functions added by the modules */
 var SHEET_INIT = [];
 
+/* Single frame-coalesced window.resize dispatcher shared across Spreadsheet modules. */
+var _sheetResizeFns = [];
+var _sheetResizeRaf = 0;
+function _sheetRunResize() {
+  _sheetResizeRaf = 0;
+  for (var i = 0; i < _sheetResizeFns.length; i++) {
+    try { _sheetResizeFns[i](); } catch (e) {}
+  }
+}
+function sheetOnResize(fn) {
+  if (typeof fn !== "function") return;
+  if (!_sheetResizeFns.length && typeof window !== "undefined" && window.addEventListener) {
+    window.addEventListener("resize", function () {
+      if (_sheetResizeRaf) return;
+      if (typeof requestAnimationFrame === "function") _sheetResizeRaf = requestAnimationFrame(_sheetRunResize);
+      else _sheetRunResize();
+    });
+  }
+  if (_sheetResizeFns.indexOf(fn) === -1) _sheetResizeFns.push(fn);
+}
+
 /* Autofill drag state */
 var fillDrag = null;
 

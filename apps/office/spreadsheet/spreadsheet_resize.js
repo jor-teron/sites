@@ -440,7 +440,8 @@ function applyRowHeights() {
 SHEET_INIT.push(function () {
   var drag = null;
   applyWidths();
-  window.addEventListener("resize", applyWidths);
+  if (typeof sheetOnResize === "function") sheetOnResize(applyWidths);
+  else window.addEventListener("resize", applyWidths);
   document.getElementById("sheet-wrap").addEventListener("mousedown", function (ev) {
     if (CLS.rowGrip && ev.target.classList.contains(CLS.rowGrip)) {
       ev.preventDefault();

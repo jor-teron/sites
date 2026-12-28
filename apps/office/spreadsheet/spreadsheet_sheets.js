@@ -523,6 +523,7 @@ function renderSheetTabs() {
   var bar = document.getElementById("sheet-tabs");
   if (!bar || !workbook) return;
   bar.innerHTML = "";
+  var frag = document.createDocumentFragment();
   var i, tab;
   for (i = 0; i < workbook.sheets.length; i++) {
     tab = document.createElement("button");
@@ -566,8 +567,9 @@ function renderSheetTabs() {
       if (from == null || from === to) return;
       moveSheet(from, to);
     });
-    bar.appendChild(tab);
+    frag.appendChild(tab);
   }
+  bar.appendChild(frag);
 }
 
 SHEET_INIT.push(function () {

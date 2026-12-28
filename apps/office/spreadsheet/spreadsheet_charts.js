@@ -511,10 +511,12 @@ function initCharts() {
         id: ch.id, handle: handle || "move",
         sx: ev.clientX, sy: ev.clientY,
         ox: ch.x || 0, oy: ch.y || 0, ow: ch.w || 360, oh: ch.h || 220,
-        sl: wrap.scrollLeft, st: wrap.scrollTop, changed: false
+        sl: wrap.scrollLeft, st: wrap.scrollTop, changed: false, raf: 0
       };
+      window.addEventListener("mousemove", onChartDragMove);
+      window.addEventListener("mouseup", onChartDragEnd);
     });
-    window.addEventListener("mousemove", function (ev) {
+    function onChartDragMove(ev) {
       var d = CHART_DRAG, ch, dx, dy, box;
       if (!d) return;
       ch = chartById(d.id);
@@ -536,16 +538,33 @@ function initCharts() {
         box.style.left = ch.x + "px";
         box.style.top = ch.y + "px";
         box.style.width = ch.w + "px";
-        var canvas = box.querySelector("canvas");
-        if (canvas && d.handle !== "move") chartPaintCanvas(ch, canvas);
+        if (d.handle !== "move" && !d.raf) {
+          var targetCh = ch, targetBox = box;
+          var paint = function () {
+            if (CHART_DRAG === d) d.raf = 0;
+            var canvas = targetBox.querySelector("canvas");
+            if (canvas) chartPaintCanvas(targetCh, canvas);
+          };
+          if (typeof requestAnimationFrame === "function") d.raf = requestAnimationFrame(paint);
+          else paint();
+        }
       }
-    });
-    window.addEventListener("mouseup", function () {
+    }
+    function onChartDragEnd() {
       var d = CHART_DRAG;
+      window.removeEventListener("mousemove", onChartDragMove);
+      window.removeEventListener("mouseup", onChartDragEnd);
       if (!d) return;
+      if (d.raf && typeof cancelAnimationFrame === "function") cancelAnimationFrame(d.raf);
+      if (d.changed && d.handle !== "move") {
+        var finalCh = chartById(d.id);
+        var finalBox = document.querySelector('.sheet-chart[data-id="' + d.id + '"]');
+        var finalCanvas = finalBox && finalBox.querySelector("canvas");
+        if (finalCh && finalCanvas) chartPaintCanvas(finalCh, finalCanvas);
+      }
       CHART_DRAG = null;
       if (d.changed) saveStore();
-    });
+    }
   }
   document.addEventListener("keydown", function (ev) {
     if (ev.key !== "Delete" && ev.key !== "Backspace") return;
