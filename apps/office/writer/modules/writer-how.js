@@ -304,6 +304,104 @@
     };
   };
 
+  /* Allow-list HTML scrubber for untrusted .how files opened in the browser.
+     Preserves Writer document structure (page breaks, table spans, alignment,
+     indents, line-height, fonts, data: images) while stripping scripts, frames,
+     event handlers, dangerous URLs, and unsafe CSS. */
+  var SANITIZE_DROP = /^(SCRIPT|STYLE|META|LINK|IFRAME|FRAME|FRAMESET|OBJECT|EMBED|SVG|MATH|FORM|INPUT|BUTTON|SELECT|TEXTAREA|TITLE|HEAD|NOSCRIPT|TEMPLATE|CANVAS|VIDEO|AUDIO|APPLET|BASE|XML)$/;
+  var SANITIZE_TAGS = /^(P|DIV|H[1-6]|UL|OL|LI|TABLE|THEAD|TBODY|TFOOT|TR|TD|TH|BLOCKQUOTE|PRE|BR|HR|B|STRONG|I|EM|U|S|STRIKE|DEL|SUP|SUB|SPAN|A|IMG)$/;
+  var SANITIZE_CLASSES = { 'dl-img-block': 1, 'dr-pagebreak': 1, 'dr-cont': 1, 'mm-unknown': 1 };
+  var SANITIZE_IMG_RE = /^data:image\/(png|jpe?g|gif|webp|bmp);base64,[a-z0-9+/=\s]+$/i;
+  var SANITIZE_CSS_PROPS = /^(color|background-color|border|border-color|border-top|border-right|border-bottom|border-left|border-collapse|table-layout|font-size|font-weight|font-style|font-family|text-decoration|text-decoration-line|text-align|text-indent|vertical-align|line-height|margin|margin-left|margin-right|margin-top|margin-bottom|padding|padding-left|padding-right|padding-top|padding-bottom|width|max-width|min-width|height|max-height|white-space|list-style-type)$/;
+  var SANITIZE_CSS_BAD = /(url\s*\(|expression\s*\(|javascript:|vbscript:|behavior:|@import|data:|["'<>\\])/i;
+
+  function sanitizeCss(raw) {
+    if (!raw) return '';
+    var out = [];
+    String(raw).split(';').forEach(function (decl) {
+      var idx = decl.indexOf(':');
+      if (idx < 1) return;
+      var prop = decl.slice(0, idx).trim().toLowerCase();
+      var val = decl.slice(idx + 1).trim();
+      if (!val || !SANITIZE_CSS_PROPS.test(prop)) return;
+      if (prop === 'font-family') {
+        var cleanFont = val.replace(/["'<>\\;]/g, '').trim();
+        if (!cleanFont || !/^[a-zA-Z0-9\s,._-]+$/.test(cleanFont) || SANITIZE_CSS_BAD.test(cleanFont)) return;
+        out.push(prop + ':' + cleanFont);
+        return;
+      }
+      if (SANITIZE_CSS_BAD.test(val) || !/^[a-zA-Z0-9\s.#(),%+-]+$/.test(val)) return;
+      out.push(prop + ':' + val);
+    });
+    return out.length ? out.join(';') + ';' : '';
+  }
+
+  How.sanitizeHtml = function sanitizeHtml(html) {
+    var raw = typeof html === 'string' ? html : '';
+    if (!raw) return '<p><br></p>';
+    if (typeof DOMParser === 'undefined' || typeof document === 'undefined') {
+      return raw.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+    var parsed = new DOMParser().parseFromString(raw, 'text/html');
+    var cleanDoc = document.implementation.createHTMLDocument('');
+    function walk(src, dst) {
+      var kids = src.childNodes, i, n, tag;
+      for (i = 0; i < kids.length; i++) {
+        n = kids[i];
+        if (n.nodeType === 3) { dst.appendChild(cleanDoc.createTextNode(n.nodeValue)); continue; }
+        if (n.nodeType !== 1) continue;
+        tag = n.tagName.toUpperCase();
+        if (SANITIZE_DROP.test(tag)) continue;
+        if (!SANITIZE_TAGS.test(tag)) { walk(n, dst); continue; }
+        if (tag === 'DIV') {
+          if (n.classList && n.classList.contains('dr-pagebreak')) {
+            var pb = cleanDoc.createElement('div');
+            pb.setAttribute('class', 'dr-pagebreak');
+            pb.setAttribute('contenteditable', 'false');
+            pb.setAttribute('data-label', 'Page break');
+            dst.appendChild(pb);
+          } else {
+            walk(n, dst);
+          }
+          continue;
+        }
+        var el = cleanDoc.createElement(tag.toLowerCase());
+        var cls = (n.getAttribute('class') || '').split(/\s+/).filter(function (c) { return SANITIZE_CLASSES[c]; });
+        if (cls.length) el.setAttribute('class', cls.join(' '));
+        var css = sanitizeCss(n.getAttribute('style'));
+        if (css) el.setAttribute('style', css);
+        if (tag === 'IMG') {
+          var imgSrc = (n.getAttribute('src') || '').replace(/\s+/g, '');
+          if (!SANITIZE_IMG_RE.test(imgSrc)) continue;
+          el.setAttribute('src', imgSrc);
+          el.setAttribute('alt', n.getAttribute('alt') || '');
+          dst.appendChild(el);
+          continue;
+        }
+        if (tag === 'A') {
+          var href = (n.getAttribute('href') || '').trim();
+          if (/^(https?:|mailto:)/i.test(href)) el.setAttribute('href', href);
+        } else if (tag === 'OL') {
+          var ds = n.getAttribute('data-style') || '';
+          if (/^[aAiI1]$/.test(ds)) el.setAttribute('data-style', ds);
+          if (n.getAttribute('data-word') === '1') el.setAttribute('data-word', '1');
+        } else if (tag === 'UL') {
+          if (n.getAttribute('data-word') === '1') el.setAttribute('data-word', '1');
+        } else if (tag === 'TD' || tag === 'TH') {
+          var cs = parseInt(n.getAttribute('colspan') || '', 10);
+          var rs = parseInt(n.getAttribute('rowspan') || '', 10);
+          if (isFinite(cs) && cs > 1 && cs <= 256) el.setAttribute('colspan', String(cs));
+          if (isFinite(rs) && rs > 1 && rs <= 1000) el.setAttribute('rowspan', String(rs));
+        }
+        if (tag !== 'BR' && tag !== 'HR') walk(n, el);
+        dst.appendChild(el);
+      }
+    }
+    var box = cleanDoc.createElement('div');
+    walk(parsed.body, box);
+    return box.innerHTML || '<p><br></p>';
+  };
+
   How.apply = function apply(doc) {
     var S = D();
     if (S.empty && S.empty.leave) S.empty.leave('open');   /* DW18: show the page again before layout */
@@ -313,7 +411,7 @@
     if (S.pages && S.pages.rebuildSinglePage) S.pages.rebuildSinglePage();
     var editor = S.pages && S.pages.firstEditor ? S.pages.firstEditor() : null;
     if (editor) {
-      editor.innerHTML = doc.html || '<p><br></p>';
+      editor.innerHTML = How.sanitizeHtml(doc.html);
       if (S.editor && S.editor.stripMarks) S.editor.stripMarks(editor);
       if (S.editor && S.editor.stripPending) S.editor.stripPending(editor);
     }

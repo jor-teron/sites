@@ -50,12 +50,16 @@ Writer.hub = {
   if (!IN_FRAME) return;
   var lastTitle = null, lastTab = null;
 
+  function targetOrigin() {
+    if (Writer.docs && Writer.docs.hubOpenTarget) return Writer.docs.hubOpenTarget(location);
+    return location.protocol === 'file:' || location.origin === 'null' ? '*' : location.origin;
+  }
   function post(msg) {
-    try { window.parent.postMessage(Object.assign({ v: H.V }, msg), '*'); } catch (e) { /* ignore */ }
+    try { window.parent.postMessage(Object.assign({ v: H.V }, msg), targetOrigin()); } catch (e) { /* ignore */ }
   }
   function originOk(origin) {
-    return origin === location.origin || origin === 'null' || location.origin === 'null' ||
-      String(origin).indexOf('file:') === 0;
+    if (location.origin === 'null') return origin === 'null' || String(origin).indexOf('file:') === 0;
+    return origin === location.origin;
   }
   function activeTab() {
     var t = document.querySelector('.ribbon-tab[aria-selected="true"]');
@@ -140,16 +144,17 @@ Writer.hub = {
 
   /* File > Rename uses Writer.dialog (writer-ribbon.js); setCurrentName above sends hub-title. */
 
-  /* DF12/H16: the hub's title-bar gear opens Writer's Settings panel. */
-  window.addEventListener('message', function (e) {
-    if (e.source !== window.parent || !originOk(e.origin)) return;
-    if (e.data && e.data.type === 'hub-settings' && Writer.settings && Writer.settings.panel) Writer.settings.panel.open();
-  });
-
+  /* Single origin-checked listener for hub messages.
+     DF12/H16: desktop/wm/wm_windows.js sends {type:'hub-settings'} without v:1, so allow omitted v there only. */
   window.addEventListener('message', function (e) {
     if (e.source !== window.parent || !originOk(e.origin)) return;
     var d = e.data;
-    if (!d || typeof d !== 'object' || d.v !== H.V) return;
+    if (!d || typeof d !== 'object') return;
+    if (d.type === 'hub-settings' && (d.v === undefined || d.v === H.V)) {
+      if (Writer.settings && Writer.settings.panel) Writer.settings.panel.open();
+      return;
+    }
+    if (d.v !== H.V) return;
     if (d.type === 'hub-hello') {
       if (!H.linked) { H.linked = true; document.body.classList.add('in-hub'); }
       sendApp();

@@ -31,28 +31,57 @@ Writer.docxread = (function () {
   function u32(b, o) { return (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0; }
   function utf8(x) { return new TextDecoder('utf-8').decode(x).replace(/^\uFEFF/, ''); }
   function nativeOk() { try { new DecompressionStream('deflate-raw'); return true; } catch (e) { return false; } }
+  function inflateCapped(d, maxBytes, name) {
+    var ds = new DecompressionStream('deflate-raw'), w = ds.writable.getWriter();
+    w.write(d).catch(function () {}); w.close().catch(function () {});
+    var reader = ds.readable.getReader(), chunks = [], total = 0;
+    function pump() {
+      return reader.read().then(function (r) {
+        if (r.done) {
+          var out = new Uint8Array(total), pos = 0;
+          for (var j = 0; j < chunks.length; j++) { out.set(chunks[j], pos); pos += chunks[j].byteLength; }
+          return out;
+        }
+        total += r.value.byteLength;
+        if (total > maxBytes) {
+          reader.cancel().catch(function () {});
+          throw fail('Part too large: ' + name);
+        }
+        chunks.push(r.value);
+        return pump();
+      });
+    }
+    return pump();
+  }
   function zipNative(buf) {
-    var b = new Uint8Array(buf), i = b.length - 22, min = Math.max(0, i - 65535), dir = {};
+    var b = new Uint8Array(buf);
+    if (b.length < 22) throw fail('This is not a valid .docx file');
+    var i = b.length - 22, min = Math.max(0, i - 65535), dir = {};
     for (; i >= min; i--) if (u32(b, i) === 0x06054b50) break;
     if (i < min) throw fail('This is not a valid .docx file');
     var n = u16(b, i + 10), p = u32(b, i + 16), k;
     for (k = 0; k < n; k++) {
-      if (u32(b, p) !== 0x02014b50) throw fail('This .docx file is damaged');
-      var nl = u16(b, p + 28);
+      if (p + 46 > b.length || u32(b, p) !== 0x02014b50) throw fail('This .docx file is damaged');
+      var nl = u16(b, p + 28), ex = u16(b, p + 30), cmLen = u16(b, p + 32);
+      if (p + 46 + nl + ex + cmLen > b.length) throw fail('This .docx file is damaged');
       dir[utf8(b.subarray(p + 46, p + 46 + nl))] = { flags: u16(b, p + 8), method: u16(b, p + 10), csize: u32(b, p + 20), usize: u32(b, p + 24), off: u32(b, p + 42) };
-      p += 46 + nl + u16(b, p + 30) + u16(b, p + 32);
+      p += 46 + nl + ex + cmLen;
     }
     function bytes(name) {
       var e = dir[name];
       if (!e) return Promise.resolve(null);
       if (e.flags & 1) return Promise.reject(fail('This .docx is password protected'));
       if (e.usize > R.maxPart) return Promise.reject(fail('Part too large: ' + name));
-      var s = e.off + 30 + u16(b, e.off + 26) + u16(b, e.off + 28), d = b.subarray(s, s + e.csize);
-      if (e.method === 0) return Promise.resolve(d);
+      if (e.off + 30 > b.length) return Promise.reject(fail('This .docx file is damaged'));
+      var s = e.off + 30 + u16(b, e.off + 26) + u16(b, e.off + 28);
+      if (s < 0 || s + e.csize > b.length) return Promise.reject(fail('This .docx file is damaged'));
+      var d = b.subarray(s, s + e.csize);
+      if (e.method === 0) {
+        if (d.byteLength > R.maxPart) return Promise.reject(fail('Part too large: ' + name));
+        return Promise.resolve(d);
+      }
       if (e.method !== 8) return Promise.reject(fail('Unsupported zip compression'));
-      var ds = new DecompressionStream('deflate-raw'), w = ds.writable.getWriter();
-      w.write(d).catch(function () {}); w.close().catch(function () {});
-      return new Response(ds.readable).arrayBuffer().then(function (ab) { return new Uint8Array(ab); });
+      return inflateCapped(d, R.maxPart, name);
     }
     return { bytes: bytes, text: function (nm) { return bytes(nm).then(function (x) { return x ? utf8(x) : null; }); } };
   }
@@ -120,6 +149,18 @@ Writer.docxread = (function () {
     return out;
   };
 
+  function safeCssColor(v) {
+    v = String(v || '').trim();
+    if (/^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(v)) return v;
+    if (/^rgba?\([\d\s.,%]+\)$/i.test(v)) return v;
+    if (/^[a-z]{3,20}$/i.test(v) && !/^(inherit|initial|unset|transparent|windowtext|auto|currentcolor)$/i.test(v)) return v;
+    return null;
+  }
+  function safeFont(v) {
+    var clean = String(v || '').replace(/["'<>\\;]/g, '').trim();
+    if (!clean || clean.length > 64 || !/^[a-zA-Z0-9\s._-]+$/.test(clean)) return null;
+    return clean;
+  }
   function runCss(list) {   /* list of rPr, nearest first */
     var o = {};
     for (var i = list.length - 1; i >= 0; i--) {
@@ -129,12 +170,12 @@ Writer.docxread = (function () {
         if (n === 'b') o.b = on(c); else if (n === 'i') o.i = on(c);
         else if (n === 'u') o.u = att(c, 'val') !== 'none';
         else if (n === 'strike' || n === 'dstrike') o.s = on(c);
-        else if (n === 'sz') o.sz = parseInt(att(c, 'val'), 10) / 2;
-        else if (n === 'color') { var v = att(c, 'val'); o.color = v && v !== 'auto' ? '#' + v : null; }
+        else if (n === 'sz') { var sz = parseInt(att(c, 'val'), 10) / 2; if (isFinite(sz) && sz > 0 && sz <= 500) o.sz = sz; }
+        else if (n === 'color') { var v = att(c, 'val'); o.color = v && v !== 'auto' ? safeCssColor('#' + v) : null; }
         else if (n === 'highlight') o.bg = HL[att(c, 'val')] || null;
-        else if (n === 'shd') { var f = att(c, 'fill'); if (f && f !== 'auto' && !/^f{6}$/i.test(f)) o.bg = '#' + f; }
+        else if (n === 'shd') { var f = att(c, 'fill'); if (f && f !== 'auto' && !/^f{6}$/i.test(f)) o.bg = safeCssColor('#' + f); }
         else if (n === 'vertAlign') o.va = att(c, 'val');
-        else if (n === 'rFonts') o.font = att(c, 'ascii') || o.font;
+        else if (n === 'rFonts') o.font = safeFont(att(c, 'ascii')) || o.font;
       });
     }
     return o;
@@ -142,10 +183,13 @@ Writer.docxread = (function () {
   function wrapRun(html, o, isHead) {
     if (!html) return '';
     var st = '';
-    if (o.sz && !isHead) st += 'font-size:' + o.sz + 'pt;';
-    if (o.color && o.color !== '#000000') st += 'color:' + o.color + ';';
-    if (o.bg) st += 'background-color:' + o.bg + ';';
-    if (o.font && !/^(Calibri|Times New Roman|Arial)$/.test(o.font)) st += 'font-family:\'' + o.font.replace(/'/g, '') + '\';';
+    if (isFinite(o.sz) && o.sz > 0 && o.sz <= 500 && !isHead) st += 'font-size:' + o.sz + 'pt;';
+    var col = o.color ? safeCssColor(o.color) : null;
+    if (col && col.toLowerCase() !== '#000000') st += 'color:' + col + ';';
+    var bg = o.bg ? safeCssColor(o.bg) : null;
+    if (bg) st += 'background-color:' + bg + ';';
+    var fn = o.font ? safeFont(o.font) : null;
+    if (fn && !/^(Calibri|Times New Roman|Arial)$/.test(fn)) st += "font-family:'" + fn + "';";
     if (st) html = '<span style="' + st + '">' + html + '</span>';
     if (o.va === 'superscript') html = '<sup>' + html + '</sup>'; else if (o.va === 'subscript') html = '<sub>' + html + '</sub>';
     if (o.s) html = '<s>' + html + '</s>';

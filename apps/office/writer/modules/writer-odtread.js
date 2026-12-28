@@ -16,7 +16,7 @@
 (function (root) {
   'use strict';
 
-  var R = { jszipUrl: '../../../shared/vendor/jszip.min.js', maxPart: 150 * 1024 * 1024 };
+  var R = { jszipUrl: '../../../shared/vendor/jszip.min.js', maxPart: 150 * 1024 * 1024, maxSpaces: 1000, maxCols: 256, maxRows: 1000 };
   var MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp' };
   var TBL = 'border-collapse:collapse;width:100%;table-layout:fixed;';
   var TD = 'border:1px solid #000;padding:4px 6px;vertical-align:top;';
@@ -50,30 +50,65 @@
     return (cfg.paperWidthCm || 21) - (cfg.marginLeftCm || 2) - (cfg.marginRightCm || 2);
   }
 
+  function safeCssColor(v) {
+    v = String(v || '').trim();
+    if (/^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(v)) return v;
+    if (/^rgba?\([\d\s.,%]+\)$/i.test(v)) return v;
+    if (/^[a-z]{3,20}$/i.test(v) && !/^(inherit|initial|unset|transparent|windowtext|auto|currentcolor)$/i.test(v)) return v;
+    return null;
+  }
+  function safeFont(v) {
+    var clean = String(v || '').replace(/["'<>\\;]/g, '').trim();
+    if (!clean || clean.length > 64 || !/^[a-zA-Z0-9\s._-]+$/.test(clean)) return null;
+    return clean;
+  }
   /* ------------------------------------------------ unzip */
   function nativeOk() { try { new DecompressionStream('deflate-raw'); return true; } catch (e) { return false; } }
-  function inflateRaw(data) {
+  function inflateRaw(data, maxBytes, name) {
+    var limit = maxBytes || R.maxPart;
     if (nativeOk()) {
       var ds = new DecompressionStream('deflate-raw'), w = ds.writable.getWriter();
       w.write(data).catch(function () {}); w.close().catch(function () {});
-      return new Response(ds.readable).arrayBuffer().then(function (ab) { return new Uint8Array(ab); });
+      var reader = ds.readable.getReader(), chunks = [], total = 0;
+      function pump() {
+        return reader.read().then(function (r) {
+          if (r.done) {
+            var out = new Uint8Array(total), pos = 0;
+            for (var j = 0; j < chunks.length; j++) { out.set(chunks[j], pos); pos += chunks[j].byteLength; }
+            return out;
+          }
+          total += r.value.byteLength;
+          if (total > limit) {
+            reader.cancel().catch(function () {});
+            throw fail('Part too large: ' + (name || 'entry'));
+          }
+          chunks.push(r.value);
+          return pump();
+        });
+      }
+      return pump();
     }
     try {
       var zlib = require('zlib');
-      if (zlib && zlib.inflateRawSync) return Promise.resolve(new Uint8Array(zlib.inflateRawSync(data)));
-    } catch (e) { /* no zlib */ }
+      if (zlib && zlib.inflateRawSync) return Promise.resolve(new Uint8Array(zlib.inflateRawSync(data, { maxOutputLength: limit })));
+    } catch (e) {
+      if (e && e.code === 'ERR_BUFFER_TOO_LARGE') return Promise.reject(fail('Part too large: ' + (name || 'entry')));
+    }
     return Promise.reject(fail('Unsupported zip compression'));
   }
   function zipNative(buf) {
-    var b = new Uint8Array(buf), i = b.length - 22, min = Math.max(0, i - 65535), dir = {};
+    var b = new Uint8Array(buf);
+    if (b.length < 22) throw fail('This is not a valid .odt file');
+    var i = b.length - 22, min = Math.max(0, i - 65535), dir = {};
     for (; i >= min; i--) if (u32(b, i) === 0x06054b50) break;
     if (i < min) throw fail('This is not a valid .odt file');
     var n = u16(b, i + 10), p = u32(b, i + 16), k;
     for (k = 0; k < n; k++) {
-      if (u32(b, p) !== 0x02014b50) throw fail('This .odt file is damaged');
-      var nl = u16(b, p + 28);
+      if (p + 46 > b.length || u32(b, p) !== 0x02014b50) throw fail('This .odt file is damaged');
+      var nl = u16(b, p + 28), ex = u16(b, p + 30), cmLen = u16(b, p + 32);
+      if (p + 46 + nl + ex + cmLen > b.length) throw fail('This .odt file is damaged');
       dir[utf8(b.subarray(p + 46, p + 46 + nl))] = { flags: u16(b, p + 8), method: u16(b, p + 10), csize: u32(b, p + 20), usize: u32(b, p + 24), off: u32(b, p + 42) };
-      p += 46 + nl + u16(b, p + 30) + u16(b, p + 32);
+      p += 46 + nl + ex + cmLen;
     }
     function find(name) {
       name = String(name || '').replace(/^\.\//, '').replace(/^\/+/, '');
@@ -89,10 +124,16 @@
       if (!e) return Promise.resolve(null);
       if (e.flags & 1) return Promise.reject(fail('This .odt is password protected'));
       if (e.usize > R.maxPart) return Promise.reject(fail('Part too large: ' + name));
-      var s = e.off + 30 + u16(b, e.off + 26) + u16(b, e.off + 28), d = b.subarray(s, s + e.csize);
-      if (e.method === 0) return Promise.resolve(d);
+      if (e.off + 30 > b.length) return Promise.reject(fail('This .odt file is damaged'));
+      var s = e.off + 30 + u16(b, e.off + 26) + u16(b, e.off + 28);
+      if (s < 0 || s + e.csize > b.length) return Promise.reject(fail('This .odt file is damaged'));
+      var d = b.subarray(s, s + e.csize);
+      if (e.method === 0) {
+        if (d.byteLength > R.maxPart) return Promise.reject(fail('Part too large: ' + name));
+        return Promise.resolve(d);
+      }
       if (e.method !== 8) return Promise.reject(fail('Unsupported zip compression'));
-      return inflateRaw(d);
+      return inflateRaw(d, R.maxPart, name);
     }
     return { bytes: bytes, text: function (nm) { return bytes(nm).then(function (x) { return x ? utf8(x) : null; }); }, dir: dir, find: find };
   }
@@ -300,11 +341,11 @@
     var s = att(el, 'text-line-through-style') || att(el, 'text-line-through-type');
     if (s != null) o.s = s !== 'none';
     var sz = att(el, 'font-size');
-    if (sz) { var pt = parseLenPt(sz); if (pt) o.sz = pt; }
+    if (sz) { var pt = parseLenPt(sz); if (pt && isFinite(pt) && pt > 0 && pt <= 500) o.sz = pt; }
     var col = att(el, 'color');
-    if (col && col !== 'transparent') o.color = col;
+    if (col && col !== 'transparent') { var sc = safeCssColor(col); if (sc) o.color = sc; }
     var bg = att(el, 'background-color');
-    if (bg && bg !== 'transparent') o.bg = bg;
+    if (bg && bg !== 'transparent') { var sb = safeCssColor(bg); if (sb) o.bg = sb; }
     var pos = att(el, 'text-position');
     if (pos) {
       var pl = pos.toLowerCase();
@@ -312,7 +353,7 @@
       else if (pl.indexOf('sub') === 0) o.va = 'subscript';
     }
     var font = att(el, 'font-name') || att(el, 'font-family');
-    if (font) o.font = font.replace(/["']/g, '').split(',')[0].trim();
+    if (font) { var sf = safeFont(font.replace(/["']/g, '').split(',')[0].trim()); if (sf) o.font = sf; }
     return o;
   }
   function readParaProps(el, o) {
@@ -406,11 +447,14 @@
   function wrapRun(html, o, isHead) {
     if (!html) return '';
     var st = '';
-    if (o.sz && !isHead) st += 'font-size:' + o.sz + 'pt;';
-    if (o.color && o.color !== '#000000' && o.color !== '#000') st += 'color:' + o.color + ';';
-    if (o.bg) st += 'background-color:' + o.bg + ';';
-    if (o.font && !/^(Calibri|Times New Roman|Arial|Liberation Serif|Liberation Sans)$/.test(o.font)) {
-      st += "font-family:'" + String(o.font).replace(/'/g, '') + "';";
+    if (isFinite(o.sz) && o.sz > 0 && o.sz <= 500 && !isHead) st += 'font-size:' + o.sz + 'pt;';
+    var col = o.color ? safeCssColor(o.color) : null;
+    if (col && col.toLowerCase() !== '#000000' && col.toLowerCase() !== '#000') st += 'color:' + col + ';';
+    var bg = o.bg ? safeCssColor(o.bg) : null;
+    if (bg) st += 'background-color:' + bg + ';';
+    var fn = o.font ? safeFont(o.font) : null;
+    if (fn && !/^(Calibri|Times New Roman|Arial|Liberation Serif|Liberation Sans)$/.test(fn)) {
+      st += "font-family:'" + fn + "';";
     }
     if (st) html = '<span style="' + st + '">' + html + '</span>';
     if (o.va === 'superscript') html = '<sup>' + html + '</sup>';
@@ -464,6 +508,7 @@
       if (n === 's') {
         var count = parseInt(att(c, 'c') || '1', 10);
         if (!isFinite(count) || count < 1) count = 1;
+        if (count > R.maxSpaces) count = R.maxSpaces;
         html += takeText(Array(count + 1).join(' '));
       } else if (n === 'tab') html += wrapRun('&emsp;', baseText || {}, isHead);
       else if (n === 'line-break') html += '<br>';
@@ -502,12 +547,13 @@
     var pct = cm && widthCm ? Math.max(5, Math.min(100, Math.round(cm / widthCm * 100))) : 100;
     if (bin) {
       var raw = textOf(bin).replace(/\s+/g, '');
+      var validB64 = raw && /^[A-Za-z0-9+/=]+$/.test(raw);
       var mime = 'image/png';
       if (href) {
         var ext = (href.split('.').pop() || '').toLowerCase();
         if (MIME[ext]) mime = MIME[ext];
       }
-      this.jobs.push({ key: key, path: '', dataUrl: raw ? ('data:' + mime + ';base64,' + raw) : '', pct: pct });
+      this.jobs.push({ key: key, path: '', dataUrl: validB64 ? ('data:' + mime + ';base64,' + raw) : '', pct: pct });
       return key;
     }
     if (!href || /^https?:/i.test(href) || href.charAt(0) === '#') return '';
@@ -546,24 +592,40 @@
   };
   Ctx.prototype.table = function (tbl) {
     var me = this, html = '', rows = [];
+    function hasContent(el) {
+      return !!(el && el.children && el.children.some(function (ch) {
+        return (ch.type === 'text' && ch.text && ch.text.trim()) || ch.type === 'el';
+      }));
+    }
     function addRow(tr, repeat) {
-      var cells = [];
+      var cells = [], rowHasData = false;
       (tr.children || []).forEach(function (c) {
         if (c.type !== 'el') return;
         if (c.local === 'covered-table-cell') {
           var cr = parseInt(att(c, 'number-columns-repeated') || '1', 10);
-          while (cr-- > 0) cells.push({ covered: true });
+          if (!isFinite(cr) || cr < 1) cr = 1;
+          cr = Math.min(cr, R.maxCols);
+          while (cr-- > 0 && cells.length < R.maxCols) cells.push({ covered: true });
           return;
         }
         if (c.local !== 'table-cell') return;
         var spanC = parseInt(att(c, 'number-columns-spanned') || '1', 10);
         var spanR = parseInt(att(c, 'number-rows-spanned') || '1', 10);
         var rep = parseInt(att(c, 'number-columns-repeated') || '1', 10);
-        var cell = { el: c, span: spanC, rows: spanR };
-        while (rep-- > 0) cells.push(cell);
+        if (!isFinite(spanC) || spanC < 1) spanC = 1;
+        if (!isFinite(spanR) || spanR < 1) spanR = 1;
+        if (!isFinite(rep) || rep < 1) rep = 1;
+        var nonEmpty = hasContent(c);
+        if (nonEmpty) rowHasData = true;
+        else if (rep > 1 && c === tr.children[tr.children.length - 1]) rep = 1;
+        rep = Math.min(rep, R.maxCols);
+        var cell = { el: c, span: Math.min(spanC, R.maxCols), rows: Math.min(spanR, R.maxRows) };
+        while (rep-- > 0 && cells.length < R.maxCols) cells.push(cell);
       });
-      var rr = repeat || 1;
-      while (rr-- > 0) rows.push(cells);
+      var rr = isFinite(repeat) && repeat > 0 ? repeat : 1;
+      if (!rowHasData && rr > 1) rr = 1;
+      rr = Math.min(rr, R.maxRows);
+      while (rr-- > 0 && rows.length < R.maxRows) rows.push(cells);
     }
     (tbl.children || []).forEach(function (c) {
       if (c.type !== 'el') return;
