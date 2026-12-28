@@ -7,18 +7,19 @@
    ============================================================ */
 
 /* ----- Merge tab ----- */
-.mm-row { gap: 8px; }
-.mm-group { gap: 6px; align-items: center; }
+.mm-row { gap: 6px; }
+.mm-group { gap: 4px; align-items: center; }
+.mm-group .tool-btn { padding: 0 7px; gap: 4px; font-size: 12px; }
 .mm-cap {
   font: 700 9.5px var(--ui-font); letter-spacing: 0.08em; text-transform: uppercase;
-  color: var(--text-secondary); padding: 0 2px 0 4px; user-select: none;
+  color: var(--text-secondary); padding: 0 4px 0 4px; user-select: none; white-space: nowrap;
 }
-.mm-delim { width: 92px; }
-.mm-sheetpick { width: 128px; max-width: 160px; }
+.mm-delim { width: 76px; }
+.mm-sheetpick { width: 118px; max-width: 150px; }
 .mm-sheetpick[hidden], .mm-delim[hidden] { display: none; }
 .mm-status {
-  max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: 12px; color: var(--text-secondary); padding: 0 4px;
+  max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 12px; color: var(--text-secondary); padding: 0 3px;
 }
 .mm-status.mm-err { color: #d93636; }
 body.dark .mm-status.mm-err { color: #ff8a8a; }
@@ -27,7 +28,7 @@ body.dark .mm-status.mm-err { color: #ff8a8a; }
   border-radius: 999px; background: #f0a53a; color: #1d1300;
 }
 .mm-changed[hidden] { display: none; }
-.mm-counter { min-width: 74px; text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mm-counter { min-width: 54px; text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tool-btn.mm-warn.mm-warn-unknown { color: #d93636; }
 body.dark .tool-btn.mm-warn.mm-warn-unknown { color: #ff8a8a; }
 .tool-btn[hidden] { display: none; }

@@ -14,6 +14,7 @@
 .tp-cell { width: 16px; height: 16px; border: 1px solid #8888; background: transparent; padding: 0; cursor: pointer; }
 .tp-cell.on { background: #4a8cf7; border-color: #2a6cd7; }
 .tp-label { text-align: center; font-size: 12px; margin-top: 6px; }
+.table-tools[hidden] { display: none; }
 .table-tools .tool-btn span { font-size: 12px; }
 
 /* ----- DF10 table resize ----- */
