@@ -124,14 +124,6 @@ Writer.view.init = function init() {
   if (window.ResizeObserver && pages) {
     new ResizeObserver(function () { Writer.view.size(); }).observe(pages);
   }
-  var t = null;
-  window.addEventListener('resize', function () {
-    clearTimeout(t);
-    t = setTimeout(function () {
-      Writer.view.fit();
-      if (Writer.view.openPop) Writer.view.place(Writer.view.openPop.menu, Writer.view.openPop.anchor);
-    }, 60);
-  });
   document.addEventListener('mousedown', function (e) {
     var o = Writer.view.openPop;
     if (!o) return;

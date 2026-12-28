@@ -220,16 +220,22 @@ Writer.ui.onClick = function onClick(id, fn) {
   });
 };
 
-/* Theme and format-marks buttons; redraw marks on resize. */
+/* Theme and format-marks buttons; unified resize handler for view fit, menus and marks. */
 Writer.ui.bind = function bind() {
   Writer.ui.onClick('themeToggleBtn', function () { Writer.ui.toggleTheme(); });
-  var resizeTimer = null;
+  var fitTimer = null;
+  var marksTimer = null;
   window.addEventListener('resize', function () {
-    clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(function () {
-      if (Writer.marks) Writer.marks.redraw();
+    clearTimeout(fitTimer);
+    fitTimer = setTimeout(function () {
+      if (Writer.view && Writer.view.fit) Writer.view.fit();
+      if (Writer.view && Writer.view.openPop) Writer.view.place(Writer.view.openPop.menu, Writer.view.openPop.anchor);
       /* DW16: keep an open File or Export menu reaching the window bottom. */
       if (Writer.ui.syncOpenFileMenus) Writer.ui.syncOpenFileMenus();
+    }, 60);
+    clearTimeout(marksTimer);
+    marksTimer = setTimeout(function () {
+      if (Writer.marks) Writer.marks.redraw();
     }, Writer.config.resizeDebounceMs);
   });
 };

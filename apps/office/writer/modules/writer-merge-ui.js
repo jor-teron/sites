@@ -224,7 +224,24 @@ Writer.mergeUi = { previewOn: false };
   }
 
   /* ---------------------------------------------------------- data events */
+  var pagesObserver = null, observingPages = false;
+  function syncObserver() {
+    if (!pagesObserver) return;
+    var want = !!M.data;
+    if (want && !observingPages) {
+      var pages = $('pages');
+      if (pages) {
+        pagesObserver.observe(pages, { childList: true, characterData: true, subtree: true });
+        observingPages = true;
+      }
+    } else if (!want && observingPages) {
+      pagesObserver.disconnect();
+      observingPages = false;
+    }
+  }
+
   M.onChange(function (what) {
+    syncObserver();
     if (what === 'data') {
       renderFields(); scan();
       if (U.previewOn) renderPreview();
@@ -737,11 +754,10 @@ Writer.mergeUi = { previewOn: false };
       return r;
     };
 
-    /* highlight + warnings follow the text */
-    var pages = $('pages');
-    if (pages && window.MutationObserver) {
-      new MutationObserver(function () { if (M.data) scheduleScan(); })
-        .observe(pages, { childList: true, characterData: true, subtree: true });
+    /* highlight + warnings follow the text only while merge data is loaded */
+    if (window.MutationObserver) {
+      pagesObserver = new MutationObserver(function () { if (M.data) scheduleScan(); });
+      syncObserver();
     }
     if (Writer.hf && Writer.hf.set) {   /* header / footer text counts for the warnings */
       var hset = Writer.hf.set;
