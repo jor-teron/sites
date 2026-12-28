@@ -270,7 +270,7 @@
         var hub = !!(s && s.inHub && s.inHub() && s.canLocal && s.canLocal());
         var p = root.document.createElement('div');
         p.className = 'sheet-empty-none';
-        p.textContent = hub ? 'No .hos workbooks in Documents' : 'No recent workbooks here. Use Open... to pick a file.';
+        p.textContent = hub ? 'No .hos workbooks in Documents' : 'No recent workbooks';
         box.appendChild(p);
         return;
       }

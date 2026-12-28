@@ -31,6 +31,7 @@ SHEET_INIT.push(function () {   /* runs in boot(), after initRibbon() */
     canUndo: function () { return !sheetQuickEmpty() && UNDO.past.length > 0; },
     canRedo: function () { return !sheetQuickEmpty() && UNDO.future.length > 0; },
     canSave: function () { return !sheetQuickEmpty(); },
+    canPrint: function () { return !sheetQuickEmpty(); },
     /* (before HOS1) save: function () {
       var st = document.getElementById("status");
       saveStore();

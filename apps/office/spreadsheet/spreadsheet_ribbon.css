@@ -51,8 +51,14 @@ body { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
 .sheet-wrap { flex: 1 1 auto; min-height: 0; height: auto; }
 
 /* The ribbon also carries .toolbar (sheet control styles); keep it one row */
-.toolbar.of-ribbon { flex-wrap: nowrap; padding: 4px 8px; gap: 8px; }
+.toolbar.of-ribbon { flex-wrap: nowrap; padding: 4px 6px; gap: 5px; }
+.toolbar.of-ribbon .of-panel { gap: 5px; }
+.toolbar.of-ribbon .of-group button { padding: 0 6px; }
 .toolbar.of-ribbon .of-group select { background: var(--bg); border: 0; }
+.ribbon-history-group { display: none; }
+/* Spreadsheet defaults to dark unless body.sheet-light is active. */
+.file-item-danger { color: #ff8a8a; }
+body.sheet-light .file-item-danger { color: #d93636; }
 
 /* Formula bar: own compact row */
 .toolbar.sheet-formula-row { flex: 0 0 auto; flex-wrap: nowrap; padding: 4px 8px; }

@@ -160,8 +160,10 @@
     <!-- (before SH37) <button type="button" class="file-item" role="menuitem" id="btn-print" data-icon="filePrint"><span>Print / PDF</span></button> -->
     <button type="button" class="file-item" role="menuitem" id="btn-print" data-icon="filePrint"><span>Print</span></button>
     <button type="button" class="file-item" role="menuitem" id="btn-close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg><span>Close</span></button>
+    <div class="file-sep" role="separator"></div>
     <!-- (before SH38) SH38 slot: Delete -->
-    <button type="button" class="file-item" role="menuitem" id="btn-delete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/></svg><span>Delete</span></button>
+    <button type="button" class="file-item file-item-danger" role="menuitem" id="btn-delete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/></svg><span>Delete</span></button>
+    <div class="file-sep" role="separator"></div>
     <button type="button" class="file-item" role="menuitem" id="btn-export-menu" data-icon="fileExport" aria-haspopup="menu" aria-expanded="false" aria-controls="sheet-export-menu"><span>Export...</span></button>
     <!-- (before SH37) <button type="button" class="file-item" role="menuitem" id="settingsMenuBtn" data-icon="fileSettings"><span>Settings</span></button>
     <div class="file-sep" role="separator"></div> -->
@@ -180,7 +182,7 @@
   <!-- RIBBON: one row per tab, scrolls sideways when narrow -->
   <nav class="toolbar of-ribbon" id="of-ribbon" aria-label="Ribbon commands">
     <div class="of-panel" role="tabpanel" id="of-panel-home" data-tab="home">
-      <div class="of-group tool-group">
+      <div class="of-group tool-group ribbon-history-group">
         <button type="button" id="btn-undo" title="Undo (Ctrl/⌘+Z)">↶</button>
         <button type="button" id="btn-redo" title="Redo (Ctrl/⌘+Y, Ctrl/⌘+Shift+Z)">↷</button>
       </div>
