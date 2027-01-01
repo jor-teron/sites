@@ -15,17 +15,17 @@ const { openAdmin } = initAdmin({
     pinCancel: document.getElementById('pin-cancel'),
     pinSubmit: document.getElementById('pin-submit'),
     adminModal: document.getElementById('admin-modal'),
-    adminClose: document.getElementById('admin-close'),
     adminAppList: document.getElementById('admin-app-list'),
     addName: document.getElementById('add-name'),
     addPkg: document.getElementById('add-pkg'),
     addIcon: document.getElementById('add-icon'),
     addAppBtn: document.getElementById('add-app-btn'),
     faceUnlockBtn: document.getElementById('face-unlock-btn'),
+    refreshCacheBtn: document.getElementById('refresh-cache-btn'),
     newPinInput: document.getElementById('new-pin'),
     savePinBtn: document.getElementById('save-pin-btn'),
     resetAppsBtn: document.getElementById('reset-apps-btn'),
-    exitLauncherBtn: document.getElementById('exit-launcher-btn')
+    adminOkBtn: document.getElementById('admin-ok-btn')
   },
   onAppsChange: refreshGrid,
   showToast
@@ -39,5 +39,9 @@ initClock(
   document.getElementById('clock-time'),
   document.getElementById('clock-date')
 );
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
 
 refreshGrid();

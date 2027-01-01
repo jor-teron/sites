@@ -1,5 +1,3 @@
-import { exitLauncher } from './bridge.js';
-import { initPinModal } from './pin.js';
 import { loadApps, resetApps, saveApps, setPin } from './storage.js';
 
 const AUTO_LOCK_MS = 5 * 60 * 1000;
@@ -12,17 +10,17 @@ export function initAdmin({ elements, onAppsChange, showToast }) {
     pinCancel,
     pinSubmit,
     adminModal,
-    adminClose,
     adminAppList,
     addName,
     addPkg,
     addIcon,
     addAppBtn,
     faceUnlockBtn,
+    refreshCacheBtn,
     newPinInput,
     savePinBtn,
     resetAppsBtn,
-    exitLauncherBtn
+    adminOkBtn
   } = elements;
 
   let autoLockTimer = null;
@@ -95,7 +93,6 @@ export function initAdmin({ elements, onAppsChange, showToast }) {
     });
   }
 
-  adminClose.addEventListener('click', closeAdmin);
   adminModal.addEventListener('click', resetAutoLock);
   adminModal.addEventListener('keydown', resetAutoLock);
 
@@ -109,6 +106,25 @@ export function initAdmin({ elements, onAppsChange, showToast }) {
       } else {
         showToast(`Preview: Face Unlock ${faceEnabled ? 'enabled' : 'disabled'}`);
       }
+    });
+  }
+
+  if (refreshCacheBtn) {
+    refreshCacheBtn.addEventListener('click', async () => {
+      try {
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map((k) => caches.delete(k)));
+        }
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map((r) => r.unregister()));
+        }
+        if (window.AndroidBridge && typeof window.AndroidBridge.clearCache === 'function') {
+          window.AndroidBridge.clearCache();
+        }
+      } catch (_) { /* ignore */ }
+      window.location.replace(`${window.location.pathname}?v=${Date.now()}`);
     });
   }
 
@@ -148,9 +164,7 @@ export function initAdmin({ elements, onAppsChange, showToast }) {
     showToast('Reset to default apps');
   });
 
-  exitLauncherBtn.addEventListener('click', () => {
-    exitLauncher(showToast);
-  });
+  adminOkBtn.addEventListener('click', closeAdmin);
 
   return { openAdmin };
 }
