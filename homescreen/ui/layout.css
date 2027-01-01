@@ -1,90 +1,85 @@
 .top-bar {
+  position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 8px 4px;
+  justify-content: center;
+  padding: 12px 4px 0;
+}
+
+.clock-wrap {
+  text-align: center;
 }
 
 .clock-time {
-  font-size: 2.25rem;
+  font-size: 3.75rem;
   font-weight: 700;
   letter-spacing: -0.02em;
-  line-height: 1.1;
+  line-height: 1.05;
 }
 
 .clock-date {
-  font-size: 1rem;
+  font-size: 1.15rem;
+  font-weight: 600;
   color: var(--muted);
-  margin-top: 2px;
+  margin-top: 8px;
 }
 
 .admin-btn {
-  width: 44px;
-  height: 44px;
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: var(--surface);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
   color: var(--muted);
-  font-size: 1.1rem;
+  font-size: 0.95rem;
   cursor: pointer;
   display: grid;
   place-items: center;
+  opacity: 0.55;
 }
 
 .admin-btn:active {
   transform: scale(0.95);
+  opacity: 1;
 }
 
 .app-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: 36px 24px;
   flex: 1;
-  align-content: start;
-}
-
-@media (min-width: 600px) {
-  .app-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+  align-content: end;
+  padding: 24px 12px 32px;
 }
 
 .app-tile {
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  padding: 24px 12px;
-  min-height: 140px;
-  border-radius: var(--radius);
-  border: 2px solid rgba(255, 255, 255, 0.08);
-  background: var(--surface);
+  padding: 0;
+  border: none;
+  background: transparent;
   color: var(--text);
   cursor: pointer;
-  transition: transform 0.12s ease, background-color 0.12s ease;
+  transition: transform 0.12s ease;
 }
 
 .app-tile:active {
-  transform: scale(0.96);
-  background: var(--surface-hover);
+  transform: scale(0.94);
 }
 
 .app-icon {
-  width: 64px;
-  height: 64px;
-  border-radius: 18px;
+  width: 112px;
+  height: 112px;
+  border-radius: 26px;
   display: grid;
   place-items: center;
-  font-size: 2.2rem;
-  background: rgba(56, 189, 248, 0.15);
-}
-
-.app-name {
-  font-size: 1.2rem;
-  font-weight: 600;
-  text-align: center;
-  line-height: 1.2;
+  font-size: 3.5rem;
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
 }
 
 .toast {
