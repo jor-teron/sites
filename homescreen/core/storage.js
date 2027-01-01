@@ -4,12 +4,15 @@ export const DEFAULT_PIN = '1234';
 
 export const DEFAULT_APPS = [
   { id: 'tv', name: 'TV', url: '/sites/tv/', icon: '📺', enabled: true },
+  { id: 'youtube', name: 'YouTube', pkg: 'com.google.android.youtube', icon: '▶️', enabled: true },
   { id: 'phone', name: 'Phone', pkg: 'com.google.android.dialer', icon: '📞', enabled: true },
   { id: 'contacts', name: 'Contacts', pkg: 'com.google.android.contacts', icon: '👤', enabled: true },
   { id: 'messages', name: 'Messages', pkg: 'com.google.android.apps.messaging', icon: '💬', enabled: true },
   { id: 'whatsapp', name: 'WhatsApp', pkg: 'com.whatsapp', icon: '📱', enabled: true },
   { id: 'camera', name: 'Camera', pkg: 'com.android.camera2', icon: '📷', enabled: true },
-  { id: 'photos', name: 'Photos', pkg: 'com.google.android.apps.photos', icon: '🖼️', enabled: true }
+  { id: 'photos', name: 'Photos', pkg: 'com.google.android.apps.photos', icon: '🖼️', enabled: true },
+  { id: 'launcher', name: 'Launcher', action: 'exitLauncher', icon: '🏠', enabled: true },
+  { id: 'webview-settings', name: 'WebView Settings', action: 'openAdmin', icon: '⚙️', enabled: true }
 ];
 
 export function loadApps() {

@@ -7,18 +7,8 @@ import { createToast } from './toast.js';
 const gridEl = document.getElementById('app-grid');
 const showToast = createToast(document.getElementById('toast'));
 
-function refreshGrid() {
-  renderGrid(gridEl, (app) => launchApp(app, showToast));
-}
-
-initClock(
-  document.getElementById('clock-time'),
-  document.getElementById('clock-date')
-);
-
-initAdmin({
+const { openAdmin } = initAdmin({
   elements: {
-    adminBtn: document.getElementById('admin-btn'),
     pinModal: document.getElementById('pin-modal'),
     pinInput: document.getElementById('pin-input'),
     pinError: document.getElementById('pin-error'),
@@ -31,6 +21,7 @@ initAdmin({
     addPkg: document.getElementById('add-pkg'),
     addIcon: document.getElementById('add-icon'),
     addAppBtn: document.getElementById('add-app-btn'),
+    faceUnlockBtn: document.getElementById('face-unlock-btn'),
     newPinInput: document.getElementById('new-pin'),
     savePinBtn: document.getElementById('save-pin-btn'),
     resetAppsBtn: document.getElementById('reset-apps-btn'),
@@ -39,5 +30,14 @@ initAdmin({
   onAppsChange: refreshGrid,
   showToast
 });
+
+function refreshGrid() {
+  renderGrid(gridEl, (app) => launchApp(app, showToast, { openAdmin }));
+}
+
+initClock(
+  document.getElementById('clock-time'),
+  document.getElementById('clock-date')
+);
 
 refreshGrid();

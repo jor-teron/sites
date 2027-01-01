@@ -1,13 +1,13 @@
 :root {
-  --bg-top: #1b2259;
-  --bg-bottom: #3d4793;
-  --bg: #1b2259;
-  --surface: #1e293b;
-  --surface-hover: #334155;
-  --text: #ffffff;
-  --muted: rgba(255, 255, 255, 0.85);
-  --accent: #38bdf8;
-  --danger: #ef4444;
+  --bg-top: #fbf5e2;
+  --bg-bottom: #f7eed4;
+  --bg: #fbf5e2;
+  --surface: #fffdf6;
+  --surface-hover: #f2e8cc;
+  --text: #1a1d24;
+  --muted: rgba(26, 29, 36, 0.65);
+  --accent: #2563eb;
+  --danger: #dc2626;
   --radius: 20px;
 }
 

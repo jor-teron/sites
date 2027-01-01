@@ -1,9 +1,12 @@
 .top-bar {
-  position: relative;
+  position: sticky;
+  top: 0;
+  z-index: 10;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 12px 4px 0;
+  padding: 16px 4px 12px;
+  background: var(--bg-top);
 }
 
 .clock-wrap {
@@ -22,28 +25,6 @@
   font-weight: 600;
   color: var(--muted);
   margin-top: 8px;
-}
-
-.admin-btn {
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--muted);
-  font-size: 0.95rem;
-  cursor: pointer;
-  display: grid;
-  place-items: center;
-  opacity: 0.55;
-}
-
-.admin-btn:active {
-  transform: scale(0.95);
-  opacity: 1;
 }
 
 .app-grid {
@@ -83,8 +64,8 @@
   font-size: 72cqw;
   line-height: 1;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.14);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  background: rgba(26, 29, 36, 0.06);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
 }
 
 .toast {
@@ -92,9 +73,9 @@
   bottom: 24px;
   left: 50%;
   transform: translateX(-50%);
-  background: #020617;
-  color: var(--text);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: var(--text);
+  color: var(--bg);
+  border: 1px solid rgba(26, 29, 36, 0.2);
   padding: 10px 18px;
   border-radius: 999px;
   font-size: 0.95rem;

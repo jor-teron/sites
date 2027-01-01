@@ -15,7 +15,8 @@ Elder-friendly, whitelist-only web home screen designed for an Android WebView l
   - `clock.js` — Live clock and date updater.
   - `toast.js` — Status toast helper.
   - `grid.js` — Whitelist app grid renderer.
-  - `admin.js` — PIN-locked Admin modal and app management.
+  - `admin.js` — Admin modal, app management, WebView settings, and 5-minute auto-lock.
+  - `pin.js` — PIN unlock modal.
 - `ui/` — Vanilla CSS3 stylesheets:
   - `homescreen.css` — Entry stylesheet importing modular CSS.
   - `tokens.css` — Color/radius variables and base page styles.

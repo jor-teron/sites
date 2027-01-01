@@ -12,9 +12,6 @@
       <div id="clock-time" class="clock-time">--:--</div>
       <div id="clock-date" class="clock-date">---</div>
     </div>
-    <button id="admin-btn" class="admin-btn" type="button" aria-label="Admin Settings" title="Admin Settings">
-      &#128274;
-    </button>
   </header>
 
   <main id="app-grid" class="app-grid" aria-label="Approved Apps"></main>
@@ -56,6 +53,14 @@
           <input id="add-icon" type="text" placeholder="Emoji Icon (e.g. &#128506;)" maxlength="4">
           <button id="add-app-btn" type="button" class="btn btn-primary">Add</button>
         </div>
+      </section>
+
+      <section class="admin-section">
+        <h3>WebView Settings</h3>
+        <div class="system-actions">
+          <button id="face-unlock-btn" type="button" class="btn btn-secondary">Face Unlock: Off</button>
+        </div>
+        <p class="modal-sub">Auto-locks after 5 minutes of inactivity.</p>
       </section>
 
       <section class="admin-section">

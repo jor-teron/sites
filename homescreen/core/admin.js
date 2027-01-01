@@ -1,9 +1,11 @@
 import { exitLauncher } from './bridge.js';
-import { getPin, loadApps, resetApps, saveApps, setPin } from './storage.js';
+import { initPinModal } from './pin.js';
+import { loadApps, resetApps, saveApps, setPin } from './storage.js';
+
+const AUTO_LOCK_MS = 5 * 60 * 1000;
 
 export function initAdmin({ elements, onAppsChange, showToast }) {
   const {
-    adminBtn,
     pinModal,
     pinInput,
     pinError,
@@ -16,11 +18,39 @@ export function initAdmin({ elements, onAppsChange, showToast }) {
     addPkg,
     addIcon,
     addAppBtn,
+    faceUnlockBtn,
     newPinInput,
     savePinBtn,
     resetAppsBtn,
     exitLauncherBtn
   } = elements;
+
+  let autoLockTimer = null;
+
+  function clearAutoLock() {
+    clearTimeout(autoLockTimer);
+    autoLockTimer = null;
+  }
+
+  function closeAdmin() {
+    adminModal.hidden = true;
+    clearAutoLock();
+  }
+
+  function resetAutoLock() {
+    if (adminModal.hidden) return;
+    clearAutoLock();
+    autoLockTimer = setTimeout(() => {
+      closeAdmin();
+      showToast('WebView Settings auto-locked');
+    }, AUTO_LOCK_MS);
+  }
+
+  function openAdmin() {
+    renderAdminList();
+    adminModal.hidden = false;
+    resetAutoLock();
+  }
 
   function renderAdminList() {
     const apps = loadApps();
@@ -65,35 +95,22 @@ export function initAdmin({ elements, onAppsChange, showToast }) {
     });
   }
 
-  function checkPin() {
-    if (pinInput.value === getPin()) {
-      pinModal.hidden = true;
-      renderAdminList();
-      adminModal.hidden = false;
-    } else {
-      pinError.hidden = false;
-    }
+  adminClose.addEventListener('click', closeAdmin);
+  adminModal.addEventListener('click', resetAutoLock);
+  adminModal.addEventListener('keydown', resetAutoLock);
+
+  if (faceUnlockBtn) {
+    let faceEnabled = false;
+    faceUnlockBtn.addEventListener('click', () => {
+      faceEnabled = !faceEnabled;
+      faceUnlockBtn.textContent = `Face Unlock: ${faceEnabled ? 'On' : 'Off'}`;
+      if (window.AndroidBridge && typeof window.AndroidBridge.setFaceUnlockEnabled === 'function') {
+        window.AndroidBridge.setFaceUnlockEnabled(faceEnabled);
+      } else {
+        showToast(`Preview: Face Unlock ${faceEnabled ? 'enabled' : 'disabled'}`);
+      }
+    });
   }
-
-  adminBtn.addEventListener('click', () => {
-    pinInput.value = '';
-    pinError.hidden = true;
-    pinModal.hidden = false;
-    pinInput.focus();
-  });
-
-  pinCancel.addEventListener('click', () => {
-    pinModal.hidden = true;
-  });
-
-  pinSubmit.addEventListener('click', checkPin);
-  pinInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') checkPin();
-  });
-
-  adminClose.addEventListener('click', () => {
-    adminModal.hidden = true;
-  });
 
   addAppBtn.addEventListener('click', () => {
     const name = addName.value.trim();
@@ -134,4 +151,6 @@ export function initAdmin({ elements, onAppsChange, showToast }) {
   exitLauncherBtn.addEventListener('click', () => {
     exitLauncher(showToast);
   });
+
+  return { openAdmin };
 }

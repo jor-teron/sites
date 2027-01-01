@@ -10,7 +10,15 @@ export function isInstalled(pkg) {
   return true;
 }
 
-export function launchApp(app, showToast) {
+export function launchApp(app, showToast, handlers = {}) {
+  if (app.action === 'exitLauncher') {
+    exitLauncher(showToast);
+    return;
+  }
+  if (app.action === 'openAdmin' && typeof handlers.openAdmin === 'function') {
+    handlers.openAdmin();
+    return;
+  }
   if (app.url) {
     window.location.href = app.url;
     return;
