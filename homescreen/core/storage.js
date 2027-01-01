@@ -3,6 +3,7 @@ export const STORAGE_PIN_KEY = 'homescreen_pin_v1';
 export const DEFAULT_PIN = '1234';
 
 export const DEFAULT_APPS = [
+  { id: 'tv', name: 'TV', url: '/sites/tv/', icon: '📺', enabled: true },
   { id: 'phone', name: 'Phone', pkg: 'com.google.android.dialer', icon: '📞', enabled: true },
   { id: 'contacts', name: 'Contacts', pkg: 'com.google.android.contacts', icon: '👤', enabled: true },
   { id: 'messages', name: 'Messages', pkg: 'com.google.android.apps.messaging', icon: '💬', enabled: true },

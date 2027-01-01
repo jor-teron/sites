@@ -1,4 +1,5 @@
 export function isInstalled(pkg) {
+  if (!pkg) return true;
   if (window.AndroidBridge && typeof window.AndroidBridge.isAppInstalled === 'function') {
     try {
       return !!window.AndroidBridge.isAppInstalled(pkg);
@@ -10,6 +11,10 @@ export function isInstalled(pkg) {
 }
 
 export function launchApp(app, showToast) {
+  if (app.url) {
+    window.location.href = app.url;
+    return;
+  }
   if (window.AndroidBridge && typeof window.AndroidBridge.launchApp === 'function') {
     try {
       const ok = window.AndroidBridge.launchApp(app.pkg);
