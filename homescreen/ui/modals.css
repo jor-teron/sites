@@ -152,6 +152,13 @@
   white-space: nowrap;
 }
 
+.admin-app-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
 .security-row, .system-actions {
   display: flex;
   gap: 8px;

@@ -11,6 +11,14 @@ export function isInstalled(pkg) {
 }
 
 export function launchApp(app, showToast, handlers = {}) {
+  if (app.phone) {
+    if (window.AndroidBridge && typeof window.AndroidBridge.callContact === 'function') {
+      window.AndroidBridge.callContact(app.phone);
+    } else {
+      window.location.href = `tel:${app.phone}`;
+    }
+    return;
+  }
   if (app.action === 'exitLauncher') {
     exitLauncher(showToast);
     return;

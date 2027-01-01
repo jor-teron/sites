@@ -16,6 +16,10 @@ export function initAdmin({ elements, onAppsChange, showToast }) {
     addPkg,
     addIcon,
     addAppBtn,
+    contactName,
+    contactPhone,
+    contactPhoto,
+    addContactBtn,
     faceUnlockBtn,
     refreshCacheBtn,
     newPinInput,
@@ -25,6 +29,7 @@ export function initAdmin({ elements, onAppsChange, showToast }) {
   } = elements;
 
   let autoLockTimer = null;
+  let editingContactId = null;
 
   function clearAutoLock() {
     clearTimeout(autoLockTimer);
@@ -77,6 +82,25 @@ export function initAdmin({ elements, onAppsChange, showToast }) {
       info.appendChild(icon);
       info.appendChild(textWrap);
 
+      const actions = document.createElement('div');
+      actions.className = 'admin-app-actions';
+
+      if (app.phone) {
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'btn btn-sm btn-secondary';
+        editBtn.textContent = 'Edit';
+        editBtn.addEventListener('click', () => {
+          editingContactId = app.id;
+          contactName.value = app.name || '';
+          contactPhone.value = app.phone || '';
+          contactPhoto.value = '';
+          addContactBtn.textContent = 'Save Contact';
+          contactName.focus();
+        });
+        actions.appendChild(editBtn);
+      }
+
       const toggle = document.createElement('button');
       toggle.type = 'button';
       toggle.className = `btn btn-sm ${app.enabled ? 'btn-primary' : 'btn-secondary'}`;
@@ -87,9 +111,29 @@ export function initAdmin({ elements, onAppsChange, showToast }) {
         renderAdminList();
         onAppsChange();
       });
+      actions.appendChild(toggle);
+
+      if (app.phone || String(app.id).startsWith('custom_')) {
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn btn-sm btn-danger';
+        delBtn.textContent = '✕';
+        delBtn.setAttribute('aria-label', `Remove ${app.name || app.phone}`);
+        delBtn.addEventListener('click', () => {
+          apps.splice(idx, 1);
+          saveApps(apps);
+          if (editingContactId === app.id) {
+            editingContactId = null;
+            addContactBtn.textContent = 'Pin Contact';
+          }
+          renderAdminList();
+          onAppsChange();
+        });
+        actions.appendChild(delBtn);
+      }
 
       row.appendChild(info);
-      row.appendChild(toggle);
+      row.appendChild(actions);
       adminAppList.appendChild(row);
     });
   }
@@ -132,6 +176,53 @@ export function initAdmin({ elements, onAppsChange, showToast }) {
     });
   }
 
+  if (addContactBtn) {
+    addContactBtn.addEventListener('click', async () => {
+      const name = contactName.value.trim();
+      const phone = contactPhone.value.trim();
+      const file = contactPhoto.files && contactPhoto.files[0];
+      if (!phone) {
+        showToast('Enter contact phone number');
+        return;
+      }
+      let photo = '';
+      if (file) {
+        try {
+          photo = await resizePhoto(file, 256);
+        } catch (_) {
+          showToast('Could not read photo');
+          return;
+        }
+      }
+      const apps = loadApps();
+      if (editingContactId) {
+        const target = apps.find((a) => a.id === editingContactId);
+        if (target) {
+          target.name = name;
+          target.phone = phone;
+          if (photo) target.photo = photo;
+        }
+        editingContactId = null;
+        addContactBtn.textContent = 'Pin Contact';
+      } else {
+        apps.push({
+          id: `contact_${Date.now()}`,
+          name,
+          phone,
+          photo,
+          icon: '👤',
+          enabled: true
+        });
+      }
+      saveApps(apps);
+      contactName.value = '';
+      contactPhone.value = '';
+      contactPhoto.value = '';
+      renderAdminList();
+      onAppsChange();
+    });
+  }
+
   addAppBtn.addEventListener('click', () => {
     const name = addName.value.trim();
     const pkg = addPkg.value.trim();
@@ -171,4 +262,28 @@ export function initAdmin({ elements, onAppsChange, showToast }) {
   adminOkBtn.addEventListener('click', closeAdmin);
 
   return { openAdmin };
+}
+
+function resizePhoto(file, size) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const min = Math.min(img.width, img.height);
+      const sx = (img.width - min) / 2;
+      const sy = (img.height - min) / 2;
+      ctx.drawImage(img, sx, sy, min, min, 0, 0, size, size);
+      resolve(canvas.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('Image load failed'));
+    };
+    img.src = url;
+  });
 }

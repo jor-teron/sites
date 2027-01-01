@@ -84,8 +84,21 @@
   font-size: 72cqw;
   line-height: 1;
   overflow: hidden;
-  background: rgba(26, 29, 36, 0.06);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+  background: transparent;
+  box-shadow: none;
+}
+
+.app-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+  display: block;
+}
+
+.app-icon--text {
+  font-size: 28cqw;
+  font-weight: 700;
 }
 
 .toast {
