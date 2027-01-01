@@ -9,6 +9,7 @@ const showToast = createToast(document.getElementById('toast'));
 
 const { openAdmin } = initAdmin({
   elements: {
+    settingsBtn: document.getElementById('settings-btn'),
     pinModal: document.getElementById('pin-modal'),
     pinInput: document.getElementById('pin-input'),
     pinError: document.getElementById('pin-error'),

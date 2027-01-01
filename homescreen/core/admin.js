@@ -4,6 +4,7 @@ const AUTO_LOCK_MS = 5 * 60 * 1000;
 
 export function initAdmin({ elements, onAppsChange, showToast }) {
   const {
+    settingsBtn,
     pinModal,
     pinInput,
     pinError,
@@ -93,6 +94,9 @@ export function initAdmin({ elements, onAppsChange, showToast }) {
     });
   }
 
+  if (settingsBtn) {
+    settingsBtn.addEventListener('click', openAdmin);
+  }
   adminModal.addEventListener('click', resetAutoLock);
   adminModal.addEventListener('keydown', resetAutoLock);
 
