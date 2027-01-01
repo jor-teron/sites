@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Home Screen</title>
+  <link rel="stylesheet" href="homescreen.css">
+</head>
+<body>
+  <header class="top-bar">
+    <div class="clock-wrap">
+      <div id="clock-time" class="clock-time">--:--</div>
+      <div id="clock-date" class="clock-date">---</div>
+    </div>
+    <button id="admin-btn" class="admin-btn" type="button" aria-label="Admin Settings" title="Admin Settings">
+      &#128274;
+    </button>
+  </header>
+
+  <main id="app-grid" class="app-grid" aria-label="Approved Apps"></main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- PIN Modal -->
+  <div id="pin-modal" class="modal" hidden>
+    <div class="modal-card">
+      <h2>Admin PIN</h2>
+      <p class="modal-sub">Enter PIN to manage apps</p>
+      <input id="pin-input" type="password" inputmode="numeric" maxlength="8" placeholder="PIN (default 1234)" autocomplete="off">
+      <div id="pin-error" class="error-text" hidden>Incorrect PIN</div>
+      <div class="modal-actions">
+        <button id="pin-cancel" type="button" class="btn btn-secondary">Cancel</button>
+        <button id="pin-submit" type="button" class="btn btn-primary">Unlock</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Modal -->
+  <div id="admin-modal" class="modal" hidden>
+    <div class="modal-card modal-card-wide">
+      <div class="modal-header">
+        <h2>Home Screen Admin</h2>
+        <button id="admin-close" type="button" class="btn btn-secondary btn-sm">Done</button>
+      </div>
+
+      <section class="admin-section">
+        <h3>Allowed Apps</h3>
+        <div id="admin-app-list" class="admin-app-list"></div>
+      </section>
+
+      <section class="admin-section">
+        <h3>Add App</h3>
+        <div class="add-app-form">
+          <input id="add-name" type="text" placeholder="App Name (e.g. Maps)">
+          <input id="add-pkg" type="text" placeholder="Package (e.g. com.google.android.apps.maps)">
+          <input id="add-icon" type="text" placeholder="Emoji Icon (e.g. &#128506;)" maxlength="4">
+          <button id="add-app-btn" type="button" class="btn btn-primary">Add</button>
+        </div>
+      </section>
+
+      <section class="admin-section">
+        <h3>Security &amp; System</h3>
+        <div class="security-row">
+          <input id="new-pin" type="password" inputmode="numeric" maxlength="8" placeholder="New PIN">
+          <button id="save-pin-btn" type="button" class="btn btn-secondary">Update PIN</button>
+        </div>
+        <div class="system-actions">
+          <button id="reset-apps-btn" type="button" class="btn btn-secondary">Reset Defaults</button>
+          <button id="exit-launcher-btn" type="button" class="btn btn-danger">Exit Launcher</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script src="homescreen.js"></script>
+</body>
+</html>
