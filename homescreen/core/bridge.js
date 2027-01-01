@@ -1,0 +1,31 @@
+export function isInstalled(pkg) {
+  if (window.AndroidBridge && typeof window.AndroidBridge.isAppInstalled === 'function') {
+    try {
+      return !!window.AndroidBridge.isAppInstalled(pkg);
+    } catch (_) {
+      return true;
+    }
+  }
+  return true;
+}
+
+export function launchApp(app, showToast) {
+  if (window.AndroidBridge && typeof window.AndroidBridge.launchApp === 'function') {
+    try {
+      const ok = window.AndroidBridge.launchApp(app.pkg);
+      if (ok === false) showToast(`${app.name} is not installed`);
+    } catch (_) {
+      showToast(`Could not open ${app.name}`);
+    }
+    return;
+  }
+  showToast(`Preview: launchApp("${app.pkg}")`);
+}
+
+export function exitLauncher(showToast) {
+  if (window.AndroidBridge && typeof window.AndroidBridge.exitLauncher === 'function') {
+    window.AndroidBridge.exitLauncher();
+  } else {
+    showToast('Preview: AndroidBridge.exitLauncher()');
+  }
+}

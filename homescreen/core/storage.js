@@ -1,0 +1,49 @@
+export const STORAGE_APPS_KEY = 'homescreen_apps_v1';
+export const STORAGE_PIN_KEY = 'homescreen_pin_v1';
+export const DEFAULT_PIN = '1234';
+
+export const DEFAULT_APPS = [
+  { id: 'phone', name: 'Phone', pkg: 'com.google.android.dialer', icon: '📞', enabled: true },
+  { id: 'contacts', name: 'Contacts', pkg: 'com.google.android.contacts', icon: '👤', enabled: true },
+  { id: 'messages', name: 'Messages', pkg: 'com.google.android.apps.messaging', icon: '💬', enabled: true },
+  { id: 'whatsapp', name: 'WhatsApp', pkg: 'com.whatsapp', icon: '📱', enabled: true },
+  { id: 'camera', name: 'Camera', pkg: 'com.android.camera2', icon: '📷', enabled: true },
+  { id: 'photos', name: 'Photos', pkg: 'com.google.android.apps.photos', icon: '🖼️', enabled: true }
+];
+
+export function loadApps() {
+  try {
+    const raw = localStorage.getItem(STORAGE_APPS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length) return parsed;
+    }
+  } catch (_) { /* ignore */ }
+  return DEFAULT_APPS.map((a) => ({ ...a }));
+}
+
+export function saveApps(apps) {
+  try {
+    localStorage.setItem(STORAGE_APPS_KEY, JSON.stringify(apps));
+  } catch (_) { /* ignore */ }
+}
+
+export function resetApps() {
+  const fresh = DEFAULT_APPS.map((a) => ({ ...a }));
+  saveApps(fresh);
+  return fresh;
+}
+
+export function getPin() {
+  try {
+    return localStorage.getItem(STORAGE_PIN_KEY) || DEFAULT_PIN;
+  } catch (_) {
+    return DEFAULT_PIN;
+  }
+}
+
+export function setPin(pin) {
+  try {
+    localStorage.setItem(STORAGE_PIN_KEY, pin);
+  } catch (_) { /* ignore */ }
+}

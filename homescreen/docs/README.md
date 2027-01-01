@@ -8,8 +8,19 @@ Elder-friendly, whitelist-only web home screen designed for an Android WebView l
 
 ## Files
 - `index.html` — Clock header, app grid, PIN modal, and Admin modal.
-- `ui/homescreen.css` — High-contrast, large-tile mobile layout (100% vanilla CSS3).
-- `core/homescreen.js` — Whitelist launcher, `window.AndroidBridge` integration, and PIN-locked Admin controls (100% vanilla JS).
+- `core/` — Vanilla ES modules:
+  - `main.js` — Entry point wiring clock, grid, toast, and admin controls.
+  - `storage.js` — `localStorage` persistence and default app/PIN config.
+  - `bridge.js` — `window.AndroidBridge` wrapper with browser preview fallback.
+  - `clock.js` — Live clock and date updater.
+  - `toast.js` — Status toast helper.
+  - `grid.js` — Whitelist app grid renderer.
+  - `admin.js` — PIN-locked Admin modal and app management.
+- `ui/` — Vanilla CSS3 stylesheets:
+  - `homescreen.css` — Entry stylesheet importing modular CSS.
+  - `tokens.css` — Color/radius variables and base page styles.
+  - `layout.css` — Top bar, clock, app grid, tiles, and toast.
+  - `modals.css` — PIN/Admin modals, buttons, and form controls.
 - `docs/README.md` — Project documentation.
 
 ## `window.AndroidBridge` Contract
