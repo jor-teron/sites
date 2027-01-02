@@ -37,6 +37,10 @@
   pointer-events: none;
 }
 
+:root[data-hide-date="true"] .clock-date {
+  display: none;
+}
+
 .settings-btn {
   position: fixed;
   bottom: 16px;
@@ -45,8 +49,8 @@
   width: 64px;
   height: 64px;
   border-radius: 50%;
-  border: 1px solid rgba(26, 29, 36, 0.14);
-  background: rgba(26, 29, 36, 0.08);
+  border: 1px solid var(--border);
+  background: var(--btn-ghost);
   color: var(--muted);
   font-size: 1.75rem;
   cursor: pointer;
@@ -65,6 +69,11 @@
   flex: 1;
   align-content: end;
   padding: 12px 4px 88px;
+}
+
+:root[data-columns="3"] .app-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
 }
 
 .app-tile {

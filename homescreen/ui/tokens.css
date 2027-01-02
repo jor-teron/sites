@@ -6,9 +6,38 @@
   --surface-hover: #f2e8cc;
   --text: #1a1d24;
   --muted: rgba(26, 29, 36, 0.65);
+  --border: rgba(26, 29, 36, 0.14);
+  --border-subtle: rgba(26, 29, 36, 0.08);
+  --btn-ghost: rgba(26, 29, 36, 0.08);
   --accent: #2563eb;
   --danger: #dc2626;
   --radius: 20px;
+}
+
+:root[data-theme="light"] {
+  --bg-top: #f8fafc;
+  --bg-bottom: #eef2f6;
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --surface-hover: #e2e8f0;
+  --text: #0f172a;
+  --muted: rgba(15, 23, 42, 0.65);
+  --border: rgba(15, 23, 42, 0.14);
+  --border-subtle: rgba(15, 23, 42, 0.08);
+  --btn-ghost: rgba(15, 23, 42, 0.08);
+}
+
+:root[data-theme="dark"] {
+  --bg-top: #0f172a;
+  --bg-bottom: #0b1120;
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --surface-hover: #334155;
+  --text: #f8fafc;
+  --muted: rgba(248, 250, 252, 0.72);
+  --border: rgba(248, 250, 252, 0.16);
+  --border-subtle: rgba(248, 250, 252, 0.1);
+  --btn-ghost: rgba(248, 250, 252, 0.12);
 }
 
 * {

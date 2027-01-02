@@ -1,6 +1,25 @@
-import { loadApps, resetApps, saveApps, setPin } from './storage.js';
+import { loadApps, loadPrefs, resetApps, saveApps, savePrefs, setPin } from './storage.js';
 
 const AUTO_LOCK_MS = 5 * 60 * 1000;
+
+export function applyPrefs(prefs) {
+  const root = document.documentElement;
+  if (prefs.theme && prefs.theme !== 'cream') {
+    root.dataset.theme = prefs.theme;
+  } else {
+    delete root.dataset.theme;
+  }
+  if (prefs.columns === 3) {
+    root.dataset.columns = '3';
+  } else {
+    delete root.dataset.columns;
+  }
+  if (prefs.showDate === false) {
+    root.dataset.hideDate = 'true';
+  } else {
+    delete root.dataset.hideDate;
+  }
+}
 
 export function initAdmin({ elements, onAppsChange, showToast }) {
   const {
@@ -94,11 +113,29 @@ export function initAdmin({ elements, onAppsChange, showToast }) {
     }
   }
 
+  function renderAppearanceControls() {
+    const prefs = loadPrefs();
+    adminModal.querySelectorAll('[data-pref-theme]').forEach((btn) => {
+      const active = btn.dataset.prefTheme === prefs.theme;
+      btn.className = `btn ${active ? 'btn-primary' : 'btn-secondary'}`;
+    });
+    adminModal.querySelectorAll('[data-pref-columns]').forEach((btn) => {
+      const active = Number(btn.dataset.prefColumns) === prefs.columns;
+      btn.className = `btn ${active ? 'btn-primary' : 'btn-secondary'}`;
+    });
+    const dateBtn = adminModal.querySelector('#pref-show-date');
+    if (dateBtn) {
+      dateBtn.textContent = `Clock Date: ${prefs.showDate ? 'Shown' : 'Hidden'}`;
+      dateBtn.className = `btn ${prefs.showDate ? 'btn-primary' : 'btn-secondary'}`;
+    }
+  }
+
   function openAdmin() {
     adminModal.querySelectorAll('.settings-card').forEach((card) => {
       card.open = false;
     });
     renderAdminList();
+    renderAppearanceControls();
     renderAboutInfo();
     adminModal.hidden = false;
     resetAutoLock();
@@ -196,6 +233,37 @@ export function initAdmin({ elements, onAppsChange, showToast }) {
   }
   adminModal.addEventListener('click', resetAutoLock);
   adminModal.addEventListener('keydown', resetAutoLock);
+
+  adminModal.querySelectorAll('[data-pref-theme]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const prefs = loadPrefs();
+      prefs.theme = btn.dataset.prefTheme;
+      savePrefs(prefs);
+      applyPrefs(prefs);
+      renderAppearanceControls();
+    });
+  });
+
+  adminModal.querySelectorAll('[data-pref-columns]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const prefs = loadPrefs();
+      prefs.columns = Number(btn.dataset.prefColumns);
+      savePrefs(prefs);
+      applyPrefs(prefs);
+      renderAppearanceControls();
+    });
+  });
+
+  const prefShowDateBtn = adminModal.querySelector('#pref-show-date');
+  if (prefShowDateBtn) {
+    prefShowDateBtn.addEventListener('click', () => {
+      const prefs = loadPrefs();
+      prefs.showDate = !prefs.showDate;
+      savePrefs(prefs);
+      applyPrefs(prefs);
+      renderAppearanceControls();
+    });
+  }
 
   if (faceUnlockBtn) {
     let faceEnabled = false;

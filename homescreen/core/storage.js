@@ -1,6 +1,8 @@
 export const STORAGE_APPS_KEY = 'homescreen_apps_v1';
 export const STORAGE_PIN_KEY = 'homescreen_pin_v1';
+export const STORAGE_PREFS_KEY = 'homescreen_prefs_v1';
 export const DEFAULT_PIN = '1234';
+export const DEFAULT_PREFS = { theme: 'cream', columns: 2, showDate: true };
 
 export const DEFAULT_APPS = [
   { id: 'tv', name: 'TV', url: '/sites/tv/', icon: '📺', enabled: true },
@@ -49,5 +51,26 @@ export function getPin() {
 export function setPin(pin) {
   try {
     localStorage.setItem(STORAGE_PIN_KEY, pin);
+  } catch (_) { /* ignore */ }
+}
+
+export function loadPrefs() {
+  try {
+    const raw = localStorage.getItem(STORAGE_PREFS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        theme: ['cream', 'light', 'dark'].includes(parsed.theme) ? parsed.theme : DEFAULT_PREFS.theme,
+        columns: parsed.columns === 3 ? 3 : 2,
+        showDate: typeof parsed.showDate === 'boolean' ? parsed.showDate : DEFAULT_PREFS.showDate
+      };
+    }
+  } catch (_) { /* ignore */ }
+  return { ...DEFAULT_PREFS };
+}
+
+export function savePrefs(prefs) {
+  try {
+    localStorage.setItem(STORAGE_PREFS_KEY, JSON.stringify(prefs));
   } catch (_) { /* ignore */ }
 }

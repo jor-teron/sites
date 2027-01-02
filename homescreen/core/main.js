@@ -1,7 +1,8 @@
-import { initAdmin } from './admin.js';
+import { applyPrefs, initAdmin } from './admin.js';
 import { launchApp } from './bridge.js';
 import { initClock } from './clock.js';
 import { renderGrid } from './grid.js';
+import { loadPrefs } from './storage.js';
 import { createToast } from './toast.js';
 
 const gridEl = document.getElementById('app-grid');
@@ -50,4 +51,5 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
 
+applyPrefs(loadPrefs());
 refreshGrid();
