@@ -9,6 +9,11 @@ export function applyPrefs(prefs) {
   } else {
     delete root.dataset.theme;
   }
+  if (prefs.textSize && prefs.textSize !== 'normal') {
+    root.dataset.textSize = prefs.textSize;
+  } else {
+    delete root.dataset.textSize;
+  }
   if (prefs.columns === 3) {
     root.dataset.columns = '3';
   } else {
@@ -117,6 +122,10 @@ export function initAdmin({ elements, onAppsChange, showToast }) {
     const prefs = loadPrefs();
     adminModal.querySelectorAll('[data-pref-theme]').forEach((btn) => {
       const active = btn.dataset.prefTheme === prefs.theme;
+      btn.className = `btn ${active ? 'btn-primary' : 'btn-secondary'}`;
+    });
+    adminModal.querySelectorAll('[data-pref-text-size]').forEach((btn) => {
+      const active = btn.dataset.prefTextSize === prefs.textSize;
       btn.className = `btn ${active ? 'btn-primary' : 'btn-secondary'}`;
     });
     adminModal.querySelectorAll('[data-pref-columns]').forEach((btn) => {
@@ -238,6 +247,16 @@ export function initAdmin({ elements, onAppsChange, showToast }) {
     btn.addEventListener('click', () => {
       const prefs = loadPrefs();
       prefs.theme = btn.dataset.prefTheme;
+      savePrefs(prefs);
+      applyPrefs(prefs);
+      renderAppearanceControls();
+    });
+  });
+
+  adminModal.querySelectorAll('[data-pref-text-size]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const prefs = loadPrefs();
+      prefs.textSize = btn.dataset.prefTextSize;
       savePrefs(prefs);
       applyPrefs(prefs);
       renderAppearanceControls();

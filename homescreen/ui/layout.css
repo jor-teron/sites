@@ -14,7 +14,7 @@
 }
 
 .clock-time {
-  font-size: clamp(3.75rem, 16.5vw, 6.25rem);
+  font-size: clamp(60px, 16.5vw, 100px);
   font-weight: 800;
   letter-spacing: -0.02em;
   line-height: 1;
@@ -129,6 +129,14 @@
 .app-icon--text {
   font-size: 28cqw;
   font-weight: 700;
+}
+
+:root[data-text-size="large"] .app-icon--text {
+  font-size: 32cqw;
+}
+
+:root[data-text-size="xlarge"] .app-icon--text {
+  font-size: 36cqw;
 }
 
 .toast {

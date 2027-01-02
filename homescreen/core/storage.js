@@ -2,7 +2,7 @@ export const STORAGE_APPS_KEY = 'homescreen_apps_v1';
 export const STORAGE_PIN_KEY = 'homescreen_pin_v1';
 export const STORAGE_PREFS_KEY = 'homescreen_prefs_v1';
 export const DEFAULT_PIN = '1234';
-export const DEFAULT_PREFS = { theme: 'cream', columns: 2, showDate: true };
+export const DEFAULT_PREFS = { theme: 'cream', textSize: 'normal', columns: 2, showDate: true };
 
 export const DEFAULT_APPS = [
   { id: 'tv', name: 'TV', url: '/sites/tv/', icon: '📺', enabled: true },
@@ -61,6 +61,9 @@ export function loadPrefs() {
       const parsed = JSON.parse(raw);
       return {
         theme: ['cream', 'light', 'dark'].includes(parsed.theme) ? parsed.theme : DEFAULT_PREFS.theme,
+        textSize: ['normal', 'large', 'xlarge'].includes(parsed.textSize)
+          ? parsed.textSize
+          : DEFAULT_PREFS.textSize,
         columns: parsed.columns === 3 ? 3 : 2,
         showDate: typeof parsed.showDate === 'boolean' ? parsed.showDate : DEFAULT_PREFS.showDate
       };

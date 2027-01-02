@@ -40,6 +40,14 @@
   --btn-ghost: rgba(248, 250, 252, 0.12);
 }
 
+:root[data-text-size="large"] {
+  font-size: 118.75%;
+}
+
+:root[data-text-size="xlarge"] {
+  font-size: 137.5%;
+}
+
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
