@@ -6,6 +6,15 @@ import { loadApps, resetApps, saveApps, setPin } from './storage.js';
 
 const AUTO_LOCK_MS = 5 * 60 * 1000;
 
+function normalizeWebUrl(raw) {
+  const val = raw.trim();
+  if (!val) return '';
+  if (val.startsWith('/')) return val;
+  if (/^https?:\/\//i.test(val)) return val;
+  if (/^(javascript|data|vbscript|file):/i.test(val)) return '';
+  return `https://${val}`;
+}
+
 /** Initialize the WebView Settings modal and admin actions. */
 export function initAdmin({ elements, onAppsChange, showToast }) {
   const {
@@ -16,6 +25,10 @@ export function initAdmin({ elements, onAppsChange, showToast }) {
     addPkg,
     addIcon,
     addAppBtn,
+    webappName,
+    webappUrl,
+    webappIcon,
+    addWebappBtn,
     contactName,
     contactPhone,
     contactPhoto,
@@ -82,7 +95,7 @@ export function initAdmin({ elements, onAppsChange, showToast }) {
       title.textContent = app.name || app.phone;
       const pkg = document.createElement('div');
       pkg.className = 'admin-app-pkg';
-      const sub = app.pkg || app.phone || '';
+      const sub = app.pkg || app.phone || app.url || '';
       pkg.textContent = app.pkg && !isInstalled(app.pkg) ? `${sub} · Not detected` : sub;
       textWrap.appendChild(title);
       textWrap.appendChild(pkg);
@@ -116,7 +129,7 @@ export function initAdmin({ elements, onAppsChange, showToast }) {
       });
       actions.appendChild(toggle);
 
-      if (app.phone || String(app.id).startsWith('custom_')) {
+      if (app.phone || String(app.id).startsWith('custom_') || String(app.id).startsWith('webapp_')) {
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
         delBtn.className = 'btn btn-sm btn-danger';
@@ -204,6 +217,26 @@ export function initAdmin({ elements, onAppsChange, showToast }) {
     renderAdminList();
     onAppsChange();
   });
+
+  if (addWebappBtn) {
+    addWebappBtn.addEventListener('click', () => {
+      const name = webappName.value.trim();
+      const url = normalizeWebUrl(webappUrl.value);
+      const icon = webappIcon.value.trim() || '🌐';
+      if (!name || !url) {
+        showToast('Enter WebApp name and valid URL');
+        return;
+      }
+      const apps = loadApps();
+      apps.push({ id: `webapp_${Date.now()}`, name, url, icon, enabled: true });
+      saveApps(apps);
+      webappName.value = '';
+      webappUrl.value = '';
+      webappIcon.value = '';
+      renderAdminList();
+      onAppsChange();
+    });
+  }
 
   savePinBtn.addEventListener('click', () => {
     const val = newPinInput.value.trim();
