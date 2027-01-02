@@ -40,6 +40,21 @@
   --btn-ghost: rgba(248, 250, 252, 0.12);
 }
 
+:root[data-theme="contrast"] {
+  --bg-top: #ffffff;
+  --bg-bottom: #ffffff;
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-hover: #e5e7eb;
+  --text: #000000;
+  --muted: #111111;
+  --border: #000000;
+  --border-subtle: rgba(0, 0, 0, 0.45);
+  --btn-ghost: #f3f4f6;
+  --accent: #0040c1;
+  --danger: #b91c1c;
+}
+
 :root[data-text-size="large"] {
   font-size: 118.75%;
 }

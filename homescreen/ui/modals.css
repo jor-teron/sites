@@ -178,6 +178,17 @@
   letter-spacing: 0.04em;
 }
 
+:root[data-theme="contrast"] .settings-card,
+:root[data-theme="contrast"] .modal-card input,
+:root[data-theme="contrast"] .about-row,
+:root[data-theme="contrast"] .admin-app-row {
+  border: 2px solid var(--border);
+}
+
+:root[data-theme="contrast"] .btn-secondary {
+  border: 2px solid var(--border);
+}
+
 .settings-card input {
   background: var(--surface);
 }

@@ -139,6 +139,21 @@
   font-size: 36cqw;
 }
 
+:root[data-theme="contrast"] .clock-time,
+:root[data-theme="contrast"] .clock-date {
+  text-shadow: none;
+}
+
+:root[data-theme="contrast"] .settings-btn {
+  border-width: 2px;
+  color: var(--text);
+}
+
+:root[data-theme="contrast"] .app-icon--text {
+  background: var(--text);
+  color: var(--bg);
+}
+
 .toast {
   position: fixed;
   bottom: 24px;

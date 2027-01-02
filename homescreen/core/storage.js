@@ -60,7 +60,9 @@ export function loadPrefs() {
     if (raw) {
       const parsed = JSON.parse(raw);
       return {
-        theme: ['cream', 'light', 'dark'].includes(parsed.theme) ? parsed.theme : DEFAULT_PREFS.theme,
+        theme: ['cream', 'light', 'dark', 'contrast'].includes(parsed.theme)
+          ? parsed.theme
+          : DEFAULT_PREFS.theme,
         textSize: ['normal', 'large', 'xlarge'].includes(parsed.textSize)
           ? parsed.textSize
           : DEFAULT_PREFS.textSize,
