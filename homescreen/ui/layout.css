@@ -8,7 +8,8 @@
   align-items: center;
   justify-content: center;
   padding: 36px 20px 12px;
-  background: var(--bg-top);
+  background: var(--header-bg);
+  color: var(--header-text);
 }
 
 .clock-wrap {
@@ -28,7 +29,7 @@
 .clock-date {
   font-size: 1.25rem;
   font-weight: 700;
-  color: var(--text);
+  color: var(--header-text);
   margin-top: 8px;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.14);
   transition: opacity 0.15s ease;
