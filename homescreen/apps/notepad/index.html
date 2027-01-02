@@ -16,39 +16,30 @@
   <link rel="stylesheet" href="app.css">
 </head>
 <body>
-  <header class="np-header">
-    <a class="np-header-btn" href="../../index.html" aria-label="Back to Homescreen">&#8592; Home</a>
-    <h1 class="np-title">Notepad</h1>
-    <button id="new-note-btn" class="np-header-btn np-header-btn-primary" type="button">+ New</button>
-  </header>
+  <main class="np-shell">
+    <section id="list-view" class="np-view" aria-label="Notes">
+      <header class="np-bar">
+        <a class="np-link" href="../../index.html" aria-label="Back to Homescreen">&#8592; Home</a>
+        <h1 class="np-title">Notes</h1>
+        <button id="new-note-btn" class="np-action" type="button">+ New</button>
+      </header>
 
-  <main class="np-main">
-    <section id="list-view" class="np-view" aria-label="Saved Notes">
       <div id="notes-list" class="np-list"></div>
+
       <div id="empty-state" class="np-empty" hidden>
-        <p class="np-empty-icon">&#128221;</p>
-        <p class="np-empty-text">No notes yet.</p>
-        <button id="empty-new-btn" class="np-btn np-btn-primary" type="button">+ Create First Note</button>
+        <p class="np-empty-text">No notes yet</p>
+        <button id="empty-new-btn" class="np-action" type="button">+ New Note</button>
       </div>
     </section>
 
-    <section id="editor-view" class="np-view np-editor" aria-label="Edit Note" hidden>
-      <div class="np-editor-bar">
-        <button id="back-list-btn" class="np-btn np-btn-secondary" type="button">&#8592; All Notes</button>
-        <span id="save-status" class="np-status" aria-live="polite">Saved</span>
-        <button id="delete-note-btn" class="np-btn np-btn-danger" type="button">Delete</button>
-      </div>
+    <section id="editor-view" class="np-view" aria-label="Note Editor" hidden>
+      <header class="np-bar">
+        <button id="back-list-btn" class="np-link" type="button">&#8592; Notes</button>
+        <button id="delete-note-btn" class="np-link np-danger" type="button">Delete</button>
+      </header>
 
-      <div id="delete-confirm" class="np-confirm" hidden>
-        <span>Delete this note?</span>
-        <div class="np-confirm-actions">
-          <button id="cancel-delete-btn" class="np-btn np-btn-secondary" type="button">Keep</button>
-          <button id="confirm-delete-btn" class="np-btn np-btn-danger" type="button">Yes, Delete</button>
-        </div>
-      </div>
-
-      <input id="note-title" class="np-input-title" type="text" placeholder="Note title..." autocomplete="off">
-      <textarea id="note-body" class="np-input-body" placeholder="Write your note here..."></textarea>
+      <input id="note-title" class="np-input-title" type="text" placeholder="Title" autocomplete="off">
+      <textarea id="note-body" class="np-input-body" placeholder="Start writing..."></textarea>
     </section>
   </main>
 

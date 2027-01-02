@@ -1,66 +1,17 @@
 body {
   padding: 0;
   min-height: 100dvh;
+  background: var(--bg);
 }
 
-.np-header {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 16px;
-  background: var(--header-bg);
-  color: var(--header-text);
-  border-bottom: 1px solid var(--border);
-}
-
-.np-title {
-  margin: 0;
-  font-size: 1.35rem;
-  font-weight: 800;
-  text-align: center;
-  flex: 1;
-}
-
-.np-header-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 46px;
-  padding: 10px 16px;
-  border-radius: 14px;
-  border: 1px solid rgba(26, 29, 36, 0.2);
-  background: rgba(255, 255, 255, 0.78);
-  color: #1a1d24;
-  font-size: 1rem;
-  font-weight: 700;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.np-header-btn-primary {
-  background: #1a1d24;
-  color: #ffffff;
-  border-color: #1a1d24;
-}
-
-.np-header-btn:active,
-.np-btn:active,
-.np-card:active {
-  transform: scale(0.97);
-}
-
-.np-main {
+.np-shell {
   flex: 1;
   display: flex;
   flex-direction: column;
-  padding: 16px;
-  max-width: 760px;
   width: 100%;
+  max-width: 680px;
   margin: 0 auto;
+  padding: 20px 20px 28px;
 }
 
 .np-view {
@@ -70,53 +21,96 @@ body {
 }
 
 .np-view[hidden],
-.np-empty[hidden],
-.np-confirm[hidden] {
+.np-empty[hidden] {
   display: none;
+}
+
+.np-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  margin-bottom: 18px;
+}
+
+.np-title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.np-link,
+.np-action {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 8px 4px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  font-family: inherit;
+  font-size: 1.05rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.np-link {
+  color: var(--muted);
+}
+
+.np-action {
+  color: var(--accent);
+}
+
+.np-danger {
+  color: var(--danger);
 }
 
 .np-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
 }
 
-.np-card {
+.np-row {
   width: 100%;
   text-align: left;
-  padding: 16px 18px;
-  border-radius: var(--radius);
-  border: 1px solid var(--border);
-  background: var(--surface);
+  border: none;
+  border-bottom: 1px solid var(--border-subtle);
+  background: transparent;
   color: var(--text);
+  padding: 16px 2px;
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 
-.np-card-title {
-  font-size: 1.15rem;
-  font-weight: 700;
+.np-row:first-child {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.np-row:active,
+.np-link:active,
+.np-action:active {
+  opacity: 0.65;
+}
+
+.np-row-title {
+  font-size: 1.12rem;
+  font-weight: 600;
   line-height: 1.3;
   word-break: break-word;
 }
 
-.np-card-preview {
-  font-size: 0.98rem;
+.np-row-meta {
+  font-size: 0.9rem;
   color: var(--muted);
-  line-height: 1.35;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  white-space: nowrap;
   overflow: hidden;
-  word-break: break-word;
-}
-
-.np-card-date {
-  font-size: 0.85rem;
-  color: var(--muted);
-  margin-top: 2px;
+  text-overflow: ellipsis;
 }
 
 .np-empty {
@@ -125,122 +119,46 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  text-align: center;
-  padding: 32px 16px;
-  gap: 14px;
-}
-
-.np-empty-icon {
-  margin: 0;
-  font-size: 3.5rem;
-  line-height: 1;
+  gap: 8px;
+  padding: 40px 16px;
 }
 
 .np-empty-text {
   margin: 0;
-  font-size: 1.2rem;
-  font-weight: 600;
+  font-size: 1.05rem;
   color: var(--muted);
-}
-
-.np-editor {
-  gap: 12px;
-}
-
-.np-editor-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.np-status {
-  font-size: 0.92rem;
-  font-weight: 600;
-  color: var(--muted);
-}
-
-.np-confirm {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  border: 1px solid var(--danger);
-  background: var(--surface);
-  font-weight: 700;
-}
-
-.np-confirm-actions {
-  display: flex;
-  gap: 8px;
-}
-
-.np-btn {
-  min-height: 46px;
-  padding: 10px 16px;
-  border-radius: 14px;
-  border: 1px solid var(--border);
-  font-size: 1rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.np-btn-primary {
-  background: var(--accent);
-  color: #ffffff;
-  border-color: var(--accent);
-}
-
-.np-btn-secondary {
-  background: var(--surface);
-  color: var(--text);
-}
-
-.np-btn-danger {
-  background: var(--danger);
-  color: #ffffff;
-  border-color: var(--danger);
 }
 
 .np-input-title,
 .np-input-body {
   width: 100%;
-  border-radius: 16px;
-  border: 1px solid var(--border);
-  background: var(--surface);
+  border: none;
+  background: transparent;
   color: var(--text);
   font-family: inherit;
-  padding: 14px 16px;
+  padding: 0;
+  outline: none;
   user-select: text;
   -webkit-user-select: text;
 }
 
 .np-input-title {
-  font-size: 1.25rem;
+  font-size: 1.55rem;
   font-weight: 700;
+  line-height: 1.25;
+  margin-bottom: 14px;
 }
 
 .np-input-body {
   flex: 1;
-  min-height: 52dvh;
+  min-height: 62dvh;
   font-size: 1.1rem;
-  line-height: 1.55;
+  line-height: 1.65;
   resize: none;
 }
 
-.np-input-title:focus,
-.np-input-body:focus {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
-:root[data-theme="contrast"] .np-card,
-:root[data-theme="contrast"] .np-btn,
-:root[data-theme="contrast"] .np-header-btn,
-:root[data-theme="contrast"] .np-input-title,
-:root[data-theme="contrast"] .np-input-body {
-  border-width: 2px;
+.np-input-title::placeholder,
+.np-input-body::placeholder {
+  color: var(--muted);
+  opacity: 0.65;
 }
