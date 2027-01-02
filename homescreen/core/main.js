@@ -1,7 +1,8 @@
-import { applyPrefs, initAdmin } from './admin.js';
+import { initAdmin } from './admin.js';
 import { launchApp } from './bridge.js';
 import { initClock } from './clock.js';
 import { renderGrid } from './grid.js';
+import { applyPrefs } from './prefs.js';
 import { loadPrefs } from './storage.js';
 import { createToast } from './toast.js';
 
@@ -11,11 +12,6 @@ const showToast = createToast(document.getElementById('toast'));
 const { openAdmin } = initAdmin({
   elements: {
     settingsBtn: document.getElementById('settings-btn'),
-    pinModal: document.getElementById('pin-modal'),
-    pinInput: document.getElementById('pin-input'),
-    pinError: document.getElementById('pin-error'),
-    pinCancel: document.getElementById('pin-cancel'),
-    pinSubmit: document.getElementById('pin-submit'),
     adminModal: document.getElementById('admin-modal'),
     adminAppList: document.getElementById('admin-app-list'),
     addName: document.getElementById('add-name'),

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'homescreen-v1';
+const CACHE_NAME = 'homescreen-v2';
 
 const ASSETS = [
   './',
@@ -8,11 +8,14 @@ const ASSETS = [
   './ui/layout.css',
   './ui/modals.css',
   './core/main.js',
+  './core/about.js',
   './core/admin.js',
   './core/bridge.js',
   './core/clock.js',
+  './core/contacts.js',
   './core/grid.js',
   './core/pin.js',
+  './core/prefs.js',
   './core/storage.js',
   './core/toast.js'
 ];
