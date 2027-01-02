@@ -1,11 +1,13 @@
 .top-bar {
-  position: sticky;
+  position: fixed;
   top: 0;
+  left: 0;
+  right: 0;
   z-index: 10;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 12px 4px;
+  padding: 36px 20px 12px;
   background: var(--bg-top);
 }
 
@@ -68,7 +70,7 @@
   gap: 16px;
   flex: 1;
   align-content: end;
-  padding: 12px 4px 88px;
+  padding: var(--header-height, 160px) 4px 88px;
 }
 
 :root[data-columns="3"] .app-grid {

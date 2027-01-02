@@ -13,6 +13,16 @@ export function initClock(timeEl, dateEl, topBarEl) {
   }
 
   if (topBarEl) {
+    const syncHeaderHeight = () => {
+      document.documentElement.style.setProperty('--header-height', `${topBarEl.offsetHeight}px`);
+    };
+    syncHeaderHeight();
+    if (typeof ResizeObserver === 'function') {
+      new ResizeObserver(syncHeaderHeight).observe(topBarEl);
+    } else {
+      window.addEventListener('resize', syncHeaderHeight, { passive: true });
+    }
+
     let stuck = false;
 
     const updateSticky = () => {
