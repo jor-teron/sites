@@ -10,7 +10,7 @@ export const DEFAULT_APPS = [
   { id: 'camera-web', name: 'Camera', url: 'apps/camera/', icon: '📸', enabled: true },
   { id: 'photos-web', name: 'Photos', url: 'apps/photos/', icon: '🖼️', enabled: true },
   { id: 'flashlight-web', name: 'Flashlight', url: 'apps/flashlight/', icon: '🔦', enabled: true },
-  { id: 'emergency-web', name: 'Emergency', url: 'apps/emergency/', icon: '🆘', enabled: true },
+  { id: 'emergency-web', name: 'Emergency', url: 'apps/emergency/', icon: '🚑', enabled: true },
   { id: 'youtube', name: 'YouTube', pkg: 'com.google.android.youtube', icon: '▶️', enabled: true },
   { id: 'phone', name: 'Phone', pkg: 'com.google.android.dialer', icon: '📞', enabled: true },
   { id: 'contacts', name: 'Contacts', pkg: 'com.google.android.contacts', icon: '👤', enabled: true },
@@ -28,14 +28,22 @@ export function loadApps() {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length) {
-        const seen = new Set(parsed.map((a) => a && a.id));
+        let changed = false;
+        const migrated = parsed.map((a) => {
+          if (a && a.id === 'emergency-web' && a.icon === '🆘') {
+            changed = true;
+            return { ...a, icon: '🚑' };
+          }
+          return a;
+        });
+        const seen = new Set(migrated.map((a) => a && a.id));
         const missing = DEFAULT_APPS.filter((a) => !seen.has(a.id)).map((a) => ({ ...a }));
-        if (missing.length) {
-          const merged = [...parsed, ...missing];
+        if (missing.length || changed) {
+          const merged = [...migrated, ...missing];
           saveApps(merged);
           return merged;
         }
-        return parsed;
+        return migrated;
       }
     }
   } catch (_) { /* ignore */ }

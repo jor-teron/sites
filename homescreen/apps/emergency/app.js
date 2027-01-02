@@ -2,13 +2,19 @@ const STORAGE_KEY = 'homescreen_emergency_v1';
 
 const DEFAULTS = {
   emergencyNumber: '112',
+  ambulanceNumber: '108',
   ice1Name: '',
   ice1Phone: '',
   ice2Name: '',
   ice2Phone: '',
   name: '',
+  dob: '',
+  age: '',
   blood: '',
   allergies: '',
+  meds: '',
+  hospital: '',
+  address: '',
   notes: ''
 };
 
@@ -20,13 +26,19 @@ const infoListEl = document.getElementById('info-list');
 
 const fields = {
   emergencyNumber: document.getElementById('f-emergency'),
+  ambulanceNumber: document.getElementById('f-ambulance'),
   ice1Name: document.getElementById('f-ice1-name'),
   ice1Phone: document.getElementById('f-ice1-phone'),
   ice2Name: document.getElementById('f-ice2-name'),
   ice2Phone: document.getElementById('f-ice2-phone'),
   name: document.getElementById('f-name'),
+  dob: document.getElementById('f-dob'),
+  age: document.getElementById('f-age'),
   blood: document.getElementById('f-blood'),
   allergies: document.getElementById('f-allergies'),
+  meds: document.getElementById('f-meds'),
+  hospital: document.getElementById('f-hospital'),
+  address: document.getElementById('f-address'),
   notes: document.getElementById('f-notes')
 };
 
@@ -44,6 +56,25 @@ function saveData(data) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
   } catch (_) { /* ignore */ }
+}
+
+function computeAgeDisplay(dobStr, manualAge) {
+  const dob = (dobStr || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dob)) {
+    const [y, m, d] = dob.split('-').map(Number);
+    const now = new Date();
+    let years = now.getFullYear() - y;
+    const monthDiff = now.getMonth() + 1 - m;
+    if (monthDiff < 0 || (monthDiff === 0 && now.getDate() < d)) {
+      years -= 1;
+    }
+    if (years >= 0 && years <= 130) {
+      return years === 1 ? '1 year' : `${years} years`;
+    }
+  }
+  const fallback = (manualAge || '').trim();
+  if (!fallback) return '';
+  return /^\d+$/.test(fallback) ? (fallback === '1' ? '1 year' : `${fallback} years`) : fallback;
 }
 
 function placeCall(phone) {
@@ -83,22 +114,28 @@ function renderView() {
   infoListEl.innerHTML = '';
 
   const callFrag = document.createDocumentFragment();
-  addCallButton(callFrag, 'Emergency Services', data.emergencyNumber || '112', true);
+  addCallButton(callFrag, 'Emergency (India)', data.emergencyNumber || DEFAULTS.emergencyNumber, true);
+  addCallButton(callFrag, 'Ambulance', data.ambulanceNumber);
   addCallButton(callFrag, data.ice1Name.trim() || 'ICE Contact 1', data.ice1Phone);
   addCallButton(callFrag, data.ice2Name.trim() || 'ICE Contact 2', data.ice2Phone);
   callListEl.appendChild(callFrag);
 
+  const ageText = computeAgeDisplay(data.dob, data.age);
   const infoItems = [
     ['Name', data.name],
+    ['Age', ageText],
     ['Blood Group', data.blood],
     ['Allergies', data.allergies],
+    ['Medications', data.meds],
+    ['Preferred Hospital', data.hospital],
+    ['Address', data.address],
     ['Medical Notes', data.notes]
   ].filter(([, val]) => (val || '').trim() !== '');
 
   if (!infoItems.length) {
     const hint = document.createElement('p');
     hint.className = 'em-empty-hint';
-    hint.textContent = 'Tap Edit to add name, blood group, allergies, and ICE contacts.';
+    hint.textContent = 'Tap Edit to add name, DOB, address, blood group, and ICE contacts.';
     infoListEl.appendChild(hint);
     return;
   }

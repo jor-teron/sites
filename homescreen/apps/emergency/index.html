@@ -35,8 +35,13 @@
     <section id="edit-mode" class="em-view" aria-label="Edit Emergency Info" hidden>
       <div class="em-form">
         <label class="em-field">
-          <span>Emergency Number</span>
+          <span>National Emergency (India)</span>
           <input id="f-emergency" type="tel" placeholder="112">
+        </label>
+
+        <label class="em-field">
+          <span>Ambulance</span>
+          <input id="f-ambulance" type="tel" placeholder="108">
         </label>
 
         <label class="em-field">
@@ -50,7 +55,7 @@
 
         <label class="em-field">
           <span>ICE Contact 2 Name</span>
-          <input id="f-ice2-name" type="text" placeholder="e.g. Doctor">
+          <input id="f-ice2-name" type="text" placeholder="e.g. Family Doctor">
         </label>
         <label class="em-field">
           <span>ICE Contact 2 Phone</span>
@@ -62,6 +67,14 @@
           <input id="f-name" type="text" placeholder="Your name">
         </label>
         <label class="em-field">
+          <span>Date of Birth (used to show Age only)</span>
+          <input id="f-dob" type="date">
+        </label>
+        <label class="em-field">
+          <span>Age (if DOB not set)</span>
+          <input id="f-age" type="number" inputmode="numeric" min="0" max="130" placeholder="e.g. 72">
+        </label>
+        <label class="em-field">
           <span>Blood Group</span>
           <input id="f-blood" type="text" placeholder="e.g. O+">
         </label>
@@ -70,8 +83,20 @@
           <input id="f-allergies" type="text" placeholder="e.g. Penicillin, None">
         </label>
         <label class="em-field">
+          <span>Medications</span>
+          <input id="f-meds" type="text" placeholder="e.g. BP, Diabetes, Blood thinners">
+        </label>
+        <label class="em-field">
+          <span>Preferred Hospital</span>
+          <input id="f-hospital" type="text" placeholder="e.g. Nearest clinic or hospital">
+        </label>
+        <label class="em-field">
+          <span>Address</span>
+          <textarea id="f-address" rows="2" placeholder="House / Flat, Locality, City, PIN"></textarea>
+        </label>
+        <label class="em-field">
           <span>Medical Notes</span>
-          <textarea id="f-notes" rows="3" placeholder="Conditions, medications, address..."></textarea>
+          <textarea id="f-notes" rows="3" placeholder="Conditions or other notes..."></textarea>
         </label>
       </div>
     </section>
