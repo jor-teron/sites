@@ -125,8 +125,9 @@
 
             <div class="settings-subsection">
               <h4 class="settings-subtitle">Clock Date</h4>
-              <div class="system-actions">
-                <button id="pref-show-date" type="button" class="btn btn-secondary">Clock Date: Shown</button>
+              <div class="toggle-row">
+                <span class="toggle-label">Show Clock Date</span>
+                <button id="pref-show-date" type="button" class="toggle-switch" role="switch" aria-checked="true" aria-label="Show Clock Date"></button>
               </div>
             </div>
           </div>
@@ -139,8 +140,11 @@
         <details class="settings-card">
           <summary class="settings-card-title">WebView Settings</summary>
           <div class="settings-card-body">
-            <div class="system-actions">
-              <button id="face-unlock-btn" type="button" class="btn btn-secondary">Face Unlock: Off</button>
+            <div class="toggle-row">
+              <span class="toggle-label">Face Unlock</span>
+              <button id="face-unlock-btn" type="button" class="toggle-switch" role="switch" aria-checked="false" aria-label="Face Unlock"></button>
+            </div>
+            <div class="system-actions settings-reset-row">
               <button id="refresh-cache-btn" type="button" class="btn btn-secondary">Refresh Cache</button>
             </div>
             <p class="modal-sub settings-note">Auto-locks after 5 minutes of inactivity.</p>

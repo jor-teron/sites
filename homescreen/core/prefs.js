@@ -43,8 +43,7 @@ export function initAppearanceControls(adminModal) {
     });
     const dateBtn = adminModal.querySelector('#pref-show-date');
     if (dateBtn) {
-      dateBtn.textContent = `Clock Date: ${prefs.showDate ? 'Shown' : 'Hidden'}`;
-      dateBtn.className = `btn ${prefs.showDate ? 'btn-primary' : 'btn-secondary'}`;
+      dateBtn.setAttribute('aria-checked', String(prefs.showDate));
     }
   }
 

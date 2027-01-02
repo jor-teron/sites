@@ -102,12 +102,14 @@ export function initAdmin({ elements, onAppsChange, showToast }) {
 
       const toggle = document.createElement('button');
       toggle.type = 'button';
-      toggle.className = `btn btn-sm ${app.enabled ? 'btn-primary' : 'btn-secondary'}`;
-      toggle.textContent = app.enabled ? 'Shown' : 'Hidden';
+      toggle.className = 'toggle-switch';
+      toggle.setAttribute('role', 'switch');
+      toggle.setAttribute('aria-checked', String(Boolean(app.enabled)));
+      toggle.setAttribute('aria-label', `Toggle ${app.name || app.phone}`);
       toggle.addEventListener('click', () => {
         apps[idx].enabled = !apps[idx].enabled;
         saveApps(apps);
-        renderAdminList();
+        toggle.setAttribute('aria-checked', String(apps[idx].enabled));
         onAppsChange();
       });
       actions.appendChild(toggle);
@@ -155,7 +157,7 @@ export function initAdmin({ elements, onAppsChange, showToast }) {
     let faceEnabled = false;
     faceUnlockBtn.addEventListener('click', () => {
       faceEnabled = !faceEnabled;
-      faceUnlockBtn.textContent = `Face Unlock: ${faceEnabled ? 'On' : 'Off'}`;
+      faceUnlockBtn.setAttribute('aria-checked', String(faceEnabled));
       if (window.AndroidBridge && typeof window.AndroidBridge.setFaceUnlockEnabled === 'function') {
         window.AndroidBridge.setFaceUnlockEnabled(faceEnabled);
       } else {
