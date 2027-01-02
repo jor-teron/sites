@@ -4,7 +4,20 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Home Screen</title>
-  <link rel="stylesheet" href="ui/homescreen.css">
+  <script>
+    try {
+      var p = JSON.parse(localStorage.getItem('homescreen_prefs_v1') || '{}');
+      var r = document.documentElement.dataset;
+      if (p.theme === 'light' || p.theme === 'dark' || p.theme === 'contrast') r.theme = p.theme;
+      if (p.textSize === 'large' || p.textSize === 'xlarge') r.textSize = p.textSize;
+      if (p.columns === 3) r.columns = '3';
+      if (p.showDate === false) r.hideDate = 'true';
+    } catch (_) {}
+  </script>
+  <link rel="stylesheet" href="ui/tokens.css">
+  <link rel="stylesheet" href="ui/layout.css">
+  <link rel="stylesheet" href="ui/modals.css" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="ui/modals.css"></noscript>
 </head>
 <body>
   <header class="top-bar">

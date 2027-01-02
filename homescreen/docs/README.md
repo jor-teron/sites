@@ -6,11 +6,16 @@ Elder-friendly, whitelist-only web home screen designed for an Android WebView l
 - **GitHub Pages**: `https://jor-teron.github.io/sites/homescreen/`
 - **Local Mirror**: `/home/www/sites/homescreen/`
 
+## Performance Design
+- **Stale-while-revalidate caching (`sw.js`)**: serves cached assets immediately on launch while refreshing them in the background (`homescreen-v3`), with manual **Refresh Cache** in Settings.
+- **No CSS `@import` waterfall (`index.html`)**: loads `tokens.css` and `layout.css` directly in parallel, and loads `modals.css` non-blocking (`media="print" onload="this.media='all'"`).
+- **Zero-FOUC startup & lazy Settings (`index.html`, `core/main.js`)**: hydrates saved `homescreen_prefs_v1` attributes synchronously in `<head>` before first paint, and dynamically `import('./admin.js')` (plus `prefs.js`, `contacts.js`, `about.js`) only when Settings is opened.
+
 ## Files
-- `index.html` — Fixed clock header, app grid, PIN modal, and categorized Settings modal.
-- `sw.js` — Network-first service worker (`homescreen-v2`) for offline fallback.
+- `index.html` — Inline preference hydration, direct stylesheet links, fixed clock header, app grid, PIN modal, and categorized Settings modal.
+- `sw.js` — Stale-while-revalidate service worker (`homescreen-v3`) for instant startup and offline fallback.
 - `core/` — Vanilla ES modules:
-  - `main.js` — Entry point applying preferences and wiring clock, grid, toast, and settings.
+  - `main.js` — Entry point wiring clock, grid, toast, and lazy Settings loading.
   - `storage.js` — `localStorage` persistence (`homescreen_apps_v1`, `homescreen_pin_v1`, `homescreen_prefs_v1`).
   - `prefs.js` — Theme (`cream`, `light`, `dark`, `contrast`), text size, grid columns, and clock date preferences.
   - `contacts.js` — Pin/edit contact form and offscreen `256×256` JPEG photo resizing.
@@ -19,13 +24,13 @@ Elder-friendly, whitelist-only web home screen designed for an Android WebView l
   - `clock.js` — Live clock/date updater, header height sync, and scroll date fade.
   - `toast.js` — Status toast helper.
   - `grid.js` — Whitelist app and pinned contact grid renderer (with photo/initials/masked-number tiles and top spacer row).
-  - `admin.js` — Settings modal coordinator, app list, Add App, WebView controls, PIN/reset, and 5-minute auto-lock.
+  - `admin.js` — Lazy-loaded Settings modal coordinator, app list, Add App, WebView controls, PIN/reset, and 5-minute auto-lock.
   - `pin.js` — PIN unlock modal helper.
 - `ui/` — Vanilla CSS3 stylesheets:
-  - `homescreen.css` — Entry stylesheet importing modular CSS.
   - `tokens.css` — Theme tokens (`cream`, `light`, `dark`, `contrast`), text-size scales, and base page styles.
   - `layout.css` — Fixed clock header, bottom-right settings button, app grid, tiles, and toast.
   - `modals.css` — Modals, grouped collapsible settings cards, buttons, and form controls.
+  - `homescreen.css` — Legacy entry stylesheet (kept for compatibility; `index.html` links stylesheets directly).
 - `docs/README.md` — Project documentation.
 
 ## `window.AndroidBridge` Contract

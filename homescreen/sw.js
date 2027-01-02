@@ -1,9 +1,8 @@
-const CACHE_NAME = 'homescreen-v2';
+const CACHE_NAME = 'homescreen-v3';
 
 const ASSETS = [
   './',
   './index.html',
-  './ui/homescreen.css',
   './ui/tokens.css',
   './ui/layout.css',
   './ui/modals.css',
@@ -39,12 +38,20 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   event.respondWith(
-    fetch(event.request)
-      .then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-        return res;
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.match(event.request).then((cached) => {
+        const networkFetch = fetch(event.request)
+          .then((res) => {
+            if (res && res.ok) cache.put(event.request, res.clone());
+            return res;
+          })
+          .catch(() => cached);
+        if (cached) {
+          event.waitUntil(networkFetch);
+          return cached;
+        }
+        return networkFetch;
       })
-      .catch(() => caches.match(event.request))
+    )
   );
 });
