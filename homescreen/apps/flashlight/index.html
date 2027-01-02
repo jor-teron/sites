@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Flashlight — Hub OS Homescreen</title>
+  <script>
+    try {
+      var p = JSON.parse(localStorage.getItem('homescreen_prefs_v1') || '{}');
+      var r = document.documentElement.dataset;
+      if (p.theme === 'light' || p.theme === 'dark' || p.theme === 'contrast') r.theme = p.theme;
+      if (p.textSize === 'large' || p.textSize === 'xlarge') r.textSize = p.textSize;
+    } catch (_) {}
+  </script>
+  <link rel="stylesheet" href="../../ui/tokens.css">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <main class="fl-shell">
+    <header class="fl-bar">
+      <a id="home-link" class="fl-link" href="../../index.html" aria-label="Back to Homescreen">&#8592; Home</a>
+      <button id="tone-btn" class="fl-link" type="button" hidden>Warm</button>
+    </header>
+
+    <section class="fl-center" aria-label="Flashlight Control">
+      <button id="toggle-btn" class="fl-power" type="button" aria-pressed="false" aria-label="Turn Flashlight On">
+        <span id="power-label" class="fl-power-text">OFF</span>
+      </button>
+      <p id="status-text" class="fl-status">Tap to turn on</p>
+    </section>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

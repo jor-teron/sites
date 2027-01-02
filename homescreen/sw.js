@@ -1,4 +1,4 @@
-const CACHE_NAME = 'homescreen-v5';
+const CACHE_NAME = 'homescreen-v6';
 
 const ASSETS = [
   './',
@@ -24,7 +24,19 @@ const ASSETS = [
   './apps/camera/',
   './apps/camera/index.html',
   './apps/camera/app.css',
-  './apps/camera/app.js'
+  './apps/camera/app.js',
+  './apps/flashlight/',
+  './apps/flashlight/index.html',
+  './apps/flashlight/app.css',
+  './apps/flashlight/app.js',
+  './apps/photos/',
+  './apps/photos/index.html',
+  './apps/photos/app.css',
+  './apps/photos/app.js',
+  './apps/emergency/',
+  './apps/emergency/index.html',
+  './apps/emergency/app.css',
+  './apps/emergency/app.js'
 ];
 
 self.addEventListener('install', (event) => {

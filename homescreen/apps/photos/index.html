@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Photos — Hub OS Homescreen</title>
+  <script>
+    try {
+      var p = JSON.parse(localStorage.getItem('homescreen_prefs_v1') || '{}');
+      var r = document.documentElement.dataset;
+      if (p.theme === 'light' || p.theme === 'dark' || p.theme === 'contrast') r.theme = p.theme;
+      if (p.textSize === 'large' || p.textSize === 'xlarge') r.textSize = p.textSize;
+    } catch (_) {}
+  </script>
+  <link rel="stylesheet" href="../../ui/tokens.css">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <main class="ph-shell">
+    <header class="ph-bar">
+      <a class="ph-link" href="../../index.html" aria-label="Back to Homescreen">&#8592; Home</a>
+      <h1 class="ph-title">Photos</h1>
+      <label class="ph-action">
+        + Add
+        <input id="import-input" type="file" accept="image/*" multiple hidden>
+      </label>
+    </header>
+
+    <div id="photo-grid" class="ph-grid" aria-label="Photo Gallery"></div>
+
+    <div id="empty-state" class="ph-empty" hidden>
+      <p class="ph-empty-text">No photos yet</p>
+      <div class="ph-empty-actions">
+        <a class="ph-action" href="../camera/">Open Camera</a>
+        <label class="ph-link">
+          Import Photo
+          <input id="empty-import-input" type="file" accept="image/*" multiple hidden>
+        </label>
+      </div>
+    </div>
+  </main>
+
+  <section id="preview-modal" class="ph-preview" aria-label="Photo Preview" hidden>
+    <header class="ph-preview-bar">
+      <button id="close-preview-btn" class="ph-pill" type="button">&#8592; Photos</button>
+      <div class="ph-preview-actions">
+        <a id="save-photo-btn" class="ph-pill ph-pill-accent" download="photo.jpg">Save</a>
+        <button id="delete-photo-btn" class="ph-pill ph-pill-danger" type="button">Delete</button>
+      </div>
+    </header>
+    <div class="ph-preview-stage">
+      <img id="preview-img" class="ph-preview-img" alt="Photo preview">
+    </div>
+  </section>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
