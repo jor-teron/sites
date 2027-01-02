@@ -7,15 +7,16 @@ Elder-friendly, whitelist-only web homescreen designed for an Android WebView la
 - **Local Mirror**: `/home/www/sites/homescreen/`
 
 ## Performance Design
-- **Stale-while-revalidate caching (`sw.js`)**: serves cached assets immediately on launch while refreshing them in the background (`homescreen-v4`), with manual **Refresh Cache** in Settings.
+- **Stale-while-revalidate caching (`sw.js`)**: serves cached assets immediately on launch while refreshing them in the background (`homescreen-v5`), with manual **Refresh Cache** in Settings.
 - **No CSS `@import` waterfall (`index.html`)**: loads `tokens.css` and `layout.css` directly in parallel, and loads `modals.css` non-blocking (`media="print" onload="this.media='all'"`).
 - **Zero-FOUC startup & lazy Settings (`index.html`, `core/main.js`)**: hydrates saved `homescreen_prefs_v1` attributes synchronously in `<head>` before first paint, and dynamically `import('./admin.js')` (plus `prefs.js`, `contacts.js`, `about.js`) only when Settings is opened.
 
 ## Files
 - `index.html` — Inline preference hydration, direct stylesheet links, fixed clock header, app grid, PIN modal, and categorized Settings modal.
-- `sw.js` — Stale-while-revalidate service worker (`homescreen-v4`) for instant startup and offline fallback.
+- `sw.js` — Stale-while-revalidate service worker (`homescreen-v5`) for instant startup and offline fallback.
 - `apps/` — Built-in vanilla WebApps sharing `ui/tokens.css`:
-  - `apps/notepad/` — Elder-friendly Notepad (`index.html`, `app.css`, `app.js`) with auto-saving notes in `localStorage` (`homescreen_notepad_v1`).
+  - `apps/notepad/` — Minimalist Notepad (`index.html`, `app.css`, `app.js`) with auto-saving notes in `localStorage` (`homescreen_notepad_v1`).
+  - `apps/camera/` — Simple Android-style Photo Camera (`index.html`, `app.css`, `app.js`) with live viewfinder, front/rear flip, IndexedDB photo storage (`homescreen_camera_v1`), preview/save/delete, and native capture fallback.
 - `core/` — Vanilla ES modules:
   - `main.js` — Entry point wiring clock, grid, toast, and lazy Settings loading.
   - `storage.js` — `localStorage` persistence (`homescreen_apps_v1`, `homescreen_pin_v1`, `homescreen_prefs_v1`).

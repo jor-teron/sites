@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Camera — Hub OS Homescreen</title>
+  <script>
+    try {
+      var p = JSON.parse(localStorage.getItem('homescreen_prefs_v1') || '{}');
+      var r = document.documentElement.dataset;
+      if (p.theme === 'light' || p.theme === 'dark' || p.theme === 'contrast') r.theme = p.theme;
+      if (p.textSize === 'large' || p.textSize === 'xlarge') r.textSize = p.textSize;
+    } catch (_) {}
+  </script>
+  <link rel="stylesheet" href="../../ui/tokens.css">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <main class="cam-shell">
+    <video id="viewfinder" class="cam-video" autoplay playsinline muted></video>
+    <div id="flash" class="cam-flash" aria-hidden="true"></div>
+
+    <header class="cam-top">
+      <a id="home-link" class="cam-pill" href="../../index.html" aria-label="Back to Homescreen">&#8592; Home</a>
+    </header>
+
+    <div id="camera-fallback" class="cam-fallback" hidden>
+      <p id="fallback-msg" class="cam-fallback-msg">Camera permission is needed to take photos.</p>
+      <div class="cam-fallback-actions">
+        <button id="retry-btn" class="cam-btn cam-btn-primary" type="button">Retry</button>
+        <label class="cam-btn cam-btn-secondary">
+          Device Camera
+          <input id="native-capture" type="file" accept="image/*" capture="environment" hidden>
+        </label>
+      </div>
+    </div>
+
+    <footer class="cam-bottom">
+      <button id="thumb-btn" class="cam-thumb" type="button" aria-label="View last photo" disabled>
+        <img id="thumb-img" alt="Last photo" hidden>
+      </button>
+
+      <button id="shutter-btn" class="cam-shutter" type="button" aria-label="Take photo" disabled></button>
+
+      <button id="flip-btn" class="cam-flip" type="button" aria-label="Switch camera">&#8635;</button>
+    </footer>
+  </main>
+
+  <section id="preview-modal" class="cam-preview" aria-label="Photo Preview" hidden>
+    <header class="cam-preview-bar">
+      <button id="close-preview-btn" class="cam-pill" type="button">&#8592; Camera</button>
+      <div class="cam-preview-actions">
+        <a id="save-photo-btn" class="cam-pill cam-pill-accent" download="photo.jpg">Save</a>
+        <button id="delete-photo-btn" class="cam-pill cam-pill-danger" type="button">Delete</button>
+      </div>
+    </header>
+    <div class="cam-preview-stage">
+      <img id="preview-img" class="cam-preview-img" alt="Captured photo">
+    </div>
+  </section>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
