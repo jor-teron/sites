@@ -1,4 +1,5 @@
 import { renderAboutInfo } from './about.js';
+import { isInstalled } from './bridge.js';
 import { initContactForm } from './contacts.js';
 import { initAppearanceControls } from './prefs.js';
 import { loadApps, resetApps, saveApps, setPin } from './storage.js';
@@ -81,7 +82,8 @@ export function initAdmin({ elements, onAppsChange, showToast }) {
       title.textContent = app.name || app.phone;
       const pkg = document.createElement('div');
       pkg.className = 'admin-app-pkg';
-      pkg.textContent = app.pkg || app.phone || '';
+      const sub = app.pkg || app.phone || '';
+      pkg.textContent = app.pkg && !isInstalled(app.pkg) ? `${sub} · Not detected` : sub;
       textWrap.appendChild(title);
       textWrap.appendChild(pkg);
 

@@ -1,4 +1,3 @@
-import { isInstalled } from './bridge.js';
 import { loadApps } from './storage.js';
 
 function formatContactFallback(name, phone) {
@@ -25,7 +24,7 @@ export function renderGrid(gridEl, onLaunch) {
   gridEl.appendChild(spacer);
 
   apps.forEach((app) => {
-    if (!app.enabled || !isInstalled(app.pkg)) return;
+    if (!app.enabled) return;
 
     const btn = document.createElement('button');
     btn.type = 'button';
