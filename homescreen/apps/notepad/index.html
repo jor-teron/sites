@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Notepad — Hub OS Homescreen</title>
+  <script>
+    try {
+      var p = JSON.parse(localStorage.getItem('homescreen_prefs_v1') || '{}');
+      var r = document.documentElement.dataset;
+      if (p.theme === 'light' || p.theme === 'dark' || p.theme === 'contrast') r.theme = p.theme;
+      if (p.textSize === 'large' || p.textSize === 'xlarge') r.textSize = p.textSize;
+    } catch (_) {}
+  </script>
+  <link rel="stylesheet" href="../../ui/tokens.css">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header class="np-header">
+    <a class="np-header-btn" href="../../index.html" aria-label="Back to Homescreen">&#8592; Home</a>
+    <h1 class="np-title">Notepad</h1>
+    <button id="new-note-btn" class="np-header-btn np-header-btn-primary" type="button">+ New</button>
+  </header>
+
+  <main class="np-main">
+    <section id="list-view" class="np-view" aria-label="Saved Notes">
+      <div id="notes-list" class="np-list"></div>
+      <div id="empty-state" class="np-empty" hidden>
+        <p class="np-empty-icon">&#128221;</p>
+        <p class="np-empty-text">No notes yet.</p>
+        <button id="empty-new-btn" class="np-btn np-btn-primary" type="button">+ Create First Note</button>
+      </div>
+    </section>
+
+    <section id="editor-view" class="np-view np-editor" aria-label="Edit Note" hidden>
+      <div class="np-editor-bar">
+        <button id="back-list-btn" class="np-btn np-btn-secondary" type="button">&#8592; All Notes</button>
+        <span id="save-status" class="np-status" aria-live="polite">Saved</span>
+        <button id="delete-note-btn" class="np-btn np-btn-danger" type="button">Delete</button>
+      </div>
+
+      <div id="delete-confirm" class="np-confirm" hidden>
+        <span>Delete this note?</span>
+        <div class="np-confirm-actions">
+          <button id="cancel-delete-btn" class="np-btn np-btn-secondary" type="button">Keep</button>
+          <button id="confirm-delete-btn" class="np-btn np-btn-danger" type="button">Yes, Delete</button>
+        </div>
+      </div>
+
+      <input id="note-title" class="np-input-title" type="text" placeholder="Note title..." autocomplete="off">
+      <textarea id="note-body" class="np-input-body" placeholder="Write your note here..."></textarea>
+    </section>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

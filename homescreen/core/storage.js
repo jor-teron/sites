@@ -6,6 +6,7 @@ export const DEFAULT_PREFS = { theme: 'cream', textSize: 'normal', columns: 2, s
 
 export const DEFAULT_APPS = [
   { id: 'tv', name: 'TV', url: '/sites/tv/', icon: '📺', enabled: true },
+  { id: 'notepad', name: 'Notepad', url: 'apps/notepad/', icon: '📝', enabled: true },
   { id: 'youtube', name: 'YouTube', pkg: 'com.google.android.youtube', icon: '▶️', enabled: true },
   { id: 'phone', name: 'Phone', pkg: 'com.google.android.dialer', icon: '📞', enabled: true },
   { id: 'contacts', name: 'Contacts', pkg: 'com.google.android.contacts', icon: '👤', enabled: true },

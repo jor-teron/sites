@@ -9,9 +9,10 @@ const AUTO_LOCK_MS = 5 * 60 * 1000;
 function normalizeWebUrl(raw) {
   const val = raw.trim();
   if (!val) return '';
-  if (val.startsWith('/')) return val;
+  if (val.startsWith('/') || val.startsWith('./') || val.startsWith('../')) return val;
   if (/^https?:\/\//i.test(val)) return val;
   if (/^(javascript|data|vbscript|file):/i.test(val)) return '';
+  if (val.includes('/') && !val.split('/')[0].includes('.')) return val;
   return `https://${val}`;
 }
 

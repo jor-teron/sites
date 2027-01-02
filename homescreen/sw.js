@@ -1,4 +1,4 @@
-const CACHE_NAME = 'homescreen-v3';
+const CACHE_NAME = 'homescreen-v4';
 
 const ASSETS = [
   './',
@@ -16,7 +16,11 @@ const ASSETS = [
   './core/pin.js',
   './core/prefs.js',
   './core/storage.js',
-  './core/toast.js'
+  './core/toast.js',
+  './apps/notepad/',
+  './apps/notepad/index.html',
+  './apps/notepad/app.css',
+  './apps/notepad/app.js'
 ];
 
 self.addEventListener('install', (event) => {
