@@ -14,17 +14,21 @@
 }
 
 .clock-time {
-  font-size: 3.75rem;
-  font-weight: 700;
+  font-size: 4.25rem;
+  font-weight: 900;
   letter-spacing: -0.02em;
   line-height: 1.05;
 }
 
 .clock-date {
   font-size: 1.15rem;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--muted);
   margin-top: 8px;
+}
+
+.top-bar.is-stuck .clock-date {
+  display: none;
 }
 
 .settings-btn {

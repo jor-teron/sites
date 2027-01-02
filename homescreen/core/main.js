@@ -42,7 +42,8 @@ function refreshGrid() {
 
 initClock(
   document.getElementById('clock-time'),
-  document.getElementById('clock-date')
+  document.getElementById('clock-date'),
+  document.querySelector('.top-bar')
 );
 
 if ('serviceWorker' in navigator) {
