@@ -5,7 +5,7 @@ export function renderAboutInfo(adminModal) {
 
   const hasBridge = Boolean(window.AndroidBridge);
   const rows = [
-    ['App', 'Hub OS Home Screen (v1)'],
+    ['App', 'Hub OS Homescreen (v1)'],
     ['Bridge', hasBridge ? 'Connected' : 'Browser Preview'],
     ['Network', navigator.onLine ? 'Online' : 'Offline'],
     ['Offline Cache', 'serviceWorker' in navigator ? 'Checking...' : 'Not supported']

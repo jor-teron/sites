@@ -1,6 +1,6 @@
 # Hub OS — `/homescreen/`
 
-Elder-friendly, whitelist-only web home screen designed for an Android WebView launcher (separate from `/phone/`, which remains untouched).
+Elder-friendly, whitelist-only web homescreen designed for an Android WebView launcher (separate from `/phone/`, which remains untouched).
 
 ## Live URL
 - **GitHub Pages**: `https://jor-teron.github.io/sites/homescreen/`
