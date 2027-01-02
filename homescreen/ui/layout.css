@@ -33,15 +33,15 @@
 
 .settings-btn {
   position: absolute;
-  top: 12px;
+  top: 8px;
   right: 4px;
-  width: 36px;
-  height: 36px;
+  width: 64px;
+  height: 64px;
   border-radius: 50%;
   border: 1px solid rgba(26, 29, 36, 0.14);
   background: rgba(26, 29, 36, 0.08);
   color: var(--muted);
-  font-size: 1rem;
+  font-size: 1.75rem;
   cursor: pointer;
   display: grid;
   place-items: center;
