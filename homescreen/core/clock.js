@@ -13,19 +13,14 @@ export function initClock(timeEl, dateEl, topBarEl) {
   }
 
   if (topBarEl) {
-    const stickY = 24;
     let stuck = false;
 
     const updateSticky = () => {
-      if (!stuck) {
-        const extraHeight = (dateEl.offsetHeight || 28) + 8;
-        const maxScrollAfter =
-          document.documentElement.scrollHeight - window.innerHeight - extraHeight;
-        if (window.scrollY > stickY && maxScrollAfter > stickY) {
-          stuck = true;
-          topBarEl.classList.add('is-stuck');
-        }
-      } else if (window.scrollY <= stickY) {
+      const y = window.scrollY;
+      if (!stuck && y > 36) {
+        stuck = true;
+        topBarEl.classList.add('is-stuck');
+      } else if (stuck && y < 12) {
         stuck = false;
         topBarEl.classList.remove('is-stuck');
       }
