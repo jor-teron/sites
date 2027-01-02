@@ -51,6 +51,9 @@ export function initAdmin({ elements, onAppsChange, showToast }) {
   }
 
   function openAdmin() {
+    adminModal.querySelectorAll('.settings-card').forEach((card) => {
+      card.open = false;
+    });
     renderAdminList();
     adminModal.hidden = false;
     resetAutoLock();
@@ -96,6 +99,11 @@ export function initAdmin({ elements, onAppsChange, showToast }) {
           contactPhone.value = app.phone || '';
           contactPhoto.value = '';
           addContactBtn.textContent = 'Save Contact';
+          const pinCard = adminModal.querySelector('#pin-contact-card');
+          if (pinCard) {
+            pinCard.open = true;
+            pinCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
           contactName.focus();
         });
         actions.appendChild(editBtn);

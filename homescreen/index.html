@@ -42,51 +42,72 @@
         <h2>Home Screen Admin</h2>
       </div>
 
-      <section class="admin-section">
-        <h3>Allowed Apps</h3>
-        <div id="admin-app-list" class="admin-app-list"></div>
-      </section>
+      <div class="settings-group">
+        <h3 class="settings-group-title">Apps &amp; Contacts</h3>
 
-      <section class="admin-section">
-        <h3>Pin Contact</h3>
-        <div class="add-app-form">
-          <input id="contact-name" type="text" placeholder="Contact Name (e.g. Mom)">
-          <input id="contact-phone" type="tel" placeholder="Phone Number (e.g. +919876543210)">
-          <input id="contact-photo" type="file" accept="image/*">
-          <button id="add-contact-btn" type="button" class="btn btn-primary">Pin Contact</button>
-        </div>
-      </section>
+        <details class="settings-card">
+          <summary class="settings-card-title">Allowed Apps</summary>
+          <div class="settings-card-body">
+            <div id="admin-app-list" class="admin-app-list"></div>
+          </div>
+        </details>
 
-      <section class="admin-section">
-        <h3>Add App</h3>
-        <div class="add-app-form">
-          <input id="add-name" type="text" placeholder="App Name (e.g. Maps)">
-          <input id="add-pkg" type="text" placeholder="Package (e.g. com.google.android.apps.maps)">
-          <input id="add-icon" type="text" placeholder="Emoji Icon (e.g. &#128506;)" maxlength="4">
-          <button id="add-app-btn" type="button" class="btn btn-primary">Add</button>
-        </div>
-      </section>
+        <details id="pin-contact-card" class="settings-card">
+          <summary class="settings-card-title">Pin Contact</summary>
+          <div class="settings-card-body">
+            <div class="add-app-form">
+              <input id="contact-name" type="text" placeholder="Contact Name (e.g. Mom)">
+              <input id="contact-phone" type="tel" placeholder="Phone Number (e.g. +919876543210)">
+              <input id="contact-photo" type="file" accept="image/*">
+              <button id="add-contact-btn" type="button" class="btn btn-primary">Pin Contact</button>
+            </div>
+          </div>
+        </details>
 
-      <section class="admin-section">
-        <h3>WebView Settings</h3>
-        <div class="system-actions">
-          <button id="face-unlock-btn" type="button" class="btn btn-secondary">Face Unlock: Off</button>
-          <button id="refresh-cache-btn" type="button" class="btn btn-secondary">Refresh Cache</button>
-        </div>
-        <p class="modal-sub">Auto-locks after 5 minutes of inactivity.</p>
-      </section>
+        <details class="settings-card">
+          <summary class="settings-card-title">Add App</summary>
+          <div class="settings-card-body">
+            <div class="add-app-form">
+              <input id="add-name" type="text" placeholder="App Name (e.g. Maps)">
+              <input id="add-pkg" type="text" placeholder="Package (e.g. com.google.android.apps.maps)">
+              <input id="add-icon" type="text" placeholder="Emoji Icon (e.g. &#128506;)" maxlength="4">
+              <button id="add-app-btn" type="button" class="btn btn-primary">Add</button>
+            </div>
+          </div>
+        </details>
+      </div>
 
-      <section class="admin-section">
-        <h3>Security &amp; System</h3>
-        <div class="security-row">
-          <input id="new-pin" type="password" inputmode="numeric" maxlength="8" placeholder="New PIN">
-          <button id="save-pin-btn" type="button" class="btn btn-secondary">Update PIN</button>
-        </div>
-        <div class="system-actions">
-          <button id="reset-apps-btn" type="button" class="btn btn-secondary">Reset Defaults</button>
-          <button id="admin-ok-btn" type="button" class="btn btn-primary">OK</button>
-        </div>
-      </section>
+      <div class="settings-group">
+        <h3 class="settings-group-title">Device &amp; Security</h3>
+
+        <details class="settings-card">
+          <summary class="settings-card-title">WebView Settings</summary>
+          <div class="settings-card-body">
+            <div class="system-actions">
+              <button id="face-unlock-btn" type="button" class="btn btn-secondary">Face Unlock: Off</button>
+              <button id="refresh-cache-btn" type="button" class="btn btn-secondary">Refresh Cache</button>
+            </div>
+            <p class="modal-sub settings-note">Auto-locks after 5 minutes of inactivity.</p>
+          </div>
+        </details>
+
+        <details class="settings-card">
+          <summary class="settings-card-title">Security &amp; System</summary>
+          <div class="settings-card-body">
+            <div class="security-row">
+              <input id="new-pin" type="password" inputmode="numeric" maxlength="8" placeholder="New PIN">
+              <button id="save-pin-btn" type="button" class="btn btn-secondary">Update PIN</button>
+            </div>
+            <div class="system-actions settings-reset-row">
+              <button id="reset-apps-btn" type="button" class="btn btn-secondary">Reset Defaults</button>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <div class="modal-footer">
+        <button id="admin-ok-btn" type="button" class="btn btn-primary">OK</button>
+      </div>
     </div>
   </div>
 
