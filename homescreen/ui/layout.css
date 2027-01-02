@@ -114,7 +114,7 @@
   font-size: 72cqw;
   line-height: 1;
   overflow: hidden;
-  background: transparent;
+  background: var(--tile-bg);
   border: 1px solid var(--border);
   box-shadow: none;
 }
