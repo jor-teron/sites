@@ -18,7 +18,7 @@ export function initClock(timeEl, dateEl, topBarEl) {
 
     const updateSticky = () => {
       if (!stuck) {
-        const extraHeight = (dateEl.offsetHeight || 24) + 8;
+        const extraHeight = (dateEl.offsetHeight || 28) + 8 + 80;
         const maxScrollAfter =
           document.documentElement.scrollHeight - window.innerHeight - extraHeight;
         if (window.scrollY > stickY && maxScrollAfter > stickY) {
