@@ -115,6 +115,7 @@
   line-height: 1;
   overflow: hidden;
   background: transparent;
+  border: 1px solid var(--border);
   box-shadow: none;
 }
 
@@ -144,8 +145,12 @@
   text-shadow: none;
 }
 
-:root[data-theme="contrast"] .settings-btn {
+:root[data-theme="contrast"] .settings-btn,
+:root[data-theme="contrast"] .app-icon {
   border-width: 2px;
+}
+
+:root[data-theme="contrast"] .settings-btn {
   color: var(--text);
 }
 
