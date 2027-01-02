@@ -76,6 +76,16 @@
   gap: 12px;
 }
 
+.app-grid-spacer {
+  grid-column: 1 / -1;
+  aspect-ratio: 2 / 1;
+  pointer-events: none;
+}
+
+:root[data-columns="3"] .app-grid-spacer {
+  aspect-ratio: 3 / 1;
+}
+
 .app-tile {
   container-type: inline-size;
   display: flex;

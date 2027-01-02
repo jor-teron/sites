@@ -19,6 +19,11 @@ export function renderGrid(gridEl, onLaunch) {
   const apps = loadApps();
   gridEl.innerHTML = '';
 
+  const spacer = document.createElement('div');
+  spacer.className = 'app-grid-spacer';
+  spacer.setAttribute('aria-hidden', 'true');
+  gridEl.appendChild(spacer);
+
   apps.forEach((app) => {
     if (!app.enabled || !isInstalled(app.pkg)) return;
 
