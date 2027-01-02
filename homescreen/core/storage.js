@@ -23,7 +23,16 @@ export function loadApps() {
     const raw = localStorage.getItem(STORAGE_APPS_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length) return parsed;
+      if (Array.isArray(parsed) && parsed.length) {
+        const seen = new Set(parsed.map((a) => a && a.id));
+        const missing = DEFAULT_APPS.filter((a) => !seen.has(a.id)).map((a) => ({ ...a }));
+        if (missing.length) {
+          const merged = [...parsed, ...missing];
+          saveApps(merged);
+          return merged;
+        }
+        return parsed;
+      }
     }
   } catch (_) { /* ignore */ }
   return DEFAULT_APPS.map((a) => ({ ...a }));
