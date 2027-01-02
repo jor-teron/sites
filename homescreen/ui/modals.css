@@ -175,6 +175,35 @@
   margin-top: 10px;
 }
 
+.about-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.about-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  background: var(--surface);
+  border: 1px solid rgba(26, 29, 36, 0.08);
+  border-radius: 12px;
+  font-size: 0.9rem;
+}
+
+.about-label {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.about-value {
+  color: var(--text);
+  font-weight: 600;
+  text-align: right;
+}
+
 .modal-footer {
   margin-top: 20px;
   display: flex;
